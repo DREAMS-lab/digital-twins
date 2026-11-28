@@ -3,7 +3,8 @@
   <world name="kiwanis_lake">
     <!-- Kiwanis Lake, Tempe AZ. Origin 33.37404719 N, -111.93958005 W (lake center).
          Elev 335.28 m. ~12.67 acres. Bowl bed 1 m at the shore, 10 m at the deepest point.
-         Bed and park are pictures. No water mesh and no static collision. -->
+         Bed and park are pictures. No water mesh. The hoop tube collides;
+         the bed, park, tag, and banks do not. -->
     <physics type="ode">
       <max_step_size>0.002</max_step_size>
       <real_time_factor>1.0</real_time_factor>

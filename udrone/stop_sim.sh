@@ -46,6 +46,8 @@ def kind(cmd):
             or "coral_tags" in cmd
             or "xudrone_mapping" in cmd or "xudrone_mapper" in cmd or "xudrone_octomap" in cmd):
         return "bridge"
+    if "gui_follow_xudrone" in cmd:
+        return "launcher"
     if "coral_behaviours" in cmd or "udrone_boat/behaviours/coral_behaviours" in cmd \
             or "udrone_boat/behaviours/run_helix" in cmd \
             or "udrone_boat/behaviours/run_coverage" in cmd:

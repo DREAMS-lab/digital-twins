@@ -46,6 +46,10 @@ setsid nohup env GZ_PARTITION=aquatic UDRONE_GZ_MODEL=xudrone_1 \
   /usr/local/bin/udrone_thrust_adapter \
   >> /root/log/udrone_thrust_adapter.log 2>&1 < /dev/null &
 
+# GUI chase camera. Runs until xudrone_1 is in the scene, then publishes FOLLOW.
+setsid nohup /usr/local/bin/gui_follow_xudrone.sh \
+  >> /root/log/gui_follow.log 2>&1 < /dev/null &
+
 # Locutus-style secondary: waits for the world, spawns xudrone at the boat;
 # the world's LinkAttacher plugin seats it in the nest and welds it.
 (

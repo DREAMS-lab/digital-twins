@@ -34,8 +34,11 @@ on Tempe Town Lake is a different world and container.
   (`xudrone: rendezvous with otter-k`). Boat `survey` / AUV `coverage` can
   stop on `until: tag_detected`; `approach_tag` front-cam IBVS (attitude rates
   + thrust) to a bed tag. Screenshots: [img/](img/).
-- Collision: tiled bed boxes + bank walls; park AABB slab visuals (ODE triangle-mesh
-  collision is not used — it segfaults)
+- Collision: the underwater hoop tube is solid. Twelve cylinders, one per
+  visual segment, radius 0.045 m on the 0.50 m centreline, so a centred
+  xudrone (hull half-width 0.111 m) passes and a clip of the ring contacts.
+  Surface is wet plastic: friction 0.2, restitution 0.08. Bed, park, tag,
+  and banks are not solid. Triangle-mesh collision is not used — it segfaults.
 
 ## Vehicles in this world
 

@@ -49,7 +49,8 @@ install)
            /root/udrone_thrust_adapter.cpp /usr/local/bin/udrone_thrust_adapter \
            /root/start_udrone.sh /root/start_boat.sh /root/stop_sim.sh \
            /usr/local/bin/xudrone_camera_bridge.sh /usr/local/bin/dock_command.py \
-           /usr/local/bin/coral_behaviours.sh /usr/local/bin/coral_cmd.py; do
+           /usr/local/bin/coral_behaviours.sh /usr/local/bin/coral_cmd.py \
+           /usr/local/bin/gui_follow_xudrone.sh; do
     bk "$f"
   done
 
@@ -84,6 +85,7 @@ install)
   done
   install -m 755 $N/start_udrone.sh /root/start_udrone.sh
   install -m 755 $N/start_boat.sh /root/start_boat.sh
+  install -m 755 $N/gui_follow_xudrone.sh /usr/local/bin/gui_follow_xudrone.sh
   install -m 755 $N/stop_sim.sh /root/stop_sim.sh
   install -m 755 $N/xudrone_camera_bridge.sh /usr/local/bin/xudrone_camera_bridge.sh
   install -m 755 $N/xudrone_down_camera_bridge.sh /usr/local/bin/xudrone_down_camera_bridge.sh

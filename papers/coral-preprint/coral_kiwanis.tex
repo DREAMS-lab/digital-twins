@@ -38,9 +38,9 @@ jdas@earthinnovationhub.org}
 \maketitle
 
 \begin{abstract}
-We describe \CoRAL{}, a closed loop that turns a spoken joint mission into typed behaviours for a surface vehicle and an underactuated autonomous underwater vehicle (AUV) in a Gazebo twin of Kiwanis Lake, Tempe. The pair is \otterk{}, a digital twin of a catamaran autonomous surface vehicle (ASV) designed by the DREAMS Lab, and \xudrone{}, a digital twin of an AUV designed by the same lab, whose four thrusters push only along the hull. The AUV can pitch and yaw, and it cannot roll or sway. The demonstration mission is one sentence: undock, fly through a hoop, and rendezvous with the boat. A phrase recognizer, backed by a language model for open wording, compiles that sentence into detach, hoop, and rendezvous. A behaviour node runs one step at a time and keeps the AUV armed between steps.
+Coral reefs are still monitored by diver surveys and by airborne imaging from one to two kilometres. \CoRAL{} (Collaborative Robotic Aquatic Laboratory) is a robot team for the scales between them, with ecologists in the loop. We describe its surface--underwater half: a closed loop that turns a spoken joint mission into typed behaviours for a surface vehicle and an underactuated autonomous underwater vehicle (AUV) in a Gazebo twin of Kiwanis Lake, Tempe. The pair is \otterk{}, a digital twin of a catamaran autonomous surface vehicle (ASV) designed by the DREAMS Lab, and \xudrone{}, a digital twin of an AUV designed by the same lab, whose four thrusters push only along the hull. The AUV can pitch and yaw, and it cannot roll or sway. The demonstration mission is one sentence: undock, fly through a hoop, and rendezvous with the boat. A phrase recognizer, backed by a language model for open wording, compiles that sentence into detach, hoop, and rendezvous. A behaviour node runs one step at a time and keeps the AUV armed between steps.
 
-The same underactuation explains the control result. A time-indexed trajectory, inherited from a helical tracker, asks the hull to chase a moving point. At the drag-model cruise the brake spiked; at a slower pace the hull fell behind the reference and the heading command collapsed. Straight legs now use line-of-sight (LOS) guidance with no clock: the hull turns in place onto the line, a surge loop ramps and brakes, and pitch and heading close the depth and cross-track errors. In the twin, an 8\,m leg that began 173$^\circ$ off the line finished in 8.4\,s with thrust at most 0.24 of full scale and depth error at most 0.16\,m. The joint mission then passed the hoop 0.10\,m from the opening centre and latched under the boat. We report these as single demonstration runs.
+Straight legs use line-of-sight (LOS) guidance with no clock: the hull turns in place onto the line, a surge loop ramps and brakes, and pitch and heading close the depth and cross-track errors. In the twin, an 8\,m leg that began 173$^\circ$ off the line finished in 8.4\,s with thrust at most 0.24 of full scale and depth error at most 0.16\,m. The joint mission then passed the hoop 0.10\,m from the opening centre and latched under the boat. Ten restarts of a longer chain---detach, approach the bed tag, hoop, and rendezvous---from the same latched nest finished latched on nine trials. Those nine crossings lay 0.04--0.40\,m from the opening centre. The tenth search did not return.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -49,6 +49,15 @@ Marine robotics, autonomous underwater vehicles, autonomous surface vehicles, li
 
 \section{Introduction}
 \label{sec:intro}
+
+Coral reefs are still monitored by diver surveys, often with a propulsion vehicle, lights, and a spectrometer, and by airborne imaging from about one to two kilometres. Both are costly, and the diving is hazardous. \CoRAL{} is a collaborative robot team for the scales between those two, with the ecologists still in the loop \cite{coralrepo}. Fig.~\ref{fig:concept} is the concept. A surface vehicle is the field hub. It launches and recovers an underwater vehicle, winches a sonde and an imager through the water column, and, where regulations allow, flies a small aircraft from the deck. An ExoCam covers the band from about 100\,m above the surface to 100\,m down. The underwater vehicle maps along the bottom and can follow a diver. The airborne observatory, the winch, and the diver are not flown here. What is flown here is the surface--underwater pair that the concept has to launch and recover.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{coral_concept.png}
+\caption{The \CoRAL{} concept for collaborative aquatic mapping. An airborne observatory images the reef from 1--2\,km. The surface vehicle is the field hub: it launches and recovers the underwater vehicle, winches a sonde and an ExoCam through the water column, and can deploy a small aircraft where regulations allow. The ExoCam band runs from about 100\,m above the surface to 100\,m down. A diver stays in the loop. This paper flies only the surface and underwater vehicles, in a lake twin.}
+\label{fig:concept}
+\end{figure*}
 
 A joint surface--underwater mission is easy to say and hard to fly. ``Undock, fly through the hoop, and rendezvous with the boat'' names three different problems: releasing a latched AUV, steering a body that cannot move sideways through a small opening, and docking that body under a moving hull. Each problem has its own sensing, its own acceptance test, and its own way of failing. A language model that emits a free-form trajectory does not own any of those tests. A controller that treats the AUV as a fully actuated point mass does not own the vehicle.
 
@@ -78,7 +87,7 @@ Language-conditioned robot stacks usually stop at a plan: a model emits waypoint
 \label{sec:world}
 
 \subsection{The lake}
-The Gazebo world replaces an oversized rectangular lake with a shoreline taken from Kiwanis Lake in Tempe, Arizona. The published lake is about 13 acres, with a maximum depth of about 8\,ft. The model origin is the shoreline polygon's centroid. The bed is a visual bowl, 1\,m at the shore and 10\,m at the deepest point. There is no bathymetric survey in the mesh, and the props (hoop, tag cube, rocks, buoys, pier) are not solid. Buoyancy is a density field below the plane $z=0$, not a free-surface mesh. Both vehicles spawn at the origin: the AUV a metre down, the boat on the surface. The twin is a sandbox. A separate twin of the same boat on Tempe Town Lake is left untouched.
+The Gazebo world replaces an oversized rectangular lake with a shoreline taken from Kiwanis Lake in Tempe, Arizona. The published lake is about 13 acres, with a maximum depth of about 8\,ft. The model origin is the shoreline polygon's centroid. The bed is a visual bowl, 1\,m at the shore and 10\,m at the deepest point. There is no bathymetric survey in the mesh. The hoop tube is solid. The tag cube, rocks, buoys, and pier are not. Buoyancy is a density field below the plane $z=0$, not a free-surface mesh. Both vehicles spawn at the origin: the AUV a metre down, the boat on the surface. The twin is a sandbox. A separate twin of the same boat on Tempe Town Lake is left untouched.
 
 The world is large enough for the behaviours we care about and small enough that a missed depth command hits the bowl. A vertical loop is clamped above that floor. The hoop sits at the midpoint of a 9.25\,m water column. The bed tag cube sits on the bottom. These are authored landmarks, not detections of the real lake.
 
@@ -130,7 +139,16 @@ Fig.~\ref{fig:stack} is the whole path. Three web frontends share one operator: 
 \end{figure*}
 
 \subsection{What the operator says}
-The operator interface is the same one used for the lab's other vehicles: a sentence, a callsign, and a status channel. For this pair the callsigns share one simulator. A sentence may name either vehicle. The aquatic behaviours that matter for the joint mission are:
+The operator interface is the same one used for the lab's other vehicles: a sentence, a callsign, and a status channel. For this pair the callsigns share one simulator. A sentence may name either vehicle. Fig.~\ref{fig:panel} is that panel during a tour.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{operator_panel.png}
+\caption{The robot panel during a tour in the Kiwanis twin. Gazebo, at left, is the world; the model list is the boat and \xudrone{}. The centre image is the AUV forward-camera HUD, with the stern-tag marks and the compass. The vehicle column reports \otterk{} near 6\,m west, disarmed, the latch detached, and the behaviour busy in the rendezvous phase. The instruction is the joint sentence: move the boat west, undock, fly the hoop, and rendezvous.}
+\label{fig:panel}
+\end{figure*}
+
+The aquatic behaviours that matter for the joint mission are:
 
 \begin{itemize}
 \item \textbf{dock}: attach or detach the weld;
@@ -277,7 +295,28 @@ LOS is the wrong tool for holding a point, for the last metre of a dock, and for
 The mission starts with the AUV welded under the boat. Detach is a latch command, not a swim. The behaviour node reports the latch state and will not start a free-swim behaviour that the latch would fight. After detach, the baton rules of Section~\ref{sec:coral} apply: the hoop starts armed.
 
 \subsection{The hoop}
-The hoop is a 1\,m vertical ring, authored at a fixed pose, with its opening along east--west. The rim is not tagged. The AUV searches a grid centred on the dock until orange pixels form a ring whose centre lies within 1.25\,m horizontally and 0.85\,m in depth of the authored hoop. A closed ring that fails that test does not start an approach. Range during search comes from the ellipse of the orange blob and the ring's known outer diameter.
+The hoop is a 1\,m vertical ring, authored at a fixed pose, with its opening along east--west. The rim is not tagged. The AUV searches a grid centred on the dock until orange pixels form a ring whose centre lies within 1.25\,m horizontally and 0.85\,m in depth of the authored hoop. A closed ring that fails that test does not start an approach. Range during search comes from the ellipse of the orange blob and the ring's known outer diameter. Fig.~\ref{fig:hoopview} is one pass at three moments. The latch is detached, and the HUD stays on the approach step even while the hull is in the opening.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{hoop_far.png}\\[0.35em]
+{\footnotesize (a) Far. The ring is a small circle on the bed.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{hoop_lock.png}\\[0.35em]
+{\footnotesize (b) Locked. The forward camera has the orange ring.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{hoop_through.png}\\[0.35em]
+{\footnotesize (c) Through. The hull is inside the opening, and the rim crosses the top of the camera.}
+\end{minipage}
+\caption{A hoop pass in the Kiwanis twin. Each panel is Gazebo beside the AUV forward-camera HUD: the ring at long range, the ring locked, and the hull in the opening. The pass is the vehicle inside the ring, not a change of the HUD label.}
+\label{fig:hoopview}
+\end{figure*}
 
 Once the ring is locked, the pass is one pursuit reference rather than a vision chase of the image centre. Waiting for the ring to reach the centre of a shallow approach never fired, and the resulting lead flew through and below the opening. Short of the plane, forward speed is capped so the depth error and the lateral error close first. On the line the cruise is at most 0.32\,m/s, with a short pursuit lead, and the nose is free: locking the yaw would drop the lateral force, and the hull cannot sideslip. A pass requires two geometric facts, not a camera crop. One sample must lie inside the authored opening, within 0.40\,m of the centre, and the hull must later arrive within about 0.6\,m of the exit point that was frozen at entry. Time spent in the ring does not count. A miss goes around beside the ring rather than reversing through it. When a rendezvous follows in the plan, a failed pass holds and the plan continues.
 
@@ -347,7 +386,7 @@ The upward camera and deck tag 10 remain the nest sensor for the servo and for a
 \section{Demonstrations in the twin}
 \label{sec:results}
 
-These are single runs of the behaviours as they stood on one day of simulator time. They are not a Monte Carlo study, and the timed-swim comparison is not a paired trial from identical initial conditions. The timed 8\,m west leg was flown earlier the same day, at a 2\,m/s pace, from a different pose. We report it because it is the failure the LOS change was meant to remove, not as a controlled A/B test.
+The straight swims below are single runs of the behaviours as they stood on one day of simulator time. They are not a Monte Carlo study, and the timed-swim comparison is not a paired trial from identical initial conditions. The timed 8\,m west leg was flown earlier the same day, at a 2\,m/s pace, from a different pose. We report it because it is the failure the LOS change was meant to remove, not as a controlled A/B test. The repeated measurement is Section~\ref{sec:baseline}: ten restarts from one nest pose, with the boat held there.
 
 \subsection{Straight swim}
 Table~\ref{tab:swim} summarises three legs. The timed leg was given a 2\,m/s carrot. It passed the 0.35\,m arrival test with 0.34\,m of miss, but it ran up to 1.36\,m off the line while the carrot moved ahead, and the progress gate had already slowed the clock. The two LOS legs were given the 6.2\,m/s cruise number and did not reach it. Both began far from the leg heading and yawed in place before the surge rose. Peak thrust stayed under a quarter of full scale. The 3\,m south leg stopped 0.52\,m off the end and the force-loop settle brought it inside 0.35\,m in about 2\,s. No odometry-consistency reject fired on either LOS run.
@@ -389,6 +428,46 @@ Fig.~\ref{fig:tour} is the latest run of the same sentence. The boat stayed with
 \label{fig:tour}
 \end{figure*}
 
+\subsection{Ten tours from one nest}
+\label{sec:baseline}
+
+The tour in Fig.~\ref{fig:tour} is one chain, and the boat in that run was already about 6\,m west of the origin. Table~\ref{tab:tours} is a separate measurement, the one a later change of the hoop policy would be compared with. The simulator was restarted before each trial. Both hulls began latched at $(0, 0, -0.14)$\,m, yaw near zero, with the behaviour node idle. The boat was given no command. On nine trials it stayed within 0.01\,m of that pose. On trial 8 the welded pair ended 0.21\,m east of it. Both hulls were logged at 10\,Hz from the simulator pose for the whole chain, through the handoffs between steps.
+
+The sentence stored with every trial was ``xudrone undock and approach tag and fly through hoop and rendezvous''. The fixed tour phrase accepts that chain when the rendezvous names the boat. This wording leaves the boat unnamed, so each trial published the typed steps itself: detach, approach the bed tag, hoop with \texttt{on\_fail} hold, and rendezvous. The language model was not asked. The hold is the flag the plan already sets when a rendezvous follows a hoop. A miss that returns still starts the dock. A step that never returns leaves the dock unstarted.
+
+All ten approaches arrived, in 33--47\,s. Nine hoops passed. The sample inside the opening was 0.04--0.40\,m from the authored centre, median 0.22\,m, and the exit miss was 0.33--0.52\,m, inside the 0.6\,m gate. Three crossings came within 0.06\,m of the centre. Trials 4 and 9 sat on the 0.40\,m acceptance limit. The hoop step on the nine passes took 38--189\,s. Rendezvous then took 37--59\,s and the latch reported attached. Trial 7 reacquired the ring once. The other passes did not. The spread is the search rather than the crossing. Fig.~\ref{fig:baseline} shows latched tours that run past 11\,m east and still come back through the ring.
+
+Trial 2 is the tour that stayed open. The approach arrived. At 360\,s the hoop step had not returned, and the trial stopped it there. The track reached 9.5\,m north and ended beside the ring, near $(5.9, 0.6, -4.3)$\,m, with the latch open. Rendezvous did not run. The nine crossings fill the disk the gate allows. The routes to that disk, and the search that never declared a crossing, are the distribution this controller produces from the nest. The boat was held. Repeating the tour with the boat underway is a further experiment.
+
+\begin{table*}[t]
+\caption{Ten tours from one latched nest in the Kiwanis twin. Times are wall-clock seconds for that step. Radial is the in-opening sample's distance from the authored hoop centre. Exit is the miss at the frozen exit point. Trial 2 was stopped at 360\,s with no hoop event, so rendezvous did not run.}
+\label{tab:tours}
+\centering
+\begin{tabular}{rcccccc}
+\toprule
+Trial & Approach (s) & Hoop (s) & Radial (m) & Exit (m) & Rendezvous (s) & Latch \\
+\midrule
+1  & 43.1 & 112.8 & 0.12 & 0.44 & 58.8 & yes \\
+2  & 39.6 & 360   & ---  & ---  & ---  & no \\
+3  & 47.1 & 42.3  & 0.24 & 0.52 & 41.2 & yes \\
+4  & 47.1 & 37.6  & 0.40 & 0.46 & 57.9 & yes \\
+5  & 38.3 & 105.6 & 0.34 & 0.43 & 53.3 & yes \\
+6  & 44.5 & 40.3  & 0.04 & 0.45 & 41.0 & yes \\
+7  & 39.9 & 189.4 & 0.06 & 0.35 & 37.1 & yes \\
+8  & 39.6 & 50.1  & 0.22 & 0.39 & 37.8 & yes \\
+9  & 33.9 & 95.8  & 0.40 & 0.33 & 41.0 & yes \\
+10 & 32.7 & 74.3  & 0.04 & 0.39 & 39.2 & yes \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{baseline_tours.pdf}
+\caption{The ten tours of Table~\ref{tab:tours}, overlaid. Grey tracks latched. The black track is trial 2, stopped during the hoop search. The filled mark is the nest and the open mark is the bed tag. The heavy mark is the hoop: the 1\,m opening seen edge-on in plan, the ring in side view, and that ring in the oblique. Paths are the simulator pose, thinned to about 0.2\,m between drawn samples. (a)~East and north. (b)~East and up. The ring is centred 6\,m east and 4.63\,m down. (c)~South-east oblique, at equal scale.}
+\label{fig:baseline}
+\end{figure*}
+
 \subsection{Rendezvous geometry, separately}
 Before the centreline glide, six rendezvous runs on the older point-pursuit terminal included three that orbited 0.2--0.9\,m under the nest before latching. After the change, runs from off the centreline and from a straight approach latched on the first pass, and a deliberate 0.6\,m bias in the boat prior was pulled below 0.1\,m within about a second of the first stern-tag frames. With no injected bias, the vision offset against the simulator boat stayed on the order of a few centimetres to 0.15\,m and was held after the tags left the camera. These runs are the evidence for Section~\ref{sec:mission}'s claim that the hull should fly the line rather than a point under the nest. They are not a full dock-success rate.
 
@@ -398,9 +477,9 @@ Every behaviour on the shared controller writes a directory per run: a trajector
 \section{Limitations}
 \label{sec:limits}
 
-The lake bed is a bowl, not a survey, and the props have no collision. A pass that clips the real ring would not clip this one. Buoyancy does not depend on the hull's submerged volume beyond the density field. The 0.3\,N trim is a model choice that matches the simulated rest pose; it is not a measured vehicle.
+The lake bed is a bowl, not a survey. The hoop tube is a collision surface matched to the visible ring, so a pass that meets the tube can contact it. The 0.40\,m acceptance gate sits inside that tube. The bed and the other props are not solid, and the thrusters have no collision. Buoyancy does not depend on the hull's submerged volume beyond the density field. The 0.3\,N trim is a model choice that matches the simulated rest pose; it is not a measured vehicle.
 
-The swim comparison is three legs. The joint mission result is one successful chain after a software fault was fixed. We do not report a success rate over initial headings, boat speeds, or lighting. The boat was not driving a survey during the tour run reported here. Docking against a fast boat is an open case in the earlier kinematic study that chose the rendezvous speed limits.
+The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits.
 
 Coverage, the rendezvous transit out to the glide, and the search pattern still use timed references. The hold behaviour, which is the force loop at a point, still swings the nose tens of degrees at near-zero force. That is the same heading rule that refuses to yaw on a tiny horizontal force, and it is visible in the trajectory logs.
 
@@ -409,10 +488,13 @@ The language layer will still fly whatever typed step the planner emits. The fix
 \section{Conclusion}
 \label{sec:conclusion}
 
-\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. One tour run passed the hoop and latched. The next measurements that would change the claim are a repeated tour with the boat underway, and the same LOS law on the lawnmower and on the rendezvous transit.
+\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. Nine of ten restarts from the nest passed the hoop and latched, with the in-opening sample 0.04--0.40\,m from the centre. The next measurements that would change the claim are the same tour with the boat underway, and the same LOS law on the lawnmower and on the rendezvous transit.
 
 \balance
 \begin{thebibliography}{9}
+
+\bibitem{coralrepo}
+``{CoRAL}: Collaborative Robotic Aquatic Laboratory,'' Earth Innovation Hub. [Online]. Available: \url{https://github.com/Earth-Innovation-Hub/coral}
 
 \bibitem{anand2020}
 H.~Anand, ``Coordinated navigation and localization of an autonomous underwater vehicle using an autonomous surface vehicle in the {OpenUAV} simulation framework,'' M.S.\ thesis, Arizona State Univ., Tempe, AZ, USA, Aug.\ 2020. [Online]. Available: \url{https://keep.lib.asu.edu/_flysystem/fedora/c7/233928/Anand_asu_0010N_20290.pdf}

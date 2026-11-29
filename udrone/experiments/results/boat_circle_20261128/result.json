@@ -1,0 +1,68 @@
+{
+  "command": {
+    "type": "circle",
+    "id": "circle-03037ccd",
+    "diameter_m": 20.0,
+    "speed_mps": 0.5,
+    "laps": 1.0,
+    "direction": "ccw"
+  },
+  "event": {
+    "type": "circle_done",
+    "id": "circle-03037ccd",
+    "laps": 1,
+    "elapsed_s": 120.4439999999995,
+    "mean_radius_m": 9.743388235093061,
+    "mean_speed_mps": 0.5114084419800492,
+    "center": {
+      "east_m": 11.213197655747594,
+      "north_m": 13.686989604873574
+    },
+    "radius_cmd_m": 10.0,
+    "speed_cmd_mps": 0.5,
+    "t_wall": 1795924022.0547836
+  },
+  "elapsed_s": 163.0,
+  "status": {
+    "busy": true,
+    "phase": "circle",
+    "latch": "attached",
+    "active_id": "circle-03037ccd",
+    "boat": {
+      "x": 11.840423303674973,
+      "y": 4.032681948434158,
+      "z": -0.1398042012669978,
+      "yaw": 0.15856876535210923
+    },
+    "auv": {
+      "x": 11.841258456956838,
+      "y": 4.032864696673954,
+      "z": -0.13987945267891486,
+      "yaw": 0.15838584905715591
+    },
+    "auv_model": "xudrone_1",
+    "auv_holding": false,
+    "lanes": {
+      "otter_k": "circle",
+      "xudrone": null
+    },
+    "sim_t": 30057.84,
+    "last_event": "accepted",
+    "last_detection": {
+      "label": "apriltag 0",
+      "id": 0,
+      "n": -0.66,
+      "e": 10.57,
+      "alt_m": -12.0,
+      "conf": 1.0,
+      "samples": 8,
+      "source": "tracks"
+    }
+  },
+  "mean_radius_m": 9.743388235093061,
+  "mean_speed_mps": 0.5114084419800492,
+  "radius_ok": true,
+  "speed_ok": true,
+  "pass": true,
+  "reason": "ok"
+}

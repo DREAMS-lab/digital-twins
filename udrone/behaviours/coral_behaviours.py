@@ -21,6 +21,13 @@ Commands:
   {"type":"survey","width_m":20,"length_m":20,"swath_m"?, "heading_deg"?,
    "center_east_m"?, "center_north_m"?, "relative_to":"current"|"world",
    "until"?: "tag_detected", "arrive_m"?, "id"?}
+  {"type":"circle","diameter_m"| "radius_m", "speed_mps"?, "laps"?,
+   "direction"?: "ccw"|"cw", "center_east_m"?, "center_north_m"?,
+   "through_pose"?: true, "id"?}
+      Boat orbit at speed_mps (default 0.5). With through_pose (default when
+      no centre given), the circle passes through the present pose and is
+      tangent to the present heading — the Kiwanis mission placement.
+      Events: accepted, circle_lap, circle_done / failed.
   {"type":"helix","duration_s"?, "radius_m"?, "omega"?, "vx"?, "z0"?, "id"?}
   {"type":"swim","north_m"?, "east_m"?, "along_heading_m"?,
    "relative_to":"current"|"world"|"heading", "depth_m"?, "speed_mps"?,
@@ -130,7 +137,7 @@ def _new_id() -> str:
     return uuid.uuid4().hex[:10]
 
 
-_BOAT_KINDS = {"goto", "survey"}
+_BOAT_KINDS = {"goto", "survey", "circle"}
 _AUV_KINDS = {
     "dock", "helix", "shape", "swim", "hoop", "track", "search_otter",
     "rendezvous", "coverage", "approach_tag", "approach",
@@ -202,6 +209,8 @@ class CoralBehaviours(Node):
         self._goto = None
         # survey state (lawnmower of gotos)
         self._survey = None
+        # circle state (boat orbit)
+        self._circle = None
         # dock state
         self._dock = None
         # AUV swim subprocess (helix / coverage / approach)
@@ -274,8 +283,10 @@ class CoralBehaviours(Node):
             "auv_holding": baton_owner(self.auv_model) is not None,
             "lanes": {
                 "otter_k": (
-                    ("survey" if self._survey is not None else "goto")
-                    if self._goto is not None else None
+                    "circle" if self._circle is not None else (
+                        ("survey" if self._survey is not None else "goto")
+                        if self._goto is not None else None
+                    )
                 ),
                 "xudrone": self._auv_phase if (
                     self._helix_proc is not None or self.phase == "dock"
@@ -367,7 +378,11 @@ class CoralBehaviours(Node):
             self._start_reset(cmd)
             return
         if self.busy and kind != "hold":
-            boat_live = self._goto is not None or self.phase in ("goto", "survey")
+            boat_live = (
+                self._goto is not None
+                or self._circle is not None
+                or self.phase in ("goto", "survey", "circle")
+            )
             auv_live = (
                 (self._helix_proc is not None and self._helix_proc.poll() is None)
                 or self.phase == "dock"
@@ -391,6 +406,8 @@ class CoralBehaviours(Node):
             self._start_goto(cmd)
         elif kind == "survey":
             self._start_survey(cmd)
+        elif kind == "circle":
+            self._start_circle(cmd)
         elif kind == "helix":
             self._start_helix(cmd)
         elif kind == "shape":
@@ -463,7 +480,7 @@ class CoralBehaviours(Node):
         was = self.phase
         self._kill_auv_proc()
         self._stop_holder()
-        if self.phase == "goto" and self._boat_armed():
+        if self.phase in ("goto", "survey", "circle") and self._boat_armed():
             self._boat_command(VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
                                param1=0.0, param2=FORCE_ARM)
         self._clear_job()
@@ -507,6 +524,13 @@ class CoralBehaviours(Node):
                                param1=0.0, param2=FORCE_ARM)
             self._finish_survey(tag_detected=False)
             return
+        if self.phase == "circle":
+            self._boat_command(VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
+                               param1=0.0, param2=FORCE_ARM)
+            self._emit({"type": "aborted", "id": self.active_id, "reason": "hold"})
+            self._clear_job()
+            self._emit({"type": "accepted", "id": cid, "command": "hold"})
+            return
         if self.phase == "goto":
             self._boat_command(VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
                                param1=0.0, param2=FORCE_ARM)
@@ -529,12 +553,13 @@ class CoralBehaviours(Node):
     def _clear_job(self):
         """Clear the lane that just finished. Keep the other vehicle running."""
         auv_live = self._helix_proc is not None or self.phase == "dock" or self._dock
-        boat_live = self._goto is not None
-        if self.phase in ("goto", "survey") and (
+        boat_live = self._goto is not None or self._circle is not None
+        if self.phase in ("goto", "survey", "circle") and (
             self._helix_proc is not None or self._auv_phase
         ):
             self._goto = None
             self._survey = None
+            self._circle = None
             self._boat_id = None
             self.phase = self._auv_phase or "idle"
             self.active_id = self._auv_id
@@ -547,7 +572,12 @@ class CoralBehaviours(Node):
             self._auv_id = None
             self._auv_phase = None
             self._dock = None
-            self.phase = "survey" if self._survey is not None else "goto"
+            if self._circle is not None:
+                self.phase = "circle"
+            elif self._survey is not None:
+                self.phase = "survey"
+            else:
+                self.phase = "goto"
             self.active_id = self._boat_id
             self.busy = True
             return
@@ -556,6 +586,7 @@ class CoralBehaviours(Node):
         self.active_id = None
         self._goto = None
         self._survey = None
+        self._circle = None
         self._dock = None
         self._helix_proc = None
         self._helix_meta = None
@@ -753,11 +784,233 @@ class CoralBehaviours(Node):
                 return
             if t >= g["next_send"]:
                 g["next_send"] = t + 1.0
+                speed = g.get("speed_mps")
                 self._boat_command(
                     VehicleCommand.VEHICLE_CMD_DO_REPOSITION,
-                    param1=-1.0, param2=1.0, param4=math.nan,
+                    param1=-1.0 if speed is None else float(speed),
+                    param2=1.0, param4=math.nan,
                     param5=g["target_ll"][0], param6=g["target_ll"][1], param7=math.nan,
                 )
+
+    # ---- boat circle (orbit at commanded ground speed) ------------------
+    def _start_circle(self, cmd):
+        try:
+            if cmd.get("radius_m") not in (None, ""):
+                radius = float(cmd["radius_m"])
+            elif cmd.get("diameter_m") not in (None, ""):
+                radius = 0.5 * float(cmd["diameter_m"])
+            else:
+                raise ValueError("need radius_m or diameter_m")
+            speed = float(cmd.get("speed_mps", 0.5))
+            laps = float(cmd.get("laps", 1.0))
+        except (TypeError, ValueError) as ex:
+            self._emit({"type": "rejected", "id": cmd["id"],
+                        "reason": f"circle args: {ex}"})
+            return
+        if radius < 1.0 or speed <= 0.05 or laps <= 0.0:
+            self._emit({"type": "rejected", "id": cmd["id"],
+                        "reason": "circle needs radius>=1, speed>0.05, laps>0"})
+            return
+        direction = str(cmd.get("direction") or "ccw").lower()
+        if direction not in ("ccw", "cw"):
+            self._emit({"type": "rejected", "id": cmd["id"],
+                        "reason": "circle.direction must be ccw|cw"})
+            return
+        fresh, _, (boat, _) = self.gz.read(self.boat_model, self.auv_model)
+        if not (fresh and boat is not None):
+            self._emit({"type": "rejected", "id": cmd["id"], "reason": "no boat pose yet"})
+            return
+        (bx, by, _), bq = boat
+        yaw = rpy_from_q(bq)[2]
+        ce = cmd.get("center_east_m", cmd.get("east_m"))
+        cn = cmd.get("center_north_m", cmd.get("north_m"))
+        through = cmd.get("through_pose")
+        if through is None:
+            through = ce is None and cn is None
+        if through:
+            # Tangent to present heading through present pose.
+            # CCW: centre to port; CW: centre to starboard.
+            sign = 1.0 if direction == "ccw" else -1.0
+            ce = bx - sign * radius * math.sin(yaw)
+            cn = by + sign * radius * math.cos(yaw)
+        else:
+            try:
+                ce = float(ce if ce is not None else bx)
+                cn = float(cn if cn is not None else by)
+            except (TypeError, ValueError):
+                self._emit({"type": "rejected", "id": cmd["id"],
+                            "reason": "circle centre must be numbers"})
+                return
+        circ = 2.0 * math.pi * radius
+        timeout = float(cmd.get(
+            "timeout_s",
+            max(120.0, 1.6 * laps * circ / max(speed, 0.05) + 30.0),
+        ))
+        self.busy = True
+        self.phase = "circle"
+        self.active_id = cmd["id"]
+        self._boat_id = cmd["id"]
+        self._circle = {
+            "cx": ce, "cy": cn, "radius": radius, "speed_mps": speed,
+            "laps": laps, "direction": direction, "sign": 1.0 if direction == "ccw" else -1.0,
+            "timeout_s": timeout,
+            "sub": "wait", "t0": None, "next_send": 0.0,
+            "arm_tries": 0, "forced_arm": False,
+            "theta0": None, "theta_last": None, "progress_rad": 0.0,
+            "laps_done": 0, "path": [], "look_ahead_rad": math.radians(35.0),
+        }
+        self._emit({
+            "type": "accepted", "id": cmd["id"], "command": "circle",
+            "radius_m": radius, "diameter_m": 2.0 * radius,
+            "speed_mps": speed, "laps": laps, "direction": direction,
+            "center": {"east_m": ce, "north_m": cn},
+            "through_pose": bool(through),
+        })
+
+    def _enu_to_ll(self, bx, by, tx, ty):
+        lat, lon = float(self.boat_gpos.lat), float(self.boat_gpos.lon)
+        d_e, d_n = tx - bx, ty - by
+        return (
+            lat + d_n / 111320.0,
+            lon + d_e / (111320.0 * math.cos(math.radians(lat))),
+        )
+
+    def _boat_set_speed_lim(self, lim_mps: float):
+        """Raise/lower RO_SPEED_LIM so DO_REPOSITION can track slow orbits."""
+        commander = os.environ.get(
+            "OTTER_PX4_PARAM",
+            "/root/PX4-Autopilot/build/px4_sitl_default/bin/px4-param",
+        )
+        if not os.path.isfile(commander):
+            return
+        # Boat is PX4 instance 0 in the aquatic twin (AUV is often 1).
+        inst = os.environ.get("OTTER_PX4_INSTANCE", "0")
+        try:
+            subprocess.run(
+                [commander, "--instance", str(inst), "set", "RO_SPEED_LIM", f"{lim_mps:.3f}"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4,
+            )
+        except (OSError, subprocess.TimeoutExpired) as ex:
+            self.get_logger().warning(f"RO_SPEED_LIM set failed: {ex}")
+
+    def _tick_circle(self):
+        c = self._circle
+        if c is None:
+            return
+        if self.boat_status_sub is None:
+            self._find_boat_status_topic()
+        fresh, sim_t, (boat, _) = self.gz.read(self.boat_model, self.auv_model)
+        if not (fresh and boat is not None and self.boat_status and self.boat_gpos):
+            return
+        (bx, by, bz), bq = boat
+        if c["sub"] == "wait":
+            c["t0"] = sim_t
+            c["sub"] = "arm"
+            # Allow commanded speed (plus a little) under the rover speed limit.
+            self._boat_set_speed_lim(max(c["speed_mps"] * 1.15, 0.6))
+            self.get_logger().info(
+                f"circle centre ENU=({c['cx']:.2f},{c['cy']:.2f}) "
+                f"R={c['radius']:.2f} v={c['speed_mps']:.2f}"
+            )
+
+        t = sim_t - c["t0"]
+        if c["sub"] == "arm":
+            if self._boat_armed():
+                c["sub"] = "go"
+                c["next_send"] = 0.0
+                c["theta0"] = math.atan2(by - c["cy"], bx - c["cx"])
+                c["theta_last"] = c["theta0"]
+            elif t >= c["next_send"]:
+                c["next_send"] = t + 1.5
+                c["arm_tries"] += 1
+                if c["arm_tries"] > 8:
+                    self._emit({"type": "failed", "id": self.active_id,
+                                "reason": "boat would not arm for circle"})
+                    self._clear_job()
+                    return
+                c["forced_arm"] = c["arm_tries"] > 2
+                self._boat_command(
+                    VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
+                    param1=1.0, param2=FORCE_ARM if c["forced_arm"] else 0.0,
+                )
+            return
+
+        if c["sub"] != "go":
+            return
+        if not self._boat_armed():
+            self._emit({"type": "failed", "id": self.active_id,
+                        "reason": "boat disarmed during circle"})
+            self._clear_job()
+            return
+
+        theta = math.atan2(by - c["cy"], bx - c["cx"])
+        dtheta = (theta - c["theta_last"] + math.pi) % (2.0 * math.pi) - math.pi
+        # Progress only in the commanded sense.
+        step = dtheta if c["sign"] > 0 else -dtheta
+        if step < 0.0:
+            step = 0.0
+        c["progress_rad"] += step
+        c["theta_last"] = theta
+        r_now = math.hypot(bx - c["cx"], by - c["cy"])
+        c["path"].append((t, bx, by, r_now))
+        if len(c["path"]) > 5000:
+            c["path"] = c["path"][-3000:]
+
+        laps_done = int(c["progress_rad"] // (2.0 * math.pi))
+        while c["laps_done"] < laps_done:
+            c["laps_done"] += 1
+            self._emit({
+                "type": "circle_lap", "id": self.active_id,
+                "lap": c["laps_done"], "laps": c["laps"],
+                "radius_m": r_now, "elapsed_s": t,
+            })
+
+        if c["progress_rad"] >= c["laps"] * 2.0 * math.pi:
+            # Score after a settle (first ~20 s / quarter lap is often short).
+            settle = max(20.0, 0.25 * t)
+            samples = [p for p in c["path"] if p[0] >= settle]
+            if len(samples) < 5:
+                samples = [p for p in c["path"] if p[0] >= 5.0] or c["path"]
+            mean_r = sum(p[3] for p in samples) / max(1, len(samples))
+            dist = 0.0
+            for i in range(1, len(samples)):
+                dist += math.hypot(samples[i][1] - samples[i - 1][1],
+                                   samples[i][2] - samples[i - 1][2])
+            dt = max(1e-3, samples[-1][0] - samples[0][0]) if len(samples) >= 2 else t
+            mean_v = dist / dt
+            self._emit({
+                "type": "circle_done", "id": self.active_id,
+                "laps": c["laps_done"], "elapsed_s": t,
+                "mean_radius_m": mean_r, "mean_speed_mps": mean_v,
+                "center": {"east_m": c["cx"], "north_m": c["cy"]},
+                "radius_cmd_m": c["radius"], "speed_cmd_mps": c["speed_mps"],
+            })
+            self._clear_job()
+            return
+
+        if t > c["timeout_s"]:
+            self._emit({"type": "failed", "id": self.active_id,
+                        "reason": f"circle timeout after {c['laps_done']} laps "
+                                  f"(progress {c['progress_rad']:.2f} rad)"})
+            self._clear_job()
+            return
+
+        if t >= c["next_send"]:
+            c["next_send"] = t + 0.4
+            # Radial correction: carrot-only chase cuts inside; push the
+            # setpoint out when the hull is short of the commanded radius.
+            r_err = c["radius"] - r_now
+            r_cmd = c["radius"] + 1.8 * r_err + 0.35
+            r_cmd = max(0.75 * c["radius"], min(1.4 * c["radius"], r_cmd))
+            target_theta = theta + c["sign"] * c["look_ahead_rad"]
+            tx = c["cx"] + r_cmd * math.cos(target_theta)
+            ty = c["cy"] + r_cmd * math.sin(target_theta)
+            lat, lon = self._enu_to_ll(bx, by, tx, ty)
+            self._boat_command(
+                VehicleCommand.VEHICLE_CMD_DO_REPOSITION,
+                param1=float(c["speed_mps"]), param2=1.0, param4=math.nan,
+                param5=lat, param6=lon, param7=math.nan,
+            )
 
     # ---- survey (lawnmower of world gotos) ------------------------------
     def _start_survey(self, cmd):
@@ -1458,13 +1711,22 @@ class CoralBehaviours(Node):
 
     # ---- main tick ------------------------------------------------------
     def _tick(self):
-        boat = self._goto is not None
+        boat = self._goto is not None or self._circle is not None
         auv = self._helix_proc is not None
         if self.phase == "dock":
             self._tick_dock()
-        if boat and self.phase in ("goto", "survey"):
+        if self._circle is not None and self.phase == "circle":
+            self._tick_circle()
+        elif self._circle is not None and self._boat_id:
+            prev = (self.active_id, self.phase)
+            self.active_id = self._boat_id
+            self.phase = "circle"
+            self._tick_circle()
+            if self._circle is not None:
+                self.active_id, self.phase = prev
+        elif boat and self.phase in ("goto", "survey"):
             self._tick_goto()
-        elif boat and self._boat_id:
+        elif self._goto is not None and self._boat_id:
             prev = (self.active_id, self.phase)
             self.active_id = self._boat_id
             self.phase = "survey" if self._survey is not None else "goto"

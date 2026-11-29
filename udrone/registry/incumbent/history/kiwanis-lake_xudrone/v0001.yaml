@@ -1,0 +1,37 @@
+# Theta space extension (append-only); not a promotion.
+world: kiwanis-lake
+vehicle: xudrone
+version: 1
+date: '2026-11-29'
+parent:
+  version: 0
+  theta_sha256: f257df613aa1134d1c0bc6c92d2da3c7faeb2c477b47bc1d2bee046a3b23e7c9
+theta_space_sha256: 050ddd4e5276ba0af7e91a50b92e2da885d0de2088c22a1553e79732c5a9d7fc
+theta_sha256: 963815a648541dea0d6df86f4faefcabdb505475e936b1ad6a4e6a78f4af1e2b
+promoted_by: null
+extension:
+  added:
+  - approach_standoff_m
+  - search_mps
+  - view_stand_m
+  - punch_mps
+  - lost_s
+  parent_theta_space_sha256: deb59a378f4117843c3a9da42f7952b0139891dfa907678cc7576c622be899be
+note: theta space extended with the hoop search / pass-through keys at their code
+  defaults; Table III values unchanged
+theta:
+  chase_mps: 0.51
+  glide_mps: 0.42
+  flare_mps: 0.12
+  capture_mps: 0.15
+  aft_m: 6.0
+  kappa: 0.0
+  hoop_cruise_mps: 0.32
+  gate_standoff_m: 1.2
+  tag_thrust: 0.12
+  turn_rate_rad_s: 0.3
+  approach_standoff_m: 3.5
+  search_mps: 0.32
+  view_stand_m: 3.31
+  punch_mps: 0.6
+  lost_s: 1.5

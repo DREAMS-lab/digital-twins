@@ -1,0 +1,75 @@
+# Kiwanis full mission (paper sec:dbf / sec:learning): otter_k circles while
+# xudrone detaches, approaches the bed tag, flies the hoop and latches back.
+#
+# Read by experiments/mission_kiwanis_circle.py (episode driver) and the CEM
+# scripts. `sentence` must equal dreams_llm_ros2 CANONICAL_FULL_MISSION and the
+# lanes must match what full_mission_phrase compiles; test_coral_registry.py
+# there checks both. Step `skill` names are keys of ../skills.yaml.
+
+id: kiwanis_full
+version: 1
+world: kiwanis-lake
+models: {boat: heron_0, auv: xudrone_1, gz_world: kiwanis_lake}
+
+sentence: >-
+  otter_k drive a circle of 20 m diameter at 0.5 m/s and xudrone undock,
+  approach tag, fly through the hoop, and rendezvous with otter_k
+
+lanes:
+  otter_k:
+    - skill: circle
+      args: {diameter_m: 20.0, speed_mps: 0.5, direction: ccw, through_pose: true}
+      laps_budget: 40.0          # episode driver only; aborted when the AUV lane ends
+      start_after: {vehicle: xudrone, steps: 1}
+      stop_when: xudrone_done
+  xudrone:
+    - {skill: dock, args: {action: detach}, terminal: dock_done, timeout_s: 45.0}
+    - {skill: approach_tag, terminal: approach_done, timeout_s: 150.0}
+    # Wall-clock. run_hoop's own budget is 310 sim-s; the sim runs at ~0.7x.
+    - {skill: hoop, args: {on_fail: hold}, terminal: hoop_done, timeout_s: 480.0}
+    - {skill: rendezvous, terminal: rendezvous_done, timeout_s: 260.0}
+
+constraints:
+  - after_step
+  - stop_circle_on_auv_done
+  - parallel_across_vehicles
+  - home_with_otter_k
+
+variants:
+  short:                         # CEM rendezvous block: no tag, no hoop
+    xudrone: [dock, rendezvous]
+  hoop:                          # CEM hoop block: detach, then search and pass
+    xudrone: [dock, hoop]
+
+# Initial conditions. circle_phase: the boat circles with xudrone attached for
+# lap_frac of a lap, then the lane starts. From the spawn (0, 0) heading east,
+# a ccw 20 m circle keeps the hoop (6, 0) near run_hoop's 20 m search map
+# (centred on the arm pose) only for about the first quarter lap; the 0.25-lap
+# start is ~12 m out and still passed in the 2026-11-28 smoke.
+ic:
+  circle_phase:
+    lap_frac: [0.0, 0.25]
+    n: 4                         # one draw per generation, flown by every candidate
+
+# Episode order (episode_rank.rank_key): lower tuple is better.
+ranking: [unsafe, stages_complete, latched, weld_miss_m, mission_s]
+ranking_hoop: [unsafe, stages_complete, hoop_pass, hoop_real_miss_m, hoop_sim_s]
+
+cem:
+  sigma0: 0.25
+  rho: 0.5
+  alpha: 0.7
+  eps: 0.05
+  n_candidates: 8                # paper: eight candidates ...
+  n_episodes: 2                  # ... on two short episodes each
+  blocks:
+    rendezvous: {variant: short}
+    hoop: {variant: hoop, ic: circle_phase}
+    approach: {variant: full}
+
+promotion:
+  m: 20                          # paired blocks on fresh full-plan episodes
+  alpha: 0.05                    # W >= 15 of 20 -> p = 0.021
+  variant: full
+  stop_after_generations_without_promotion: 5
+  stop_after_valid_episodes: 600

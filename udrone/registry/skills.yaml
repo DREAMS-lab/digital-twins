@@ -1,0 +1,205 @@
+# CoRAL skill registry: one entry per /coral/command type that
+# coral_behaviours.py executes on digital-twin-aquatic.
+#
+# Precedence when a skill starts: command field > environment variable (env)
+# > default here. A default of null means the code computes it (see note).
+#
+# A param with `theta` is a learned constant (Table III). Its default is the
+# first incumbent (mu_0) and `bounds` is the search interval, fixed before
+# CEM generation 0. Changing bounds or theta_order changes theta_space_sha256,
+# which cem_finalize_gen.py checks against the plan, so it cannot happen
+# silently mid-run. The live values are in incumbent/, not here.
+#
+# `fields` lists command keys the skill accepts that have no registry default
+# (positions, ids, modes). `language` is the dreams_llm_ros2 STEP_ACTIONS name
+# that compiles to this command (step_to_coral); test_coral_registry.py there
+# checks the two stay in step.
+
+version: 1
+
+theta_order:
+  - chase_mps
+  - glide_mps
+  - flare_mps
+  - capture_mps
+  - aft_m
+  - kappa
+  - hoop_cruise_mps
+  - gate_standoff_m
+  - tag_thrust
+  - turn_rate_rad_s
+  # hoop search / pass-through extension (not in Table III), added 2026-11-28
+  - approach_standoff_m
+  - search_mps
+  - view_stand_m
+  - punch_mps
+  - lost_s
+
+skills:
+
+  # ---------------------------------------------------------------- boat
+  goto:
+    vehicle: otter_k
+    language: [goto]
+    params:
+      arrive_m:  {default: 2.0, env: BOAT_ARRIVE_M, unit: m}
+      timeout_s: {default: 120.0, env: BOAT_TIMEOUT_S, unit: s}
+    fields: [east_m, north_m, relative_to, along_heading_m, until]
+
+  survey:
+    vehicle: otter_k
+    language: [survey]
+    params:
+      arrive_m:  {default: 2.0, env: BOAT_ARRIVE_M, unit: m}
+      timeout_s: {default: 180.0, env: BOAT_TIMEOUT_S, unit: s, note: per leg}
+      swath_m:   {default: null, unit: m, note: "max(4, min(width, length) / 4)"}
+      heading_deg: {default: 0.0, unit: deg}
+    fields: [width_m, length_m, relative_to, until, center_east_m, center_north_m]
+
+  circle:
+    vehicle: otter_k
+    language: [circle]
+    params:
+      speed_mps: {default: 0.5, unit: m/s}
+      laps:      {default: 1.0}
+      direction: {default: ccw, choices: [ccw, cw]}
+    fields: [diameter_m, radius_m, center_east_m, center_north_m, through_pose, timeout_s]
+
+  hold:
+    vehicle: otter_k
+    language: [hold]
+    params: {}
+
+  # ----------------------------------------------------------------- AUV
+  dock:
+    vehicle: xudrone
+    language: [dock]
+    params:
+      action: {default: detach, choices: [attach, detach]}
+      timeout_s: {default: 10.0, env: UDRONE_DOCK_TIMEOUT, unit: s, note: "latch must reach the wanted state within this"}
+      retry_s:   {default: 2.0, env: UDRONE_DOCK_RETRY, unit: s, note: "re-publish the command this often; a one-shot gz publish can be dropped before discovery"}
+
+  helix:
+    vehicle: xudrone
+    language: [helix]
+    params:
+      duration_s: {default: 45.0, env: UDRONE_HELIX_DUR, unit: s}
+      radius_m:   {default: 0.5, env: UDRONE_HELIX_R, unit: m}
+      omega:      {default: 0.40, env: UDRONE_HELIX_OMEGA, unit: rad/s}
+      vx:         {default: 0.20, env: UDRONE_HELIX_VX, unit: m/s}
+      z0:         {default: -1.2, env: UDRONE_HELIX_Z0, unit: m}
+    fields: [power_pct]
+
+  shape:
+    vehicle: xudrone
+    language: [shape]
+    params:
+      shape:   {default: infinity, choices: [infinity, orbit, loop]}
+      size_m:  {default: 3.0, unit: m}
+      loops:   {default: 2.0}
+      z0:      {default: -1.2, unit: m}
+    fields: [radius_m, speed_mps, power_pct]   # radius_m = size_m
+
+  swim:
+    vehicle: xudrone
+    language: [swim, goto]   # goto aimed at xudrone compiles to a swim
+    params:
+      speed_mps: {default: null, env: UDRONE_SWIM_SPEED, unit: m/s, note: "null = cruise_speed() x power"}
+      arrive_m:  {default: 0.35, env: UDRONE_SWIM_ARRIVE, unit: m}
+    fields: [north_m, east_m, along_heading_m, relative_to, depth_m, z0, power_pct]
+
+  coverage:
+    vehicle: xudrone
+    language: [coverage, survey]   # survey aimed at xudrone compiles to coverage
+    params:
+      width_m:     {default: 12.0, env: UDRONE_COV_WIDTH, unit: m}
+      length_m:    {default: null, env: UDRONE_COV_LENGTH, unit: m, note: "null = width_m"}
+      swath_m:     {default: 3.0, env: UDRONE_COV_SWATH, unit: m}
+      layers:      {default: 3, env: UDRONE_COV_LAYERS}
+      z_top:       {default: -0.9, env: UDRONE_COV_Z_TOP, unit: m}
+      z_bottom:    {default: -1.9, env: UDRONE_COV_Z_BOTTOM, unit: m}
+      speed_mps:   {default: 0.25, env: UDRONE_COV_SPEED, unit: m/s, note: "power_pct scales this"}
+      heading_deg: {default: 0.0, env: UDRONE_COV_HEADING, unit: deg}
+    fields: [until, center_east_m, center_north_m, plan, target, power_pct]
+
+  approach_tag:
+    vehicle: xudrone
+    aliases: [approach]
+    language: [approach_tag]
+    params:
+      tag_id:          {default: 0}
+      standoff_m:      {default: 1.5, env: UDRONE_APPROACH_STANDOFF, unit: m}
+      depth_m:         {default: -1.2, env: UDRONE_APPROACH_DEPTH, unit: m}
+      arrive_m:        {default: 0.5, env: UDRONE_APPROACH_ARRIVE, unit: m}
+      depth_tol_m:     {default: 0.25, env: UDRONE_APPROACH_DEPTH_TOL, unit: m}
+      speed_mps:       {default: 0.25, env: UDRONE_APPROACH_SPEED, unit: m/s, note: "power_pct scales this"}
+      settle_s:        {default: 3.0, env: UDRONE_APPROACH_SETTLE, unit: s}
+      timeout_s:       {default: 90.0, env: UDRONE_APPROACH_TIMEOUT, unit: s}
+      acquire_s:       {default: 25.0, env: UDRONE_APPROACH_ACQUIRE, unit: s}
+      search_budget_s: {default: null, env: UDRONE_APPROACH_SEARCH_BUDGET, unit: s, note: "null = max(acquire_s, 45)"}
+      search_r0_m:     {default: 0.0, env: UDRONE_APPROACH_SEARCH_R0, unit: m}
+      search_r_max_m:  {default: 8.0, env: UDRONE_APPROACH_SEARCH_RMAX, unit: m}
+      tag_size_m:      {default: 0.4, env: UDRONE_APPROACH_TAG_SIZE, unit: m}
+      det_topic:       {default: /xudrone/detections, env: UDRONE_APPROACH_DET_TOPIC}
+      info_topic:      {default: /xudrone/camera_front/camera_info, env: UDRONE_APPROACH_INFO_TOPIC}
+      center_east_m:   {default: 5.0, unit: m, note: Kiwanis bed tag when nothing else is known}
+      center_north_m:  {default: 4.0, unit: m}
+      tag_thrust:      {default: 0.12, env: UDRONE_APPROACH_THRUST, theta: {block: approach, bounds: [0.05, 0.35]}, note: fraction of 144 N}
+      turn_rate_rad_s: {default: 0.30, env: UDRONE_APPROACH_YAW_RATE, unit: rad/s, theta: {block: approach, bounds: [0.15, 0.50]}}
+    fields: [power_pct]
+
+  hoop:
+    vehicle: xudrone
+    language: [through_hoop]
+    params:
+      on_fail:         {default: null, choices: [null, hold]}
+      hoop_cruise_mps: {default: 0.32, env: UDRONE_HOOP_SPEED, unit: m/s, theta: {block: hoop, bounds: [0.16, 0.42]}}
+      gate_standoff_m: {default: 1.20, env: UDRONE_HOOP_STANDOFF, unit: m, theta: {block: hoop, bounds: [0.80, 2.00]}, note: corridor gate station before the ring}
+      approach_standoff_m: {default: 3.5, env: UDRONE_HOOP_APPROACH_STANDOFF, unit: m, theta: {block: hoop, bounds: [2.0, 5.0]}, note: corridor approach station}
+      search_mps:      {default: 0.32, env: UDRONE_HOOP_SEARCH_SPEED, unit: m/s, theta: {block: hoop, bounds: [0.16, 0.50]}, note: search and relock legs}
+      view_stand_m:    {default: 3.31, env: UDRONE_HOOP_VIEW_STAND, unit: m, theta: {block: hoop, bounds: [2.4, 5.0]}, note: search leg stops this far from a map cell}
+      punch_mps:       {default: 0.60, env: UDRONE_HOOP_PUNCH_SPEED, unit: m/s, theta: {block: hoop, bounds: [0.35, 0.80]}, note: open-loop surge once centred}
+      lost_s:          {default: 1.5, env: UDRONE_HOOP_LOST_S, unit: s, theta: {block: hoop, bounds: [0.5, 3.0]}, note: ring out of view before blind hold}
+      goaround_mps:    {default: 0.25, env: UDRONE_HOOP_GOAROUND_SPEED, unit: m/s}
+      goaround_side_m: {default: 1.6, env: UDRONE_HOOP_GOAROUND_SIDE, unit: m, note: clear of the ring plus the hull}
+      goaround_back_m: {default: 3.5, env: UDRONE_HOOP_GOAROUND_BACK, unit: m}
+      search_budget_s: {default: 200.0, env: UDRONE_HOOP_SEARCH_BUDGET, unit: s}
+      through_budget_s: {default: 80.0, env: UDRONE_HOOP_THROUGH_BUDGET, unit: s}
+      max_reacquire:   {default: 3, env: UDRONE_HOOP_MAX_REACQUIRE}
+    fields: [speed_mps, standoff_m, power_pct]
+
+  track:
+    vehicle: xudrone
+    language: [track_otter]
+    params: {}
+    fields: [duration_s, standoff_m, power_pct]
+
+  search_otter:
+    vehicle: xudrone
+    language: [search_otter]
+    params: {}
+    fields: [power_pct]
+
+  rendezvous:
+    vehicle: xudrone
+    language: [rendezvous_otter]
+    params:
+      chase_mps:   {default: 0.51, env: UDRONE_RDV_CHASE, unit: m/s, theta: {block: rendezvous, bounds: [0.25, 0.70]}, note: relative to the boat}
+      glide_mps:   {default: 0.42, env: UDRONE_RDV_GLIDE, unit: m/s, theta: {block: rendezvous, bounds: [0.20, 0.55]}}
+      flare_mps:   {default: 0.12, env: UDRONE_RDV_FLARE, unit: m/s, theta: {block: rendezvous, bounds: [0.06, 0.25]}}
+      capture_mps: {default: 0.15, env: UDRONE_RDV_CAPTURE, unit: m/s, theta: {block: rendezvous, bounds: [0.08, 0.28]}}
+      aft_m:       {default: 6.0, env: UDRONE_RDV_AFT, unit: m, theta: {block: rendezvous, bounds: [4.0, 8.0]}}
+      kappa:       {default: 0.0, env: UDRONE_RDV_KAPPA, theta: {block: rendezvous, bounds: [0.0, 1.0]}, note: turn feedforward}
+    fields: [power_pct, climb_mps, close_rate, blend]
+
+  # ---------------------------------------------------------- either / twin
+  abort:
+    vehicle: any
+    language: [abort]
+    params: {}
+    fields: [reason]
+
+  reset:
+    vehicle: any
+    language: [reset]
+    params: {}

@@ -1,0 +1,21 @@
+# Promotion record (append-only).
+world: kiwanis-lake
+vehicle: xudrone
+version: 0
+date: '2026-11-28'
+parent: null
+theta_space_sha256: deb59a378f4117843c3a9da42f7952b0139891dfa907678cc7576c622be899be
+theta_sha256: f257df613aa1134d1c0bc6c92d2da3c7faeb2c477b47bc1d2bee046a3b23e7c9
+promoted_by: null
+note: Table III starting values (mu_0). Pilot 2026-11-28 flew this; CEM gen 0 found nothing better.
+theta:
+  chase_mps: 0.51
+  glide_mps: 0.42
+  flare_mps: 0.12
+  capture_mps: 0.15
+  aft_m: 6.0
+  kappa: 0.0
+  hoop_cruise_mps: 0.32
+  gate_standoff_m: 1.2
+  tag_thrust: 0.12
+  turn_rate_rad_s: 0.3

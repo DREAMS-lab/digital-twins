@@ -1,0 +1,21 @@
+{
+ "run_id": "20261129_040542_rendezvous_334792",
+ "skill": "rendezvous",
+ "outcome": "ended",
+ "wall_start": 1795925142.367,
+ "wall_s": 10.37,
+ "rows": 207,
+ "ticks": 207,
+ "thrust_s": 7.05,
+ "err_mean": 0.431,
+ "err_max": 0.45,
+ "zerr_max": 0.403,
+ "thrust_max": 0.172,
+ "sat_frac": 0.0,
+ "nose_down_max_deg": 14.2,
+ "nose_up_max_deg": 18.7,
+ "speed_max": 1.27,
+ "travel_m": 5.23,
+ "odom_frac": 1.0,
+ "failed": null
+}

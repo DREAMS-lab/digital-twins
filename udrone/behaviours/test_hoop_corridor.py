@@ -18,9 +18,16 @@ from hoop_geom import (
     hoop_corridor,
     hoop_glide_path,
     hoop_pass,
+    HULL_CLEAR_M,
+    RING_TOUCH_M,
+    axes_from_rpy,
     plane_sample,
+    punch_abort,
+    punch_aligned,
     punch_centered,
+    punch_steer,
     ready_to_punch,
+    ring_clearance,
     surge_speed,
     through_dir,
 )
@@ -152,6 +159,69 @@ def main():
     assert not ready_to_punch(1.1, 0.0, 0.0)
     assert ready_to_punch(0.40, 0.10, -0.10)
     assert not ready_to_punch(0.40, 0.20, 0.0)
+    # The surge waits for a nose on the commanded heading and a dead slide.
+    # The 2026-11-29 touches entered at 0.13-0.33 m/s sideways, 17-55 deg
+    # off, or backing out nose-away after an abort.
+    assert punch_aligned(0.05, math.radians(8.0), 0.5)
+    assert not punch_aligned(0.21, math.radians(8.0), 0.5)
+    assert not punch_aligned(0.05, math.radians(33.0), 0.5)
+    assert not punch_aligned(0.05, math.radians(-167.0), 60.0)
+    # A slide that outlasts the wait is left to the steering; a nose that is
+    # still off the heading is not.
+    assert punch_aligned(0.21, math.radians(8.0), 3.0)
+    assert not punch_aligned(0.21, math.radians(33.0), 3.0)
+    # The hull hovers nose-down; a surge from that attitude dives.
+    assert punch_aligned(0.05, math.radians(8.0), 0.5, pitch=math.radians(9.0))
+    assert not punch_aligned(0.05, math.radians(8.0), 60.0, pitch=math.radians(33.0))
+    # Punch steering: nose toward the axis, bounded, straight once the nose is in.
+    assert punch_steer(-1.0, 0.0, 0.0) == 0.0
+    assert -math.radians(20.0) <= punch_steer(-1.0, 0.15, 0.0) < -math.radians(10.0)
+    assert punch_steer(-1.0, -0.15, 0.0) == -punch_steer(-1.0, 0.15, 0.0)
+    assert punch_steer(-1.0, 0.0, 0.10) < 0.0 < punch_steer(-1.0, 0.0, -0.10)
+    assert punch_steer(-1.0, 2.0, 0.0) == -math.radians(20.0)
+    assert punch_steer(-0.15, 0.15, 0.0) == 0.0
+    # Abort before the nose arrives uses the hull's clearance, not its centre.
+    # A metre out the steering still has room; at the tube it does not.
+    assert not punch_abort(-1.0, 0.15, 0.15)
+    assert not punch_abort(-1.2, 0.40, 0.0)
+    assert punch_abort(-1.2, 0.55, 0.0)
+    assert punch_abort(-0.30, 0.0, -0.30)
+    assert not punch_abort(-0.30, 0.0, -0.25)
+    assert punch_abort(-0.21, 0.27, 0.0)
+    assert not punch_abort(-0.10, 0.32, 0.0)
+    # 2026-11-29 smoke: 0.15 m low and sinking 0.23 m/s at 0.58 m/s, 0.5 m
+    # short of the tube. The offset alone aborted 0.26 m out, too late to stop.
+    assert not punch_abort(-0.70, -0.04, -0.15)
+    assert punch_abort(-0.70, -0.04, -0.15, vel=(0.58, 0.03, -0.23))
+    assert not punch_abort(-0.70, -0.04, -0.15, vel=(0.58, 0.03, 0.05))
+    # Further out the steering still has the run to use.
+    assert not punch_abort(-1.10, 0.15, 0.0, vel=(0.30, 0.20, 0.0))
+    assert punch_abort(0.10, 0.50, 0.0)
+    assert not punch_abort(0.30, 0.50, 0.0)
+    # Hull box against the ring tube. Level and on the axis, the nearest
+    # corner is about 0.30 m from the tube.
+    level = axes_from_rpy(0.0, 0.0, 0.0)
+    on_axis = ring_clearance(c, *level)
+    assert 0.28 < on_axis["clear"] < 0.34, on_axis
+    # HULL_CLEAR_M off the axis still clears at any roll, by about 2 cm.
+    for roll_deg in (0.0, 20.0, 45.0):
+        for ang_deg in (0.0, 45.0, 90.0, 200.0):
+            ang = math.radians(ang_deg)
+            p = (c[0], c[1] + HULL_CLEAR_M * math.sin(ang), c[2] + HULL_CLEAR_M * math.cos(ang))
+            gap = ring_clearance(p, *axes_from_rpy(math.radians(roll_deg), 0.0, 0.0))
+            assert gap["clear"] > RING_TOUCH_M, (roll_deg, ang_deg, gap)
+    # 0.40 m off the axis is inside the old pass disk and on the tube.
+    scrape = ring_clearance((c[0], c[1] + 0.40, c[2]), *level)
+    assert scrape["clear"] < 0.0, scrape
+    # The nose reaches the tube while the centre is still 0.2 m short of the plane.
+    nose = ring_clearance((c[0] - 0.20, c[1] + 0.39, c[2]), *level)
+    assert nose["clear"] <= RING_TOUCH_M and nose["body"][0] > 0.1, nose
+    # Heading west through the ring, same result: the box is symmetric.
+    west_axes = axes_from_rpy(0.0, 0.0, math.pi)
+    nose_w = ring_clearance((c[0] + 0.20, c[1] - 0.39, c[2]), *west_axes)
+    assert nose_w["clear"] <= RING_TOUCH_M and nose_w["body"][0] > 0.1, nose_w
+    # A metre short of the ring nothing is close.
+    assert ring_clearance((c[0] - 1.0, c[1], c[2]), *level)["clear"] > 0.7
     # Search clock: dive, start once, and pause through a shallow bob.
     z_ring = -4.626
     hold, held, t0, shallow_t = leg_clock(0.0, z_ring, 0.40, False, None, 10.0, None)

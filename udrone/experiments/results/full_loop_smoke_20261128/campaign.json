@@ -1,0 +1,21 @@
+{
+  "sentence": "otter_k drive a circle of 20 m diameter at 0.5 m/s and xudrone undock, approach tag, fly through the hoop, and rendezvous with otter_k",
+  "plan": {
+    "otter_k": [
+      "circle after detach, abort at rendezvous end"
+    ],
+    "xudrone": [
+      "dock detach",
+      "rendezvous"
+    ]
+  },
+  "circle": {
+    "diameter_m": 20.0,
+    "speed_mps": 0.5,
+    "direction": "ccw"
+  },
+  "world": "kiwanis_lake",
+  "boat_model": "heron_0",
+  "auv_model": "xudrone_1",
+  "theta_file": "/root/udrone_boat/behaviours/theta.json"
+}

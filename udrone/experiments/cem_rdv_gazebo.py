@@ -198,12 +198,22 @@ def main():
     p.add_argument("--n", type=int, default=4, help="candidates this generation")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--generation", type=int, default=0)
+    p.add_argument(
+        "--from-gen",
+        default="",
+        help="previous generation_XX.json; use its mu_next/sigma_next as this mean",
+    )
     args = p.parse_args()
     os.makedirs(args.out, exist_ok=True)
     rng = random.Random(args.seed)
 
     mu = scale_to_unit(MU0)
     sigma = [SIGMA0] * len(KEYS)
+    if args.from_gen:
+        prev = json.load(open(args.from_gen))
+        mu = scale_to_unit(prev["mu_next"])
+        sigma = [float(s) for s in prev.get("sigma_next", [SIGMA0] * len(KEYS))]
+        print(f"from_gen {args.from_gen} mu={prev['mu_next']} sigma={sigma}", flush=True)
 
     rclpy.init()
     node = Coral()

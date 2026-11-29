@@ -1,0 +1,3 @@
+{"wall": 1795925142.374, "kind": "start", "skill": "rendezvous", "pid": 334792, "model": "xudrone_1", "how": "ARMED", "anchor": [18.4393, 5.4154, 0.1316], "power": 1.0}
+{"wall": 1795925152.668, "kind": "done", "t": 7.05, "pos": [22.6862, 7.4646, -0.4265], "failed": null}
+{"wall": 1795925152.741, "kind": "end", "outcome": "ended"}

@@ -5,6 +5,7 @@
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{url}
 \usepackage{hyperref}
 \hypersetup{hidelinks}
@@ -38,13 +39,13 @@ jdas@earthinnovationhub.org}
 \maketitle
 
 \begin{abstract}
-Coral reefs are still monitored by diver surveys and by airborne imaging from one to two kilometres. \CoRAL{} (Collaborative Robotic Aquatic Laboratory) is a robot team for the scales between them, with ecologists in the loop. We describe its surface--underwater half: a closed loop that turns a spoken joint mission into typed behaviours for a surface vehicle and an underactuated autonomous underwater vehicle (AUV) in a Gazebo twin of Kiwanis Lake, Tempe. The pair is \otterk{}, a digital twin of a catamaran autonomous surface vehicle (ASV) designed by the DREAMS Lab, and \xudrone{}, a digital twin of an AUV designed by the same lab, whose four thrusters push only along the hull. The AUV can pitch and yaw, and it cannot roll or sway. The demonstration mission is one sentence: undock, fly through a hoop, and rendezvous with the boat. A phrase recognizer, backed by a language model for open wording, compiles that sentence into detach, hoop, and rendezvous. A behaviour node runs one step at a time and keeps the AUV armed between steps.
+Coral reefs are still monitored by diver surveys and by airborne imaging from one to two kilometres. \CoRAL{} (Collaborative Robotic Aquatic Laboratory) is a robot team for the scales between them, with ecologists in the loop. We describe its surface--underwater half: a spoken joint mission compiled into typed behaviours for a surface vehicle and an underactuated autonomous underwater vehicle (AUV) in a Gazebo twin of Kiwanis Lake, Tempe, and a method that closes a dream--build--fly--learn loop on that twin. The pair is \otterk{}, a digital twin of a catamaran autonomous surface vehicle (ASV) designed by the DREAMS Lab, and \xudrone{}, a digital twin of an AUV designed by the same lab, whose four thrusters push only along the hull. The AUV can pitch and yaw, and it cannot roll or sway. The demonstration mission is one sentence: undock, fly through a hoop, and rendezvous with the boat. A phrase recognizer, backed by a language model for open wording, compiles that sentence into detach, hoop, and rendezvous. A behaviour node runs one step at a time and keeps the AUV armed between steps.
 
 Straight legs use line-of-sight (LOS) guidance with no clock: the hull turns in place onto the line, a surge loop ramps and brakes, and pitch and heading close the depth and cross-track errors. In the twin, an 8\,m leg that began 173$^\circ$ off the line finished in 8.4\,s with thrust at most 0.24 of full scale and depth error at most 0.16\,m. The joint mission then passed the hoop 0.10\,m from the opening centre and latched under the boat. Ten restarts of a longer chain---detach, approach the bed tag, hoop, and rendezvous---from the same latched nest finished latched on nine trials. Those nine crossings lay 0.04--0.40\,m from the opening centre. The tenth search did not return.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Marine robotics, autonomous underwater vehicles, autonomous surface vehicles, line-of-sight guidance, underactuated control, language-conditioned planning, digital twin
+Marine robotics, autonomous underwater vehicles, autonomous surface vehicles, line-of-sight guidance, underactuated control, language-conditioned planning, digital twin, physical AI
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -63,6 +64,8 @@ A joint surface--underwater mission is easy to say and hard to fly. ``Undock, fl
 
 This paper states that split and the system we built around it. \CoRAL{} is the aquatic half of a lab stack that already flies a multirotor and a ground rover from the same language interface. On the water the vehicles are \otterk{}, a digital twin of a catamaran autonomous surface vehicle (ASV) designed by the DREAMS Lab, and \xudrone{}, a digital twin of an AUV designed by the DREAMS Lab, docked under it. Both live in one Gazebo world of Kiwanis Lake. The operator's sentence becomes a short list of typed steps. Each step is a behaviour with a pass/fail event. The next step starts only when the current one ends, and the AUV stays armed across that handoff so the mission does not fall out of offboard control.
 
+That path is one leg of a closed loop for physical AI. The loop is dream, build, fly, learn, and back to build. Dream is the sentence, compiled to a typed plan. Build is the skill code and its constants. Fly is one episode in the twin. Learn is the sampler and the promotion test that may change those constants. The field is the next outer loop; what is closed here is the rehearsal loop.
+
 The control contribution is narrower than the system. \xudrone{} is steered like a quadrotor lying on its side: the force the guidance wants is turned into a hull direction, and the thrust is the part of that force along the nose. That construction is a good fit for a curve whose acceleration is known, and a poor fit for a straight leg whose reference is a function of time. A carrot that moves on a clock pulls a lagging hull off the line, toward the carrot, and a carrot that brakes faster than the hull can stop pitches the nose. We replace the timed carrot on straight swims with LOS guidance \cite{fossen2011,lekkas2014}. Heading and pitch steer onto the line. Speed is a separate command. There is no time parameter for the lag to accumulate in.
 
 The paper makes three claims, each limited to the digital twin.
@@ -72,7 +75,7 @@ The paper makes three claims, each limited to the digital twin.
 \item The hoop-and-dock chain is executable end to end: the AUV releases, crosses an authored opening, and latches under the boat on a centreline glide that does not orbit the nest.
 \end{enumerate}
 
-Section~\ref{sec:related} places the work. Section~\ref{sec:world} describes the aquatic world and the robot team. Section~\ref{sec:coral} is the language and behaviour machine. Section~\ref{sec:control} is the hull law and the LOS swim. Section~\ref{sec:mission} is the hoop and the rendezvous. Section~\ref{sec:results} reports the runs. Section~\ref{sec:conclusion} states what is not yet shown.
+Section~\ref{sec:related} places the work. Section~\ref{sec:world} describes the aquatic world and the robot team. Section~\ref{sec:coral} is the language and behaviour machine. Section~\ref{sec:control} is the hull law and the LOS swim. Section~\ref{sec:mission} is the hoop and the rendezvous. Section~\ref{sec:results} reports the runs. Section~\ref{sec:learning} sets out a method, not yet run, for improving the mission once the boat is underway. That method is to be locked before it is tested, and Section~\ref{sec:eval} holds the measures, the criteria, and the empty tables its tests will fill. Section~\ref{sec:conclusion} states what is not yet shown.
 
 \section{Related work}
 \label{sec:related}
@@ -159,7 +162,7 @@ The aquatic behaviours that matter for the joint mission are:
 \item \textbf{approach\_tag}, \textbf{coverage}, \textbf{shape}, \textbf{helix}: search, survey, geometric curves, and the original helix.
 \end{itemize}
 
-Boat \texttt{goto} and \texttt{survey} run on \otterk{}. A shared busy lock means one behaviour owns the pair at a time.
+Boat \texttt{goto} and \texttt{survey} run on \otterk{}, in a lane of their own. A boat behaviour and an AUV behaviour can run at the same time, each under its own command. A second command for a vehicle that is already busy is refused.
 
 \subsection{Fixed phrases before the planner}
 Some sentences are missions we have already decided how to fly. Those are recognized before the language model, in a fixed order: a stop, then the joint tour, then search-then-dock, then approach-then-dock, then a lone search or rendezvous, then other direct behaviours, and only then the planner.
@@ -437,7 +440,7 @@ The sentence stored with every trial was ``xudrone undock and approach tag and f
 
 All ten approaches arrived, in 33--47\,s. Nine hoops passed. The sample inside the opening was 0.04--0.40\,m from the authored centre, median 0.22\,m, and the exit miss was 0.33--0.52\,m, inside the 0.6\,m gate. Three crossings came within 0.06\,m of the centre. Trials 4 and 9 sat on the 0.40\,m acceptance limit. The hoop step on the nine passes took 38--189\,s. Rendezvous then took 37--59\,s and the latch reported attached. Trial 7 reacquired the ring once. The other passes did not. The spread is the search rather than the crossing. Fig.~\ref{fig:baseline} shows latched tours that run past 11\,m east and still come back through the ring.
 
-Trial 2 is the tour that stayed open. The approach arrived. At 360\,s the hoop step had not returned, and the trial stopped it there. The track reached 9.5\,m north and ended beside the ring, near $(5.9, 0.6, -4.3)$\,m, with the latch open. Rendezvous did not run. The nine crossings fill the disk the gate allows. The routes to that disk, and the search that never declared a crossing, are the distribution this controller produces from the nest. The boat was held. Repeating the tour with the boat underway is a further experiment.
+Trial 2 is the tour that stayed open. The approach arrived. At 360\,s the hoop step had not returned, and the trial stopped it there. The track reached 9.5\,m north and ended beside the ring, near $(5.9, 0.6, -4.3)$\,m, with the latch open. Rendezvous did not run. The nine crossings fill the disk the gate allows. The routes to that disk, and the search that never declared a crossing, are the distribution this controller produces from the nest. The boat was held. Repeating the tour with the boat underway is a further experiment, and Section~\ref{sec:learning} is its method.
 
 \begin{table*}[t]
 \caption{Ten tours from one latched nest in the Kiwanis twin. Times are wall-clock seconds for that step. Radial is the in-opening sample's distance from the authored hoop centre. Exit is the miss at the frozen exit point. Trial 2 was stopped at 360\,s with no hoop event, so rendezvous did not run.}
@@ -474,24 +477,316 @@ Before the centreline glide, six rendezvous runs on the older point-pursuit term
 \subsection{Logs}
 Every behaviour on the shared controller writes a directory per run: a trajectory table in world coordinates, an event log, and a summary (error, saturation, nose limits, speed, distance, verdict). LOS rows add cross-track error, depth off the line, and the speed command. Runs are not overwritten. The summaries above were read back from those records. A single overwritten log had been the previous practice, and it is what made the pace failures harder to compare.
 
+\section{Continual improvement with the boat underway}
+\label{sec:learning}
+
+Table~\ref{tab:tours} is a rate with the boat held at the nest. The next mission moves the nest. \xudrone{} undocks. \otterk{} then drives a circle 20\,m in diameter at 0.5\,m/s. \xudrone{} approaches the bed tag, flies through the hoop, and docks under the boat while the boat is still on the circle. This section is the method by which that mission is to be flown and improved: dream, build, fly, learn, and back to build. No episode of it has been flown. Its one measurement is of the language layer, in Section~\ref{sec:dbf}. The method is fixed before it is tested: a pilot, then a lock, then the tests (Section~\ref{sec:lock}). Its aim is narrower than learning a controller. At every iteration the system an operator flies should be the best one tested so far, and it should change only on evidence that the change is an improvement.
+
+\subsection{The mission and what it adds}
+The plan is the plan of Section~\ref{sec:baseline} with one boat step: detach, start the circle, approach the tag, hoop with \texttt{on\_fail} hold, rendezvous. The boat step and the AUV steps run in the two lanes of Section~\ref{sec:coral}, so the circle continues while the AUV works.
+
+The circle is a new behaviour. \otterk{} has a goto and a survey, and both hand the autopilot a position without a speed. A circle takes a radius, a ground speed, and a direction of travel. It has its own acceptance test, passed before any AUV step depends on it: over one lap, the radius within 0.5\,m of 10\,m and the speed within 0.05\,m/s of 0.5\,m/s. The circle passes through the nest pose, tangent to the boat's heading there, so the boat starts on it. At this radius $R$ and speed $v$ the boat turns at $\omega = v/R = 0.05$\,rad/s, about $2.9^\circ$/s, and a lap takes 126\,s.
+
+The moving nest changes three things for the AUV. The first is the weld, and it changes little. The latch needs the hull within 0.6\,m and about $30^\circ$ of the nest for a quarter second. In that time the boat moves 0.13\,m and turns $0.7^\circ$.
+
+The second is the glide. Its velocity command is already the boat's velocity, estimated over a 0.3\,s baseline, plus a velocity relative to the boat. It has no term for the boat's turn. A point fixed to a turning boat, a distance $a$ aft of the nest, moves sideways at $\omega a$ relative to the nest. At the 6\,m aft station that is 0.30\,m/s, against a glide speed of 0.42\,m/s, and a hull that cannot sway has to yaw to follow it. The reference therefore gains the turn term:
+\begin{equation}
+\mathbf{v}_{\mathrm{ref}} = \mathbf{v}_{b}
+ + \kappa\,\omega\,\mathbf{e}_{z}\times(\mathbf{p}_{\mathrm{ref}}-\mathbf{p}_{b})
+ + \mathbf{v}_{\mathrm{rel}},
+\label{eq:turnff}
+\end{equation}
+where $\mathbf{p}_{b}$ and $\mathbf{v}_{b}$ are the boat's position and velocity, $\mathbf{p}_{\mathrm{ref}}$ is the reference point on the glide, and $\kappa \in [0,1]$ is a gain. At $\kappa=0$ the reference is the present one.
+
+The third is timing. In Table~\ref{tab:tours} the approach took 33--47\,s and the hoop 38--189\,s, so the boat can be anywhere on its lap when the rendezvous starts. That phase is not commanded. It is recorded.
+
+\subsection{What may change}
+What changes is a vector $\theta$ of constants that the skills already hold, together with the gains of new terms such as $\kappa$. Each is confined to an interval. Table~\ref{tab:theta} is the first set. A new term enters with a gain whose zero is the behaviour that flew Table~\ref{tab:tours}, so the baseline system is always a point of the search.
+
+\begin{table}[t]
+\caption{Constants open to sampling at the start, with their present values. Rendezvous speeds are relative to the boat. Thrust is the fraction of 144\,N. The interval for each constant is fixed before the first generation.}
+\label{tab:theta}
+\centering
+\begin{tabular}{llc}
+\toprule
+Skill & Constant & Now \\
+\midrule
+Rendezvous & chase speed & 0.51\,m/s \\
+ & glide speed & 0.42\,m/s \\
+ & flare speed & 0.12\,m/s \\
+ & capture speed & 0.15\,m/s \\
+ & aft station & 6.0\,m \\
+ & turn gain $\kappa$ & 0 (new) \\
+Hoop & cruise speed & 0.32\,m/s \\
+ & gate standoff & 1.20\,m \\
+Tag approach & thrust on the line & 0.12 \\
+ & turn-rate limit & 0.30\,rad/s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three kinds of thing stay outside $\theta$. The first is the acceptance tests: the 0.40\,m hoop gate, the exit gate, the weld gate, and the limit of three go-arounds. The second is the safety limits: the pitch limits, the depth floor, and the geofence. The third is the plan and the language layer. A search that is allowed to move an acceptance gate can improve its result by loosening the test.
+
+\subsection{Dream, build, fly, learn}
+\label{sec:dbf}
+The experiment is set up as a closed loop of four stages. Dream is the sentence and its compilation to a plan. Build is the code and the vector $\theta$. Fly is the episode. Learn is the sampler and the promotion test of Fig.~\ref{fig:loop}, which may change $\theta$ and so return to build. Fig.~\ref{fig:dbf} is the loop. The stages are kept apart so that a failure is charged to the stage that made it. Without learn, the path is a demonstration. With it, the twin is a rehearsal loop for physical AI.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+  \node[sm, minimum width=16mm] (dream) at (0,0) {dream\\sentence};
+  \node[sm, minimum width=16mm] (build) at (2.7,0) {build\\code, $\theta$};
+  \node[sm, minimum width=16mm] (fly) at (5.4,0) {fly\\episode};
+  \node[sm, minimum width=16mm] (learn) at (2.7,-1.9) {learn\\sampler};
+  \node[sm, minimum width=16mm] (spec) at (0,-1.9) {mission\\spec};
+  \draw[arr] (dream) -- node[sml, above] {plan} (build);
+  \draw[arr] (build) -- node[sml, above] {run} (fly);
+  \draw[arr] (fly.south) |- node[sml, right, pos=0.25] {record} (learn.east);
+  \draw[arr] (learn) -- node[sml, left] {$\theta$} (build);
+  \draw[arr] (spec) -- node[sml, left] {check} (dream);
+\end{tikzpicture}
+\caption{Dream, build, fly, learn, and back to build. The sentence is compiled to a plan and checked against a reviewed mission spec before it flies. The build is the code and the constants. Each episode's record carries a hash of the plan, of the constants, and of the simulator's behaviour files. Learn reads that record and may change only the constants.}
+\label{fig:dbf}
+\end{figure}
+
+The dream has a written contract, the mission spec. It holds the two lanes, the circle's diameter, speed, and direction, the rule that the circle starts when the detach is done and stops when the rendezvous ends, and one canonical sentence. A person reviews it once. The fixed phrases of Section~\ref{sec:coral} already compile a sentence that names both vehicles into one lane for each. That phrase is extended to the circle, so the canonical sentence compiles to the spec with no language model. The model is then measured against the spec on other wordings.
+
+Every episode enters through the language interface the operator uses. The driver sends the sentence as a plan-only request, compares the compiled plan with the spec, and flies that same plan. A plan that differs is recorded as a dream failure and is not flown. It does not enter the order of Section~\ref{sec:order}, which ranks flights. The constants are not part of the sentence. The sentence carries what the mission is: 20\,m and 0.5\,m/s. The vector $\theta$ carries how the skills fly it. It is one file, read when a skill starts, and the sampler changes only that file.
+
+On 28 November 2026 the language layer did not reproduce this mission. Three plan-only requests were sent, and nothing moved. The full sentence went to the model, because the fixed tour phrase declines a sentence with a circle in it. The answer ended inside its fifth step and could not be parsed: every step carries all 31 fields of the step schema, and five such steps do not fit in the 1{,}200 tokens the request allows. The boat's clause alone, ``drive a circle of 20\,m diameter at 0.5\,m/s,'' came back as a 20\,m by 20\,m lawnmower survey. There is no circle among the typed steps, and the bridge does not pass a speed to a boat step. The AUV's clauses alone, with the boat named, compiled by fixed phrase to the four steps of Section~\ref{sec:baseline}: detach, tag approach, hoop, and rendezvous.
+
+Two further gaps are in the plan machine and not in the wording. A plan from the model is one list, run a step at a time, so a circle that does not end would hold the AUV's steps behind it. Lanes exist only for the fixed two-vehicle phrase, and their one ordering rule makes a whole lane wait for the other. The circle needs a rule on a step: start after the detach, stop at the rendezvous.
+
+\subsection{Episodes and their order}
+\label{sec:order}
+An episode is one restart of the simulator, the wait until both hulls are latched and still, the plan compiled from the sentence, and the 10\,Hz log of both hulls, as in Section~\ref{sec:baseline}. Its condition is what can be set: the boat's speed and the direction of the circle. The rest cannot be set. From one nest pose the hoop step took between 38 and 189\,s.
+
+Episodes are ordered, not scored. An episode in which the hull touched the hoop tube, the bed, or the boat outside the weld, or left the geofence, ranks below every episode in which it did not. Among the others, more completed stages rank higher: detach, tag reached, hoop passed, latched. Between two episodes that did not latch, the one whose hull came closer to the weld centre ranks higher. Between two complete missions, the shorter time from detach to latch ranks higher. Nothing more is needed, because the sampler and the test below both use only the order. There are no weights to choose.
+
+\subsection{Learn: the sampler}
+\label{sec:learn}
+Learn is the stage that closes the loop. The search is the cross-entropy method \cite{rubinstein1999,deboer2005}, which has been used before to search over policies \cite{mannor2003}. Each constant is scaled to $[0,1]$. Generation $k$ draws $N$ candidates from a normal distribution with mean $\mu_{k}$ and diagonal variance $\sigma_{k}^{2}$, truncated to the box. The first mean, $\mu_{0}$, is the baseline system. Every candidate flies the same $n$ conditions. Candidates are ranked by their mean rank over those episodes. The best fraction $\rho$ is the elite set $E_{k}$, and
+\begin{equation}
+\begin{aligned}
+\mu_{k+1} &= (1-\alpha)\,\mu_{k} + \alpha\,\mathrm{mean}(E_{k}),\\
+\sigma_{k+1}^{2} &= (1-\alpha)\,\sigma_{k}^{2} + \alpha\,\mathrm{var}(E_{k}) + \epsilon^{2}.
+\end{aligned}
+\label{eq:cem}
+\end{equation}
+The smoothing $\alpha<1$ keeps one lucky generation from moving the distribution far. The floor $\epsilon$ keeps the distribution from closing on a point that noise happened to favour \cite{szita2006}.
+
+Four devices keep the cost down. A generation samples one skill's block of $\theta$ and leaves the others at the incumbent's values. The rendezvous block is searched on a short episode, detach, circle, and rendezvous, with no tag and no hoop. A kinematic plant of the rendezvous, of the kind that chose the present speed limits, can reject a candidate before it costs simulator time. And the sampler may fly the boat slower than 0.5\,m/s, starting from the held boat, while at full speed too few candidates dock to tell them apart. That rising sequence of levels is how the method was first stated, for rare events \cite{rubinstein1999}. None of the four is evidence for a change to the system.
+
+\subsection{The incumbent and the promotion test}
+The sampler alone does not give a system that only improves. On noisy episodes its mean can move to a worse point. The elites were also chosen by the same episodes that ranked them, so their apparent gain is biased upward. The system that operators fly is therefore a separate object, the incumbent $\hat\theta$, and it changes only by a test on episodes that the search did not use. Fig.~\ref{fig:loop} is the two loops.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+  \node[sm, minimum width=16mm] (samp) at (0,0) {sampler};
+  \node[sm, minimum width=18mm] (epi) at (3.0,0) {episodes};
+  \node[sm, minimum width=16mm] (rank) at (6.0,0) {order};
+  \node[sm, minimum width=18mm] (chal) at (0,-1.75) {challenger};
+  \node[sm, minimum width=18mm] (test) at (3.0,-1.75) {paired test};
+  \node[sm, minimum width=18mm] (inc) at (6.0,-1.75) {incumbent};
+  \draw[arr] (samp) -- node[sml, above] {draw} (epi);
+  \draw[arr] (epi) -- node[sml, above] {rank} (rank);
+  \draw[arr] (rank.north) -- ++(0,0.6) coordinate (hi)
+    -- node[sml, above] {elites update the distribution} (samp.north |- hi) -- (samp.north);
+  \draw[arr] (samp) -- node[sml, left] {mean} (chal);
+  \draw[arr] (chal) -- node[sml, above] {fresh} (test);
+  \draw[arr] (test) -- node[sml, above] {wins} (inc);
+  \draw[arr] (inc.south) -- ++(0,-0.55) coordinate (lo)
+    -- node[sml, below] {the other side of every block} (test.south |- lo) -- (test.south);
+\end{tikzpicture}
+\caption{Two loops. The upper loop is the cross-entropy sampler: candidates are drawn, flown, and ordered, and the elites move the distribution. The lower loop decides what operators fly. The sampler's new mean is a challenger. It replaces the incumbent only if it wins a test on fresh episodes in which the two fly in pairs.}
+\label{fig:loop}
+\end{figure}
+
+The challenger is the new mean $\mu_{k+1}$. The test is $m$ blocks. In each block the incumbent and the challenger fly the full plan once each, at 0.5\,m/s, in the same direction, in random order. Flying them in alternation puts a slow change in the host, such as its load, on both sides. A block is a win if the challenger's episode ranks above the incumbent's. Let $p$ be the probability of a win. The claim tested is $p>1/2$: under the same condition the challenger's mission outranks the incumbent's more often than not. If $p \le 1/2$, the number of wins $W$ in $m$ blocks is distributed no higher than a binomial count with probability $1/2$, and the challenger is promoted when
+\begin{equation}
+\Pr\!\big[\mathrm{Bin}(m,\tfrac{1}{2}) \ge W\big] \le \alpha_{t}.
+\label{eq:sign}
+\end{equation}
+With $m=20$ and $\alpha_{t}=0.05$ that is 15 wins or more, a level of 0.021. The number of blocks is fixed before the test starts. A challenger that fails is dropped, the incumbent stays, and the sampler carries on.
+
+This is the sense in which each iteration is slightly better than the last. A change of the incumbent that is not an improvement gets through with probability at most $\alpha_{t}$. The step can be small, because the test asks for the direction of the difference and not its size. It still has to be large enough for 20 blocks to show. A challenger that truly wins three blocks in four passes 20 blocks about 62\% of the time, and one that wins six in ten passes about one test in eight. The guarantee is also per step. Over many tests some promotions will be of challengers that were no better. So, after every fifth promotion, the incumbent is tested in the same way against the first incumbent, the system of Table~\ref{tab:tours}. That test measures the accumulated gain directly instead of inferring it from the chain. The nearest precedent is high-confidence policy improvement, which replaces a deployed policy only when a lower confidence bound on the new one clears the old \cite{thomas2015}.
+
+The test does not ask where a challenger came from. A change of code is a challenger too: the circle behaviour, the turn term of \eqref{eq:turnff}, or a rendezvous that waits ahead of the boat on its circle instead of chasing its stern. An incumbent is a commit together with a vector, and code is promoted the same way as constants.
+
+\subsection{Record and cost}
+Every episode is kept, with its sentence, its condition, its place in the order, and the per-run logs of Section~\ref{sec:results}. It also carries three hashes: of the compiled plan, of the file $\theta$, and of a manifest of the behaviour files in the simulator. Two episodes with the same three are the same experiment. The manifest stands in for an image, because the simulator is one long-lived container and is not rebuilt for each incumbent. Episodes that operators fly with the incumbent join its record. If that record under a later build of the simulator or the autopilot falls away from the earlier one, the incumbent is measured again before any further test.
+
+By the step times of Table~\ref{tab:tours}, an episode of the full plan is two to five minutes and a restart. A test of 20 blocks is 40 episodes, about three hours on the one simulator instance, which runs near real time. A generation of eight candidates on two short episodes each is about an hour. One generation and its test are then about four hours. The plan-only request adds 6 to 16\,s to an episode when the model is asked, and nothing when the fixed phrase answers. Each promotion will be reported with its wins out of $m$, the incumbent's rate of complete missions with a binomial interval, and its failures by stage. If generations pass and no challenger is promoted, the conclusion is that the family of Table~\ref{tab:theta} holds no better system, and that the structure has to change, not the constants.
+
+\subsection{The pilot}
+Before learn runs, a pilot exercises dream, build, and fly once. The dream stage uses no simulator time. The canonical sentence and ten other wordings are each sent several times as plan-only requests. The measure is the fraction whose plan equals the spec, and each miss is classed as unparseable, wrong step, wrong vehicle, wrong number, or dropped clause. In the build stage the circle passes its lap test, and $\theta$ at its present values, read from the file, flies the ten held-boat tours of Section~\ref{sec:baseline} again, as a check that moving the constants into a file changed nothing. In the fly stage ten episodes of the full mission are flown at 0.5\,m/s with those values. Their record is exploratory. It is used to settle the measures of Section~\ref{sec:eval}, and it is not counted after the lock. Learn starts only after the lock.
+
+\subsection{Lock, then test}
+\label{sec:lock}
+The method is fixed before it is tested. The order is pilot, lock, tests. The pilot exists to find what is wrong with the method, and it may change any part of it. Its episodes are reported as pilot episodes and count toward no test.
+
+The lock is one commit of this paper, the mission spec, the episode driver, and the scoring code. Table~\ref{tab:lock} records it. From the lock on, the following do not change: the mission spec and its canonical sentence; the constants of Table~\ref{tab:theta} and their intervals; the acceptance gates and the safety limits; the order of Section~\ref{sec:order}; the sampler's settings $N$, $n$, $\rho$, $\alpha$, and $\epsilon$; the test's $m$, its level, and the anchor rule; and the measures, the criteria, the validity rule, and the stopping rule of Section~\ref{sec:eval}.
+
+\begin{table}[t]
+\caption{The lock record. It is empty because the method is not yet locked.}
+\label{tab:lock}
+\centering
+\begin{tabular}{ll}
+\toprule
+Item & Value \\
+\midrule
+Status & open, 28 November 2026 \\
+Date of lock & --- \\
+Commit of paper, spec, driver, scoring & --- \\
+Hash of the mission spec & --- \\
+Language model & --- \\
+First episode after the lock & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A change of code or of $\theta$ after the lock is not a change of method. It is a challenger, and the method is how it is judged. A code challenger may add a constant with its interval. It may not alter the others. A change to anything in the list above is a deviation. A deviation is entered in Section~\ref{sec:eval} with its date and its reason, and results from before and after it are not pooled. An analysis that was not named before the lock is reported as exploratory.
+
+\section{Evaluation with the boat underway}
+\label{sec:eval}
+
+\noindent\textbf{This section is a placeholder.} No episode has been flown, and no cell below holds data. Its purpose is to settle, before the lock, what will be measured and what will count as success. A value marked \emph{proposed} is open until then.
+
+\subsection{Measures}
+Table~\ref{tab:measures} lists the measures by stage. The primary measure is F1, the rate of complete missions: episodes with no safety breach, the hoop passed, and the AUV latched under the moving boat, out of the valid episodes flown at 0.5\,m/s. A rate is reported as a count with a 95\% Clopper--Pearson interval. A time or a distance is reported as a median and a range, over the episodes in which it is defined, with their number.
+
+\begin{table*}[t]
+\caption{Measures and their criteria. D is dream, B is build, F is fly, and L is learn. ``Reported'' means the measure has no pass mark. Criteria marked proposed are open until the lock.}
+\label{tab:measures}
+\centering
+\begin{tabular}{l>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}}
+\toprule
+ & Measure & Definition & Criterion \\
+\midrule
+D1 & Canonical replication & Plan-only requests of the canonical sentence whose plan hash equals the spec's & All \\
+D2 & Model replication & The same for ten other wordings, answered by the model, with each miss classed & At least 9 of the 10 wordings match on every repeat (proposed) \\
+D3 & Planning time & Request to plan, median and maximum & Reported \\
+\midrule
+B1 & Circle lap & Largest radius error and largest speed error over one lap & 0.5\,m and 0.05\,m/s \\
+B2 & Constants file & Held-boat tours latched, of ten, with $\theta$ read from the file & Constants equal Table~\ref{tab:theta}; at least 8 of 10 (proposed) \\
+\midrule
+F1 & Complete missions (primary) & No breach, hoop passed, and latched, of valid episodes at 0.5\,m/s & See Section~\ref{sec:criteria} \\
+F2 & Stage rates & Detach, tag reached, hoop passed, latched, each of valid episodes & Reported \\
+F3 & Safety breaches & Count by kind: hoop tube, bed, boat outside the weld, geofence & Reported, and each one listed \\
+F4 & Mission time & Detach to latch, on complete missions & Reported \\
+F5 & Hoop miss & Radial miss in the opening, and miss at the exit point & Reported \\
+F6 & Dock quality & Go-arounds per episode; hull speed relative to the boat at the latch; closest approach to the weld centre when not latched & Reported \\
+F7 & Circle held & The boat's radius error and speed error during the episode & Reported \\
+F8 & Dream failures & Episodes whose plan differed from the spec, which are not flown & Reported \\
+\midrule
+L1 & Promotion tests & Wins $W$ of $m$ for each challenger & 15 of 20 \\
+L2 & Anchor tests & Wins of the incumbent against the first incumbent & 15 of 20 \\
+L3 & Cost & Episodes and simulator hours for each promotion & Reported \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Criteria}
+\label{sec:criteria}
+Three statements will be judged, each by a rule written here before any test.
+
+\begin{enumerate}
+\item \emph{The pilot passes.} D1, B1, and B2 meet their criteria, and the ten episodes of the fly stage each leave a complete record.
+\item \emph{The mission can be flown with the boat underway.} An incumbent completes at least 15 of 20 valid episodes after the lock. At 15 of 20 the interval on F1 is 0.51 to 0.91, which lies above one half. (Proposed.)
+\item \emph{The method improves the system.} At least one challenger is promoted, and the incumbent then wins an anchor test against the first incumbent. (Proposed.)
+\end{enumerate}
+
+The second statement can hold without the third, if the first incumbent is already good, and the third without the second.
+
+\emph{Valid episodes.} An episode is valid if the restart returned both hulls latched and still at the nest pose, the plan matched the spec, and the simulator ran no slower than 0.8 of real time throughout (proposed). The scoring code decides validity from these signals alone, never from how the flight went. Invalid episodes are counted and listed with the reason.
+
+\emph{Stopping.} The tests end at the first of two events: five generations in a row with no promotion, or 600 valid episodes flown (proposed).
+
+\emph{Open until the lock.} The items marked proposed above; the interval for each constant of Table~\ref{tab:theta}; the sampler's settings; the ten other wordings for D2; the bounds of the geofence; and whether the circle is flown in one direction or in both.
+
+\subsection{Tables to be filled}
+Table~\ref{tab:pilot} is the pilot. Table~\ref{tab:inc0} is the first incumbent after the lock, the present constants on 20 valid episodes. Table~\ref{tab:promo} has one row for each challenger tested.
+
+\begin{table}[t]
+\caption{Pilot. Placeholder: no data.}
+\label{tab:pilot}
+\centering
+\begin{tabular}{llcc}
+\toprule
+ & Measure & Result & Met \\
+\midrule
+D1 & Canonical replication & --- of --- & --- \\
+D2 & Model replication & --- of --- & --- \\
+D3 & Planning time (s) & --- & n/a \\
+B1 & Circle lap (m, m/s) & ---, --- & --- \\
+B2 & Constants file & --- of 10 & --- \\
+F & Complete records & --- of 10 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{First incumbent after the lock, at 0.5\,m/s. Placeholder: no data.}
+\label{tab:inc0}
+\centering
+\begin{tabular}{llc}
+\toprule
+ & Measure & Value \\
+\midrule
+ & Valid episodes & --- \\
+F1 & Complete missions & --- of --- (---, ---) \\
+F2 & Detach / tag / hoop / latch & --- / --- / --- / --- \\
+F3 & Safety breaches & --- \\
+F4 & Mission time (s) & --- (---, ---) \\
+F5 & Hoop radial, exit (m) & ---, --- \\
+F6 & Go-arounds per episode & --- \\
+F6 & Speed at latch (m/s) & --- \\
+F6 & Closest approach, unlatched (m) & --- \\
+F7 & Circle error (m, m/s) & ---, --- \\
+F8 & Dream failures & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Challengers tested. Placeholder: no data. Block is the part of $\theta$ sampled, or the code change. F1 is the incumbent's rate after the decision.}
+\label{tab:promo}
+\centering
+\begin{tabular}{clccc}
+\toprule
+Gen. & Block & $W$ of $m$ & Promoted & F1 \\
+\midrule
+1 & --- & --- & --- & --- \\
+2 & --- & --- & --- & --- \\
+$\vdots$ & & & & \\
+\midrule
+\multicolumn{2}{l}{Anchor against the first} & --- & n/a & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Deviations}
+None is recorded. The method is not yet locked.
+
 \section{Limitations}
 \label{sec:limits}
 
 The lake bed is a bowl, not a survey. The hoop tube is a collision surface matched to the visible ring, so a pass that meets the tube can contact it. The 0.40\,m acceptance gate sits inside that tube. The bed and the other props are not solid, and the thrusters have no collision. Buoyancy does not depend on the hull's submerged volume beyond the density field. The 0.3\,N trim is a model choice that matches the simulated rest pose; it is not a measured vehicle.
 
-The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits.
+The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits. Section~\ref{sec:learning} is a method for that case and has produced no episode: the boat has no circle behaviour yet, the language layer has no circle step, the rendezvous reference has no term for a turning boat, and the constants of Table~\ref{tab:theta} are not yet read from one place that a sampler can set.
 
 Coverage, the rendezvous transit out to the glide, and the search pattern still use timed references. The hold behaviour, which is the force loop at a point, still swings the nose tens of degrees at near-zero force. That is the same heading rule that refuses to yaw on a tiny horizontal force, and it is visible in the trajectory logs.
 
-The language layer will still fly whatever typed step the planner emits. The fixed tour is protected by the recognizer. A novel sentence is protected only by the behaviour's own checks: geofence and acceptance tests where they exist, and a busy lock. There is no separate auditor that rejects a plan after the model writes it.
+The language layer will still fly whatever typed step the planner emits. The fixed tour is protected by the recognizer. A novel sentence is protected only by the behaviour's own checks: geofence and acceptance tests where they exist, and a busy lock. There is no separate auditor that rejects a plan after the model writes it. The model also does not yet return a plan of five steps whole, and it turned a boat circle into a survey without asking (Section~\ref{sec:dbf}).
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. Nine of ten restarts from the nest passed the hoop and latched, with the in-opening sample 0.04--0.40\,m from the centre. The next measurements that would change the claim are the same tour with the boat underway, and the same LOS law on the lawnmower and on the rendezvous transit.
+\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. Nine of ten restarts from the nest passed the hoop and latched, with the in-opening sample 0.04--0.40\,m from the centre. The next measurements that would change the claim are the same tour with the boat underway, run as dream, build, fly, learn (Section~\ref{sec:learning}), and the same LOS law on the lawnmower and on the rendezvous transit. The field is the outer loop; the twin is where that rehearsal loop is closed first.
 
 \balance
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 
 \bibitem{coralrepo}
 ``{CoRAL}: Collaborative Robotic Aquatic Laboratory,'' Earth Innovation Hub. [Online]. Available: \url{https://github.com/Earth-Innovation-Hub/coral}
@@ -519,6 +814,21 @@ S.~Macenski, T.~Foote, B.~Gerkey, C.~Lalancette, and W.~Woodall, ``Robot {Operat
 
 \bibitem{hackbarth2015}
 A.~Hackbarth, E.~Kreuzer, and E.~Solowjow, ``{HippoCampus}: A micro underwater vehicle for swarm applications,'' in \emph{Proc.\ IEEE/RSJ Int.\ Conf.\ Intell.\ Robots Syst.\ (IROS)}, Hamburg, Germany, 2015, pp.~2258--2263.
+
+\bibitem{rubinstein1999}
+R.~Y. Rubinstein, ``The cross-entropy method for combinatorial and continuous optimization,'' \emph{Methodol.\ Comput.\ Appl.\ Probab.}, vol.~1, no.~2, pp.~127--190, 1999.
+
+\bibitem{deboer2005}
+P.-T. de~Boer, D.~P. Kroese, S.~Mannor, and R.~Y. Rubinstein, ``A tutorial on the cross-entropy method,'' \emph{Ann.\ Oper.\ Res.}, vol.~134, no.~1, pp.~19--67, 2005.
+
+\bibitem{mannor2003}
+S.~Mannor, R.~Y. Rubinstein, and Y.~Gat, ``The cross entropy method for fast policy search,'' in \emph{Proc.\ Int.\ Conf.\ Mach.\ Learn.\ (ICML)}, Washington, DC, USA, 2003, pp.~512--519.
+
+\bibitem{szita2006}
+I.~Szita and A.~L{\H{o}}rincz, ``Learning {Tetris} using the noisy cross-entropy method,'' \emph{Neural Comput.}, vol.~18, no.~12, pp.~2936--2941, 2006.
+
+\bibitem{thomas2015}
+P.~S. Thomas, G.~Theocharous, and M.~Ghavamzadeh, ``High confidence policy improvement,'' in \emph{Proc.\ Int.\ Conf.\ Mach.\ Learn.\ (ICML)}, Lille, France, 2015, pp.~2380--2388.
 
 \end{thebibliography}
 

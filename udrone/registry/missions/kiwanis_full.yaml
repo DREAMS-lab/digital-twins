@@ -53,7 +53,7 @@ ic:
 
 # Episode order (episode_rank.rank_key): lower tuple is better.
 ranking: [unsafe, stages_complete, latched, weld_miss_m, mission_s]
-ranking_hoop: [unsafe, stages_complete, hoop_pass, hoop_real_miss_m, hoop_sim_s]
+ranking_hoop: [unsafe, stages_complete, hoop_pass, ring_touch, hoop_real_miss_m, hoop_sim_s]
 
 cem:
   sigma0: 0.25

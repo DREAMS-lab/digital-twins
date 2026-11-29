@@ -35,7 +35,12 @@ from hoop_geom import (
     DEPTH_HI,
     DEPTH_LO,
     INNER_PASS_M,
+    PUNCH_ALIGN_MAX_S,
+    PUNCH_ALIGN_OFF_M,
+    PUNCH_ALIGN_PITCH_RAD,
+    PUNCH_PITCH_RAD,
     RING_OUTER_M,
+    RING_TOUCH_M,
     SEARCH_HITS,
     SEARCH_Z,
     WEDGE_NEAR_M,
@@ -60,7 +65,11 @@ from hoop_geom import (
     hoop_frame,
     pass_depth,
     plane_sample,
+    punch_abort,
+    punch_aligned,
+    punch_steer,
     ready_to_punch,
+    ring_clearance,
     surge_speed,
     through_dir,
     ring_center,
@@ -106,6 +115,12 @@ GOAROUND_BACK_M = _hp("goaround_back_m")  # rejoin the axis this far in front of
 EXIT_ARRIVE_M = 0.60        # arrive at the virtual exit behind the ring
 PUNCH_SPEED = _hp("punch_mps")  # committed surge once centered; approach stays SPEED
 PUNCH_CLIMB_MPS = 0.22      # extra +Z while centering, or if still slightly deep
+# The punch turns on the spot until the nose is on its heading and the slide
+# has died, then surges with the nose pursuing a point this far ahead on the axis.
+PUNCH_VLAT_MPS = _hp("punch_vlat_mps")
+PUNCH_YAW_RAD = math.radians(_hp("punch_yaw_deg"))
+PUNCH_LEAD_M = _hp("punch_lead_m")
+PUNCH_ABORT_M = _hp("punch_abort_m")
 # Dock-glide capture. Lead is a fraction of a second along the centreline.
 GLIDE_LEAD_S = 0.35
 DIVE_DEPTH_ERR_M = 0.35     # shallower than the ring by this much → yaw stays free
@@ -222,6 +237,12 @@ class UdroneHoopController(UdroneHelixController):
         self._lock_hits = 0
         self._reacquire_n = 0
         self._off_tube_t0 = None
+        self._q = None                       # attitude at the current tick
+        self._ring_clear_min = float("inf")  # hull-to-tube gap, whole run
+        self._ring_touch_n = 0
+        self._ring_touch_t = None
+        self._punch_go = False               # False: turning on the spot before the surge
+        self._punch_align_t0 = None
         # Hold the vehicle armed for the next plan step instead of disarming
         # when the pass fails (set by coral_behaviours when a rendezvous follows).
         self._fail_hold = os.environ.get("UDRONE_HOOP_FAIL_HOLD", "") == "1"
@@ -622,6 +643,47 @@ class UdroneHoopController(UdroneHelixController):
         ):
             self._enter_corridor(float(tm), pos, HOOP_CENTER, HOOP_AXIS, why="opening")
 
+    def _note_contact(self, tm, pos, q):
+        """Hull-to-tube gap from the collision shapes. A pass can still scrape the ring."""
+        if abs(float(pos[0]) - HOOP_CENTER[0]) > 0.5:
+            return
+        if math.hypot(float(pos[1]) - HOOP_CENTER[1], float(pos[2]) - HOOP_CENTER[2]) > 1.0:
+            return
+        fwd, left, up = body_axes(q)
+        gap = ring_clearance(pos, fwd, left, up)
+        if gap["clear"] < self._ring_clear_min:
+            self._ring_clear_min = gap["clear"]
+        if gap["clear"] > RING_TOUCH_M:
+            return
+        # One touch per second of contact: a hull pinned on the tube is one event.
+        fresh = self._ring_touch_t is None or float(tm) - self._ring_touch_t > 1.0
+        self._ring_touch_t = float(tm)
+        if not fresh:
+            return
+        self._ring_touch_n += 1
+        s, y, z = hoop_frame(pos, HOOP_CENTER, self._axis or HOOP_AXIS)[:3]
+        body = gap["body"]
+        print(
+            f"HOOP_TOUCH n={self._ring_touch_n} clear={gap['clear']:+.3f} "
+            f"s={s:+.2f} y={y:+.2f} z={z:+.2f} "
+            f"hull=({body[0]:+.2f},{body[1]:+.2f},{body[2]:+.2f}) stage={self.stage}",
+            flush=True,
+        )
+
+    def _punch_state(self, axis):
+        """Measured speed along the axis and to its left, and the nose's angle off it."""
+        ux, uy = float(axis[0]), float(axis[1])
+        n = math.hypot(ux, uy) or 1.0
+        ux, uy = ux / n, uy / n
+        v_along = float(self.vel[0]) * ux + float(self.vel[1]) * uy
+        v_lat = -float(self.vel[0]) * uy + float(self.vel[1]) * ux
+        yaw_err = math.pi
+        if self._q is not None:
+            fwd = body_axes(self._q)[0]
+            d = math.atan2(float(fwd[1]), float(fwd[0])) - math.atan2(uy, ux)
+            yaw_err = math.atan2(math.sin(d), math.cos(d))
+        return v_along, v_lat, yaw_err
+
     def _note_surround(self, hit):
         if self._surrounded or hit is None or not hit.get("closed"):
             return
@@ -766,17 +828,20 @@ class UdroneHoopController(UdroneHelixController):
             self._center = tuple(float(c) for c in self._center)
         self._axis = ax
         self._exit = tuple(float(c) for c in corr["exit"])
-        self._des = self._exit
-        self._vel = self._punch_vel(pos, ax)
+        # Hold here until _punch_tick has the nose on the heading.
+        self._punch_go = False
+        self._punch_align_t0 = float(tm)
+        self._des = (float(pos[0]), float(pos[1]), float(self._exit[2]))
+        self._vel = (0.0, 0.0, 0.0)
         self._mpc_warm = None
         self._mpc_v_state = (0.0, 0.0, 0.0)
         self._off_tube_t0 = None
         self._wps = []
         self._sweep_world = [pos, corr.get("gate", pos), self._exit]
         self.yaw_hold = math.atan2(ax[1], ax[0])
-        self.pitch_limit = THROUGH_PITCH_RAD
+        self.pitch_limit = PUNCH_ALIGN_PITCH_RAD
         print(
-            f"HOOP_PUNCH open-loop speed={PUNCH_SPEED:.2f} "
+            f"HOOP_PUNCH align, then surge speed={PUNCH_SPEED:.2f} "
             f"gate=({corr['gate'][0]:.2f},{corr['gate'][1]:.2f}) "
             f"exit=({self._exit[0]:.2f},{self._exit[1]:.2f},{self._exit[2]:.2f}) "
             f"axis=({ax[0]:+.2f},{ax[1]:+.2f}) "
@@ -785,12 +850,13 @@ class UdroneHoopController(UdroneHelixController):
             flush=True,
         )
 
-    def _punch_vel(self, pos, ax):
+    def _punch_vel(self, pos, ax, steer: float = 0.0):
         """Surge along the frozen axis. Speed falls to zero at the exit.
 
         A constant 0.6 m/s is faster than the position loop can cancel, so
         the hull kept going after the exit. Depth is held the whole way: a
-        nose-down surge from the gate dives onto the lower tube.
+        nose-down surge from the gate dives onto the lower tube. ``steer``
+        turns the surge by the pursuit heading offset (radians, + = left).
         """
         along = 0.0
         if self._exit is not None:
@@ -804,8 +870,9 @@ class UdroneHoopController(UdroneHelixController):
         # depth the whole punch, and creep until the hull is back on the axis.
         if abs(dz) > 0.08:
             speed = min(speed, 0.12)
-        vx = speed * float(ax[0])
-        vy = speed * float(ax[1])
+        head = math.atan2(float(ax[1]), float(ax[0])) + float(steer)
+        vx = speed * math.cos(head)
+        vy = speed * math.sin(head)
         vz = max(-0.25, min(0.25, 0.9 * dz))
         return (vx, vy, vz)
 
@@ -914,18 +981,62 @@ class UdroneHoopController(UdroneHelixController):
         s_now, y_now, z_now, *_ = hoop_mpc.hoop_state(
             pos, self._center or HOOP_CENTER, ax,
         )
-        # Still in front of the ring and outside the opening: the surge is
-        # pushing the nose into the tube. Back up instead of holding thrust.
-        # 0.45 m is outside the 0.40 m opening and still clear of the tube.
-        # Aborting inside the opening was cancelling a pass-quality punch.
-        if s_now < 0.20 and math.hypot(y_now, z_now) > 0.45 and not self.failed:
+        # The thrust acts along the nose, so a heading locked to the axis
+        # cannot correct a sideways offset. Pursue a point ahead on the axis
+        # until the nose reaches the tube, then go through straight.
+        v_along, v_lat, yaw_err = self._punch_state(ax)
+        steer = punch_steer(s_now, y_now, v_lat, PUNCH_LEAD_M)
+        self.yaw_hold = math.atan2(float(ax[1]), float(ax[0])) + steer
+        self.pitch_limit = PUNCH_PITCH_RAD
+        if not self._punch_go:
+            # The tracker delivers the hull here with the nose wherever its
+            # last move pointed it, often sideways or backwards, and pitched
+            # down to hold depth. Turn on the spot and level out first.
+            self.pitch_limit = PUNCH_ALIGN_PITCH_RAD
+            wait = float(self._tick_tm) - float(self._punch_align_t0 or self._tick_tm)
+            head_err = math.atan2(math.sin(yaw_err - steer), math.cos(yaw_err - steer))
+            pitch = 0.0
+            if self._q is not None:
+                pitch = math.asin(max(-1.0, min(1.0, -float(body_axes(self._q)[0][2]))))
+            if punch_aligned(v_lat, head_err, wait, PUNCH_VLAT_MPS, PUNCH_YAW_RAD, pitch=pitch):
+                self._punch_go = True
+                self._through_t0 = self._tick_tm
+                print(
+                    f"HOOP_PUNCH_GO wait={wait:.1f}s s={s_now:+.2f} y={y_now:+.2f} "
+                    f"z={z_now:+.2f} v_along={v_along:+.2f} v_lat={v_lat:+.2f} "
+                    f"head_err={math.degrees(head_err):+.0f} steer={math.degrees(steer):+.0f} "
+                    f"pitch={math.degrees(pitch):+.0f}",
+                    flush=True,
+                )
+            elif wait >= PUNCH_ALIGN_MAX_S or math.hypot(y_now, z_now) > PUNCH_ALIGN_OFF_M:
+                # Give the gate back to the tracker; it re-centres and retries.
+                self.stage = "approach"
+                self._exit = None
+                self.yaw_hold = None
+                print(
+                    f"HOOP_PUNCH_REALIGN wait={wait:.1f}s s={s_now:+.2f} y={y_now:+.2f} "
+                    f"z={z_now:+.2f} head_err={math.degrees(head_err):+.0f}",
+                    flush=True,
+                )
+                return
+            else:
+                dz = float(self._exit[2]) - float(pos[2]) if self._exit is not None else 0.0
+                self._des = (float(pos[0]), float(pos[1]), float(pos[2]) + dz)
+                self._vel = (0.0, 0.0, max(-0.25, min(0.25, 0.9 * dz)))
+                self._sweep_world = [pos, self._exit or pos]
+                return
+        # Still in front of the ring and too far off the axis for the hull
+        # (not just its centre) to clear the tube, or heading there: back up
+        # instead of holding thrust. Once the nose is in, only a hull pinned
+        # on the tube aborts; aborting inside the opening was cancelling a
+        # pass-quality punch.
+        vel = (v_along, v_lat, float(self.vel[2]))
+        if punch_abort(s_now, y_now, z_now, PUNCH_ABORT_M, vel=vel) and not self.failed:
             self._leave_punch(pos, ax, z_now)
             return
-        self.yaw_hold = math.atan2(float(ax[1]), float(ax[0]))
-        self.pitch_limit = THROUGH_PITCH_RAD
         if self._exit is not None:
             self._des = self._exit
-            self._vel = self._punch_vel(pos, ax)
+            self._vel = self._punch_vel(pos, ax, steer)
             self._sweep_world = [pos, self._exit]
         if s_now > hoop_mpc.MISS_S_M and self._plane is None and not self.failed:
             self._start_goaround(self._tick_tm, pos, y_now)
@@ -1484,6 +1595,7 @@ class UdroneHoopController(UdroneHelixController):
         self._slew_arm = tm
         self._tick_tm = float(tm)
         pos, q = auv
+        self._q = q
         self.yaw_hold = None
         if self._relock and self._search_end is not None:
             dx = self._search_end[0] - pos[0]
@@ -1514,6 +1626,7 @@ class UdroneHoopController(UdroneHelixController):
         else:
             self._deep_t = None
         self._note_real(tm, pos)
+        self._note_contact(tm, pos, q)
         if self.stage == "goaround":
             hit = self._sight(tm, pos, q)
             self._goaround_tick(tm, pos)
@@ -1687,6 +1800,9 @@ class UdroneHoopController(UdroneHelixController):
             "real_miss_m": _num(self._real_miss),
             "beyond_s": _num(self._beyond_s),
             "held": bool(self._held),
+            # Hull box against the ring tube, over the whole run and every retry.
+            "ring_touch_n": int(self._ring_touch_n),
+            "ring_clear_min_m": _num(self._ring_clear_min),
         }
 
     def _log_stop(self, verdict: dict):
@@ -1744,7 +1860,9 @@ def main():
     print(
         f"HOOP_PARAMS cruise={SPEED:g} search={SEARCH_MPS:g} view_stand={VIEW_STAND_M:g} "
         f"approach_standoff={APPROACH_STANDOFF_M:g} gate_standoff={GATE_STANDOFF_M:g} "
-        f"punch={PUNCH_SPEED:g} lost_s={LOST_S:g}",
+        f"punch={PUNCH_SPEED:g} lost_s={LOST_S:g} "
+        f"punch_vlat={PUNCH_VLAT_MPS:g} punch_yaw_deg={math.degrees(PUNCH_YAW_RAD):g} "
+        f"punch_lead={PUNCH_LEAD_M:g} punch_abort={PUNCH_ABORT_M:g}",
         flush=True,
     )
     rclpy.init()

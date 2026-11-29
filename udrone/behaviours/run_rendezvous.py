@@ -56,9 +56,11 @@ from rendezvous_geom import (
     CONE_RANGE_M,
     DOCK_CLIMB_MPS,
     DOCK_STANDOFF_M,
+    GLIDE_FLARE_MPS,
     GLIDE_FLARE_S,
     GLIDE_HEADING_OFF,
     GLIDE_LATCH_S,
+    GLIDE_SPEED_MPS,
     LAND_RANGE_M,
     LEARNED_BLEND,
     LEARNED_CHASE_MPS,
@@ -75,6 +77,7 @@ from rendezvous_geom import (
     gate_optical_range,
     glide_corridor,
     glide_path,
+    glide_speed_mps,
     glide_station,
     nest_body_offset,
     pull_to_nest_axis,
@@ -185,6 +188,11 @@ class UdroneRendezvous(UdroneHelixController):
         climb0 = float(os.environ.get("UDRONE_RDV_CLIMB", DOCK_CLIMB_MPS))
         close0 = float(os.environ.get("UDRONE_RDV_CLOSE_RATE", LEARNED_CLOSE_RATE))
         blend0 = float(os.environ.get("UDRONE_RDV_BLEND", LEARNED_BLEND))
+        self._kappa = max(0.0, min(1.0, float(os.environ.get("UDRONE_RDV_KAPPA", "0"))))
+        self._glide_mps = float(os.environ.get("UDRONE_RDV_GLIDE", GLIDE_SPEED_MPS))
+        self._flare_mps = float(os.environ.get("UDRONE_RDV_FLARE", GLIDE_FLARE_MPS))
+        self._capture_mps = float(os.environ.get("UDRONE_RDV_CAPTURE", CAPTURE_MPS))
+        self._aft_m = float(os.environ.get("UDRONE_RDV_AFT", AFT_STANDOFF_M))
         pace = max(0.08, mp.scale(chase0, self._power))
         # Fail budget and helix duration both stretch at low power so a 50%
         # rendezvous is not aborted at the full-power 200 s wall.
@@ -223,6 +231,9 @@ class UdroneRendezvous(UdroneHelixController):
         self._yaw_out = None
         self._yaw_out_tm = None
         self._boat_vel = BaselineVelocity()
+        self._boat_yaw_tm = None
+        self._boat_yaw_last = None
+        self._boat_omega = 0.0
         self._boat = None
         self._auv_pos = None
         self._det = None          # deck tag 10 (up-cam)
@@ -462,6 +473,18 @@ class UdroneRendezvous(UdroneHelixController):
             return "approach"
         return None
 
+    def _corr(self, pos, boat, prev=None):
+        """Glide corridor with θ-scaled aft / cruise / flare."""
+        corr = glide_corridor(
+            pos, boat[0], boat[1],
+            aft_m=self._aft_m,
+            prev_phase=prev if prev is not None else self._corridor_prev(),
+        )
+        corr["speed_mps"] = glide_speed_mps(
+            corr["s"], cruise=self._glide_mps, flare=self._flare_mps,
+        )
+        return corr
+
     def _ready_to_dock(self, cone=None):
         """Dock MPC / ATTACH once flared/latched with up-cam (or already docking)."""
         if self._stage == "dock":
@@ -591,10 +614,7 @@ class UdroneRendezvous(UdroneHelixController):
         self._search_t0 = tm
         self._under_hold_t0 = tm
         tip = glide_station(0.0, boat[0], boat[1])["point"]
-        corr = glide_corridor(
-            self._auv_pos or tip, boat[0], boat[1],
-            prev_phase=self._corridor_prev(),
-        )
+        corr = self._corr(self._auv_pos or tip, boat)
         self._stage = "approach" if corr["phase"] == "approach" else "glide"
         print(f"RENDEZVOUS_LOST back to {self._stage}", flush=True)
         return self._corridor_goal(tm, boat)
@@ -735,7 +755,7 @@ class UdroneRendezvous(UdroneHelixController):
         pos = self._auv_pos
         if pos is None:
             pos = glide_station(0.0, boat[0], boat[1])["point"]
-        corr = glide_corridor(pos, boat[0], boat[1], prev_phase=self._corridor_prev())
+        corr = self._corr(pos, boat)
         self._corridor = corr
         phase = corr["phase"]
         if not TERMINAL_MPC:
@@ -864,7 +884,8 @@ class UdroneRendezvous(UdroneHelixController):
             return self._go_around(tm, boat, missed)
         yaw = self._centreline_yaw(pos, boat, CAPTURE_LOOKAHEAD_M, CAPTURE_HEADING_OFF)
         self._capture_yaw = yaw
-        return capture_reference(pos, boat[0], boat[1], yaw, speed=CAPTURE_MPS * self._power_scale())
+        return capture_reference(
+            pos, boat[0], boat[1], yaw, speed=self._capture_mps * self._power_scale())
 
     def _power_scale(self):
         return max(0.35, min(1.0, float(getattr(self, "power", 1.0) or 1.0)))
@@ -884,7 +905,7 @@ class UdroneRendezvous(UdroneHelixController):
         self._glide_s_max = 0.0
         self._weld_any_tm = None
         self._bearing = None
-        corr = glide_corridor(self._auv_pos, boat[0], boat[1], prev_phase="approach")
+        corr = self._corr(self._auv_pos, boat, prev="approach")
         self._corridor = corr
         return self._approach_transit(self._auv_pos, corr["tip"], tm)
 
@@ -1106,7 +1127,7 @@ class UdroneRendezvous(UdroneHelixController):
         # (live bug: WARM start=latch s=1.00 dist_thr=21m).
         if not self._warm_started:
             self._warm_started = True
-            corr0 = glide_corridor(auv[0], boat[0], boat[1], prev_phase=None)
+            corr0 = self._corr(auv[0], boat, prev=None)
             dist_thr = float(corr0["dist_threshold"])
             on_glide = (
                 (
@@ -1117,7 +1138,7 @@ class UdroneRendezvous(UdroneHelixController):
                 # the weld but outside the narrow projected glide tube.  A
                 # cold-tip restart here produced a 2.2 m reference jump.
                 or dist_thr <= 0.75
-            ) and dist_thr <= AFT_STANDOFF_M + 1.5
+            ) and dist_thr <= self._aft_m + 1.5
             if on_glide:
                 # Latch only when already in the weld tube; flare only near the
                 # nest (≤2.5 m). Far "near_tube" warm-starts mid-glide only.
@@ -1158,9 +1179,7 @@ class UdroneRendezvous(UdroneHelixController):
             return
         # Tag already in weld gate → dock. Else flare/latch + cone → dock MPC.
         tag_weld = self._tag_weld_ok(cone)
-        corr_now = self._corridor or glide_corridor(
-            auv[0], boat[0], boat[1], prev_phase=self._corridor_prev(),
-        )
+        corr_now = self._corridor or self._corr(auv[0], boat)
         flare_ready = (
             corr_now.get("near_tube")
             and corr_now.get("s", 0.0) >= GLIDE_FLARE_S
@@ -1212,9 +1231,24 @@ class UdroneRendezvous(UdroneHelixController):
             self._ref_rel_vel = tuple(float(v) for v in rel_vel)
             self._ref_vel_tm = float(tm)
         # Nest rides with the boat; dock MPC / servo add nest-relative velocity.
+        # Paper eq. (turnff): v_ref = v_b + κ ω e_z × (p_ref − p_b) + v_rel.
         bp = self._boat_prior or boat[0]
         boat_v = self._boat_vel.update(tm, bp[0], bp[1])
-        self._vel = tuple(boat_v[i] + float(rel_vel[i]) for i in range(3))
+        yaw = float(rpy_from_q(boat[1])[2])
+        if self._boat_yaw_tm is not None:
+            dt = max(1e-3, float(tm) - float(self._boat_yaw_tm))
+            dyaw = (yaw - float(self._boat_yaw_last) + math.pi) % (2.0 * math.pi) - math.pi
+            self._boat_omega = 0.7 * self._boat_omega + 0.3 * (dyaw / dt)
+        self._boat_yaw_tm = float(tm)
+        self._boat_yaw_last = yaw
+        turn = (0.0, 0.0, 0.0)
+        if self._kappa > 1e-6 and abs(self._boat_omega) > 1e-4:
+            rx = float(station[0]) - float(bp[0])
+            ry = float(station[1]) - float(bp[1])
+            # e_z × r = (−ry, rx, 0)
+            kω = self._kappa * self._boat_omega
+            turn = (-kω * ry, kω * rx, 0.0)
+        self._vel = tuple(boat_v[i] + float(rel_vel[i]) + turn[i] for i in range(3))
         if time.time() >= self._log_t:
             self._log_t = time.time() + 2.0
             print(

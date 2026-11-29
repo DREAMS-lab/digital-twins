@@ -120,6 +120,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from patterns import lawnmower  # noqa: E402
 from shape_geom import cruise_speed  # noqa: E402
 import maneuver_power as mp  # noqa: E402
+import skill_registry  # noqa: E402
+
+# Skill defaults live in registry/skills.yaml: command field > env > default.
+_param = skill_registry.param
+_default = skill_registry.default
 
 NS_BOAT = "/otter_k/fmu"
 FORCE_ARM = 21196.0
@@ -153,6 +158,8 @@ class CoralBehaviours(Node):
         super().__init__("coral_behaviours")
         # AUV steps hand the armed vehicle on (run_hold.py) instead of disarming.
         os.environ.setdefault("UDRONE_KEEP_ARMED", "1")
+        self.registry = skill_registry.provenance()
+        self.get_logger().info(f"skill registry {skill_registry.registry_dir()} {self.registry}")
         self.gz = GzPoses()
         self.latch = LatchState()
         self.boat_model = "heron_0"
@@ -609,33 +616,38 @@ class CoralBehaviours(Node):
         self.active_id = cmd["id"]
         self._auv_id = cmd["id"]
         self._auv_phase = "dock"
-        self._dock = {"want": want, "action": action, "deadline": time.time() + 8.0,
-                      "sent": False}
+        now = time.time()
+        self._dock = {"want": want, "action": action,
+                      "deadline": now + float(_param("dock", "timeout_s", cmd)),
+                      "retry_s": float(_param("dock", "retry_s", cmd)),
+                      "next_send": now, "sends": 0}
         self._emit({"type": "accepted", "id": cmd["id"], "command": "dock", "action": action})
 
     def _tick_dock(self):
         d = self._dock
-        if not d["sent"]:
+        if self.latch.state == d["want"]:
+            self._emit({"type": "dock_done", "id": self.active_id, "state": self.latch.state,
+                        "action": d["action"], "sends": d["sends"]})
+            self._clear_job()
+            return
+        if time.time() > d["deadline"]:
+            self._emit({"type": "failed", "id": self.active_id,
+                        "reason": f"dock {d['action']} timed out (latch={self.latch.state}, "
+                                  f"sends={d['sends']})"})
+            self._clear_job()
+            return
+        if time.time() >= d["next_send"]:
             rc = subprocess.run(
                 ["gz", "topic", "-t", DOCK_CMD, "-m", "gz.msgs.StringMsg",
                  "-p", f'data: "{d["action"].upper()}"'],
                 capture_output=True, text=True, timeout=10, env=GZ_ENV,
             ).returncode
-            d["sent"] = True
-            if rc != 0:
+            d["sends"] += 1
+            d["next_send"] = time.time() + d["retry_s"]
+            if rc != 0 and d["sends"] == 1:
                 self._emit({"type": "failed", "id": self.active_id,
                             "reason": f"could not publish dock {d['action']}"})
                 self._clear_job()
-                return
-        if self.latch.state == d["want"]:
-            self._emit({"type": "dock_done", "id": self.active_id, "state": self.latch.state,
-                        "action": d["action"]})
-            self._clear_job()
-            return
-        if time.time() > d["deadline"]:
-            self._emit({"type": "failed", "id": self.active_id,
-                        "reason": f"dock {d['action']} timed out (latch={self.latch.state})"})
-            self._clear_job()
 
     # ---- boat goto ------------------------------------------------------
     def _start_goto(self, cmd):
@@ -657,8 +669,8 @@ class CoralBehaviours(Node):
             rel = "heading"
             north = float(cmd["along_heading_m"])
             east = float(cmd.get("east_m", 0.0))
-        arrive = float(cmd.get("arrive_m", os.environ.get("BOAT_ARRIVE_M", "2.0")))
-        timeout = float(cmd.get("timeout_s", os.environ.get("BOAT_TIMEOUT_S", "120")))
+        arrive = float(_param("goto", "arrive_m", cmd))
+        timeout = float(_param("goto", "timeout_s", cmd))
         self.busy = True
         self.phase = "goto"
         self.active_id = cmd["id"]
@@ -801,8 +813,8 @@ class CoralBehaviours(Node):
                 radius = 0.5 * float(cmd["diameter_m"])
             else:
                 raise ValueError("need radius_m or diameter_m")
-            speed = float(cmd.get("speed_mps", 0.5))
-            laps = float(cmd.get("laps", 1.0))
+            speed = float(_param("circle", "speed_mps", cmd))
+            laps = float(_param("circle", "laps", cmd))
         except (TypeError, ValueError) as ex:
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": f"circle args: {ex}"})
@@ -811,7 +823,7 @@ class CoralBehaviours(Node):
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "circle needs radius>=1, speed>0.05, laps>0"})
             return
-        direction = str(cmd.get("direction") or "ccw").lower()
+        direction = str(_param("circle", "direction", cmd)).lower()
         if direction not in ("ccw", "cw"):
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "circle.direction must be ccw|cw"})
@@ -1021,8 +1033,8 @@ class CoralBehaviours(Node):
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "survey needs width_m and length_m"})
             return
-        swath = float(cmd.get("swath_m") or max(4.0, min(width, length) / 4.0))
-        heading = float(cmd.get("heading_deg") or 0.0)
+        swath = float(_param("survey", "swath_m", cmd) or max(4.0, min(width, length) / 4.0))
+        heading = float(_param("survey", "heading_deg", cmd) or 0.0)
         until = cmd.get("until")
         if until not in (None, "", "tag_detected"):
             self._emit({"type": "rejected", "id": cmd["id"],
@@ -1056,8 +1068,8 @@ class CoralBehaviours(Node):
             return
         # pts are (north, east); coral goto wants east_m/north_m world.
         wps = [(e, n) for n, e in pts]
-        arrive = float(cmd.get("arrive_m", os.environ.get("BOAT_ARRIVE_M", "2.0")))
-        timeout = float(cmd.get("timeout_s", os.environ.get("BOAT_TIMEOUT_S", "180")))
+        arrive = float(_param("survey", "arrive_m", cmd))
+        timeout = float(_param("survey", "timeout_s", cmd))
         self.busy = True
         self.phase = "survey"
         self.active_id = cmd["id"]
@@ -1130,11 +1142,11 @@ class CoralBehaviours(Node):
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "helix rejected: xudrone is latched; detach first"})
             return
-        duration = float(cmd.get("duration_s", os.environ.get("UDRONE_HELIX_DUR", "45")))
-        radius = float(cmd.get("radius_m", os.environ.get("UDRONE_HELIX_R", "0.5")))
-        omega = float(cmd.get("omega", os.environ.get("UDRONE_HELIX_OMEGA", "0.40")))
-        vx = float(cmd.get("vx", os.environ.get("UDRONE_HELIX_VX", "0.20")))
-        z0 = float(cmd.get("z0", os.environ.get("UDRONE_HELIX_Z0", "-1.2")))
+        duration = float(_param("helix", "duration_s", cmd))
+        radius = float(_param("helix", "radius_m", cmd))
+        omega = float(_param("helix", "omega", cmd))
+        vx = float(_param("helix", "vx", cmd))
+        z0 = float(_param("helix", "z0", cmd))
         runner = os.environ.get(
             "UDRONE_HELIX_RUNNER",
             "/root/udrone_boat/behaviours/run_helix.py",
@@ -1166,11 +1178,11 @@ class CoralBehaviours(Node):
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "shape rejected: xudrone is latched; detach first"})
             return
-        shape = str(cmd.get("shape") or "infinity")
+        shape = str(_param("shape", "shape", cmd))
         try:
-            size = float(cmd.get("size_m", cmd.get("radius_m", 3.0)) or 3.0)
-            loops = float(cmd.get("loops", 2.0) or 2.0)
-            z0 = float(cmd.get("z0", -1.2) or -1.2)
+            size = float(cmd.get("size_m", cmd.get("radius_m")) or _default("shape", "size_m"))
+            loops = float(cmd.get("loops") or _default("shape", "loops"))
+            z0 = float(cmd.get("z0") or _default("shape", "z0"))
             raw_speed = cmd.get("speed_mps")
             speed = None if raw_speed in (None, "") else float(raw_speed)
         except (TypeError, ValueError):
@@ -1221,13 +1233,13 @@ class CoralBehaviours(Node):
             east = float(cmd.get("east_m", 0.0) or 0.0)
             along = cmd.get("along_heading_m")
             along_f = None if along is None else float(along)
-            raw_speed = cmd.get("speed_mps", os.environ.get("UDRONE_SWIM_SPEED", ""))
+            raw_speed = _param("swim", "speed_mps", cmd)
             if raw_speed in (None, ""):
                 pace = mp.normalize_power(cmd["power_pct"]) if cmd.get("power_pct") not in (None, "") else 1.0
                 speed = cruise_speed() * pace
             else:
                 speed = float(raw_speed)
-            arrive = float(cmd.get("arrive_m", os.environ.get("UDRONE_SWIM_ARRIVE", "0.35")))
+            arrive = float(_param("swim", "arrive_m", cmd))
         except (TypeError, ValueError):
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "swim offsets and speed must be numbers"})
@@ -1325,6 +1337,21 @@ class CoralBehaviours(Node):
             "UDRONE_PX4_INSTANCE": str(self.auv_px4),
             "UDRONE_HELIX_BEHAVIOUR": "1",
         }
+        try:
+            import theta as _theta
+            for ek, ev in _theta.to_env(_theta.load()).items():
+                if ek.startswith("UDRONE_HOOP_"):
+                    env.setdefault(ek, ev)
+        except Exception as ex:
+            self.get_logger().error(f"theta not applied, runner defaults in use: {ex}")
+        forward = [
+            (name, p["env"])
+            for name, p in (skill_registry.skill_spec("hoop").get("params") or {}).items()
+            if p.get("env")
+        ] + [("speed_mps", "UDRONE_HOOP_SPEED"), ("standoff_m", "UDRONE_HOOP_STANDOFF")]
+        for key, env_key in forward:
+            if cmd.get(key) not in (None, ""):
+                env[env_key] = str(float(cmd[key]))
         # A plan that continues after the hoop (e.g. a rendezvous) keeps the
         # vehicle armed on a missed pass instead of disarming it.
         if str(cmd.get("on_fail") or "").lower() == "hold":
@@ -1410,12 +1437,23 @@ class CoralBehaviours(Node):
             "UDRONE_PX4_INSTANCE": str(self.auv_px4),
             "UDRONE_HELIX_BEHAVIOUR": "1",
         }
-        # CEM / RL candidate knobs → run_rendezvous env (see UDRONE_RDV_*).
+        # CEM / RL / θ-file knobs → run_rendezvous env (see UDRONE_RDV_*).
+        try:
+            import theta as _theta
+            for ek, ev in _theta.to_env(_theta.load()).items():
+                env.setdefault(ek, ev)
+        except Exception as ex:
+            self.get_logger().error(f"theta not applied, runner defaults in use: {ex}")
         for key, env_key in (
             ("chase_mps", "UDRONE_RDV_CHASE"),
             ("climb_mps", "UDRONE_RDV_CLIMB"),
             ("close_rate", "UDRONE_RDV_CLOSE_RATE"),
             ("blend", "UDRONE_RDV_BLEND"),
+            ("glide_mps", "UDRONE_RDV_GLIDE"),
+            ("flare_mps", "UDRONE_RDV_FLARE"),
+            ("capture_mps", "UDRONE_RDV_CAPTURE"),
+            ("aft_m", "UDRONE_RDV_AFT"),
+            ("kappa", "UDRONE_RDV_KAPPA"),
         ):
             if cmd.get(key) not in (None, ""):
                 env[env_key] = str(float(cmd[key]))
@@ -1426,21 +1464,24 @@ class CoralBehaviours(Node):
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "coverage rejected: xudrone is latched; detach first"})
             return
-        width = float(cmd.get("width_m", os.environ.get("UDRONE_COV_WIDTH", "12")))
-        length = float(cmd.get("length_m", cmd.get("width_m",
-                       os.environ.get("UDRONE_COV_LENGTH",
-                                      os.environ.get("UDRONE_COV_WIDTH", "12")))))
-        swath = float(cmd.get("swath_m", os.environ.get("UDRONE_COV_SWATH", "3")))
-        layers = int(float(cmd.get("layers", os.environ.get("UDRONE_COV_LAYERS", "3"))))
-        z_top = float(cmd.get("z_top", os.environ.get("UDRONE_COV_Z_TOP", "-0.9")))
-        z_bottom = float(cmd.get("z_bottom", os.environ.get("UDRONE_COV_Z_BOTTOM", "-1.9")))
+        width = float(_param("coverage", "width_m", cmd))
+        length = cmd.get("length_m")
+        if length in (None, ""):
+            length = cmd.get("width_m")
+        if length in (None, ""):
+            length = _param("coverage", "length_m")
+        length = float(width if length in (None, "") else length)
+        swath = float(_param("coverage", "swath_m", cmd))
+        layers = int(float(_param("coverage", "layers", cmd)))
+        z_top = float(_param("coverage", "z_top", cmd))
+        z_bottom = float(_param("coverage", "z_bottom", cmd))
         if cmd.get("speed_mps") not in (None, ""):
             speed = float(cmd["speed_mps"])
         elif cmd.get("power_pct") not in (None, ""):
-            speed = 0.25 * mp.normalize_power(cmd["power_pct"])
+            speed = float(_default("coverage", "speed_mps")) * mp.normalize_power(cmd["power_pct"])
         else:
-            speed = float(os.environ.get("UDRONE_COV_SPEED", "0.25"))
-        heading = float(cmd.get("heading_deg", os.environ.get("UDRONE_COV_HEADING", "0")))
+            speed = float(_param("coverage", "speed_mps"))
+        heading = float(_param("coverage", "heading_deg", cmd))
         until = cmd.get("until")
         if until not in (None, "", "tag_detected"):
             self._emit({"type": "rejected", "id": cmd["id"],
@@ -1508,33 +1549,29 @@ class CoralBehaviours(Node):
         # Front-cam IBVS → VehicleRatesSetpoint (pitch/yaw rates + thrust).
         # standoff_m = desired optical range (m); ENU centre is optional/legacy.
         self._refresh_auv_target(force=True)
-        tag_id = int(float(cmd.get("tag_id", 0)))
-        standoff = float(cmd.get("standoff_m", os.environ.get("UDRONE_APPROACH_STANDOFF", "1.5")))
-        depth = float(cmd.get("depth_m", os.environ.get("UDRONE_APPROACH_DEPTH", "-1.2")))
+        tag_id = int(float(_param("approach_tag", "tag_id", cmd)))
+        standoff = float(_param("approach_tag", "standoff_m", cmd))
+        depth = float(_param("approach_tag", "depth_m", cmd))
         # depth_m is metres below the surface, the same words as a swim.
         # A value that is already a world-z (negative) is left alone.
         if depth > 0.0:
             depth = -depth
-        arrive = float(cmd.get("arrive_m", os.environ.get("UDRONE_APPROACH_ARRIVE", "0.5")))
-        depth_tol = float(cmd.get("depth_tol_m", os.environ.get("UDRONE_APPROACH_DEPTH_TOL", "0.25")))
+        arrive = float(_param("approach_tag", "arrive_m", cmd))
+        depth_tol = float(_param("approach_tag", "depth_tol_m", cmd))
         if cmd.get("speed_mps") not in (None, ""):
             speed = float(cmd["speed_mps"])
         elif cmd.get("power_pct") not in (None, ""):
-            speed = 0.25 * mp.normalize_power(cmd["power_pct"])
+            speed = float(_default("approach_tag", "speed_mps")) * mp.normalize_power(cmd["power_pct"])
         else:
-            speed = float(os.environ.get("UDRONE_APPROACH_SPEED", "0.25"))
-        settle = float(cmd.get("settle_s", os.environ.get("UDRONE_APPROACH_SETTLE", "3")))
-        timeout = float(cmd.get("timeout_s", os.environ.get("UDRONE_APPROACH_TIMEOUT", "90")))
-        acquire = float(cmd.get("acquire_s", os.environ.get("UDRONE_APPROACH_ACQUIRE", "25")))
-        search_budget = float(cmd.get(
-            "search_budget_s",
-            os.environ.get("UDRONE_APPROACH_SEARCH_BUDGET", str(max(acquire, 45.0))),
-        ))
-        search_r0 = float(cmd.get(
-            "search_r0_m", os.environ.get("UDRONE_APPROACH_SEARCH_R0", "0.0")))
-        search_r_max = float(cmd.get(
-            "search_r_max_m", os.environ.get("UDRONE_APPROACH_SEARCH_RMAX", "8.0")))
-        tag_size = float(cmd.get("tag_size_m", os.environ.get("UDRONE_APPROACH_TAG_SIZE", "0.4")))
+            speed = float(_param("approach_tag", "speed_mps"))
+        settle = float(_param("approach_tag", "settle_s", cmd))
+        timeout = float(_param("approach_tag", "timeout_s", cmd))
+        acquire = float(_param("approach_tag", "acquire_s", cmd))
+        search_budget = _param("approach_tag", "search_budget_s", cmd)
+        search_budget = float(max(acquire, 45.0) if search_budget is None else search_budget)
+        search_r0 = float(_param("approach_tag", "search_r0_m", cmd))
+        search_r_max = float(_param("approach_tag", "search_r_max_m", cmd))
+        tag_size = float(_param("approach_tag", "tag_size_m", cmd))
         if timeout <= 0:
             self._emit({"type": "rejected", "id": cmd["id"],
                         "reason": "approach_tag needs positive timeout_s"})
@@ -1561,9 +1598,9 @@ class CoralBehaviours(Node):
             if det.get("e") is not None and det.get("n") is not None:
                 ce = det.get("e") if ce is None else ce
                 cn = det.get("n") if cn is None else cn
-        # Kiwanis bed tag default when nothing else is known.
         if ce is None and cn is None:
-            ce, cn = 5.0, 4.0
+            ce = _default("approach_tag", "center_east_m")
+            cn = _default("approach_tag", "center_north_m")
 
         env = {
             **os.environ,
@@ -1582,13 +1619,24 @@ class CoralBehaviours(Node):
             "UDRONE_APPROACH_SEARCH_R0": str(search_r0),
             "UDRONE_APPROACH_SEARCH_RMAX": str(search_r_max),
             "UDRONE_APPROACH_TAG_SIZE": str(tag_size),
-            "UDRONE_APPROACH_DET_TOPIC": os.environ.get(
-                "UDRONE_APPROACH_DET_TOPIC", "/xudrone/detections"),
-            "UDRONE_APPROACH_INFO_TOPIC": os.environ.get(
-                "UDRONE_APPROACH_INFO_TOPIC", "/xudrone/camera_front/camera_info"),
-            "UDRONE_GZ_MODEL": self.auv_model,
-            "UDRONE_PX4_INSTANCE": str(self.auv_px4),
+            "UDRONE_APPROACH_DET_TOPIC": str(_param("approach_tag", "det_topic")),
+            "UDRONE_APPROACH_INFO_TOPIC": str(_param("approach_tag", "info_topic")),
         }
+        try:
+            import theta as _theta
+            for ek, ev in _theta.to_env(_theta.load()).items():
+                if ek.startswith("UDRONE_APPROACH_"):
+                    env.setdefault(ek, ev)
+        except Exception as ex:
+            self.get_logger().error(f"theta not applied, runner defaults in use: {ex}")
+        for key, env_key in (
+            ("tag_thrust", "UDRONE_APPROACH_THRUST"),
+            ("turn_rate_rad_s", "UDRONE_APPROACH_YAW_RATE"),
+        ):
+            if cmd.get(key) not in (None, ""):
+                env[env_key] = str(float(cmd[key]))
+        env["UDRONE_GZ_MODEL"] = self.auv_model
+        env["UDRONE_PX4_INSTANCE"] = str(self.auv_px4)
         if ce is not None and cn is not None:
             env["UDRONE_APPROACH_CENTER_E"] = str(float(ce))
             env["UDRONE_APPROACH_CENTER_N"] = str(float(cn))

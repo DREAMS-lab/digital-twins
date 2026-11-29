@@ -1,0 +1,17 @@
+{
+  "aft_m": 6.0,
+  "approach_standoff_m": 3.479137400063186,
+  "capture_mps": 0.15,
+  "chase_mps": 0.51,
+  "flare_mps": 0.12,
+  "gate_standoff_m": 1.3619510950946587,
+  "glide_mps": 0.42,
+  "hoop_cruise_mps": 0.2949117426319233,
+  "kappa": 0.0,
+  "lost_s": 1.6784683679186092,
+  "punch_mps": 0.6474144981680855,
+  "search_mps": 0.3145968849075551,
+  "tag_thrust": 0.12,
+  "turn_rate_rad_s": 0.3,
+  "view_stand_m": 3.1330601173592116
+}

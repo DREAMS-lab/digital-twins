@@ -43,8 +43,16 @@ except ImportError:  # host without msgs
 
 LAM_YAW = float(os.environ.get("UDRONE_IBVS_LAM_YAW", "1.4"))
 LAM_PITCH = float(os.environ.get("UDRONE_IBVS_LAM_PITCH", "1.4"))
-RATE_MAX = float(os.environ.get("UDRONE_IBVS_RATE_MAX", "0.30"))
-LOS_THRUST = float(os.environ.get("UDRONE_IBVS_LOS_THRUST", "0.12"))
+# Table III turn_rate_rad_s → UDRONE_APPROACH_YAW_RATE (falls back to IBVS rate).
+RATE_MAX = float(os.environ.get(
+    "UDRONE_APPROACH_YAW_RATE",
+    os.environ.get("UDRONE_IBVS_RATE_MAX", "0.30"),
+))
+# Table III tag_thrust → UDRONE_APPROACH_THRUST.
+LOS_THRUST = float(os.environ.get(
+    "UDRONE_APPROACH_THRUST",
+    os.environ.get("UDRONE_IBVS_LOS_THRUST", "0.12"),
+))
 HOLD_THRUST = float(os.environ.get("UDRONE_IBVS_HOLD_THRUST", "0.08"))
 ARRIVE_RANGE_M = float(os.environ.get("UDRONE_IBVS_ARRIVE_RANGE", "2.0"))
 BRAKE_S = float(os.environ.get("UDRONE_IBVS_BRAKE_S", "0.5"))

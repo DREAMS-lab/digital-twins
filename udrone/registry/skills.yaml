@@ -160,6 +160,12 @@ skills:
       view_stand_m:    {default: 3.31, env: UDRONE_HOOP_VIEW_STAND, unit: m, theta: {block: hoop, bounds: [2.4, 5.0]}, note: search leg stops this far from a map cell}
       punch_mps:       {default: 0.60, env: UDRONE_HOOP_PUNCH_SPEED, unit: m/s, theta: {block: hoop, bounds: [0.35, 0.80]}, note: open-loop surge once centred}
       lost_s:          {default: 1.5, env: UDRONE_HOOP_LOST_S, unit: s, theta: {block: hoop, bounds: [0.5, 3.0]}, note: ring out of view before blind hold}
+      # Punch entry and guidance (not in theta yet). The hull steers with its
+      # nose, so a punch from a sliding or turned hull carried it onto the tube.
+      punch_vlat_mps:  {default: 0.08, env: UDRONE_HOOP_PUNCH_VLAT, unit: m/s, note: sideways speed allowed when the surge starts}
+      punch_yaw_deg:   {default: 15.0, env: UDRONE_HOOP_PUNCH_YAW, unit: deg, note: nose off the commanded heading allowed when the surge starts}
+      punch_lead_m:    {default: 0.60, env: UDRONE_HOOP_PUNCH_LEAD, unit: m, note: pursuit lookahead on the axis during the surge}
+      punch_abort_m:   {default: 0.26, env: UDRONE_HOOP_PUNCH_ABORT, unit: m, note: off the axis by this when the nose reaches the tube backs out; hull clears the tube inside 0.28}
       goaround_mps:    {default: 0.25, env: UDRONE_HOOP_GOAROUND_SPEED, unit: m/s}
       goaround_side_m: {default: 1.6, env: UDRONE_HOOP_GOAROUND_SIDE, unit: m, note: clear of the ring plus the hull}
       goaround_back_m: {default: 3.5, env: UDRONE_HOOP_GOAROUND_BACK, unit: m}

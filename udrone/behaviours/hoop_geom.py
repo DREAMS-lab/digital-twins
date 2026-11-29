@@ -1019,6 +1019,163 @@ def ready_to_punch(dist_gate, y, z, gate_m: float = GATE_ARRIVE_M,
     return float(dist_gate) <= float(gate_m) and punch_centered(y, z, y_m, z_m)
 
 
+# Collision shapes. Ring: models/kiwanis_lake/model.sdf hoop_seg_0..11,
+# cylinders of radius 0.045 m and length 0.28 m tangent to the 0.5 m circle,
+# so the free opening has a 0.455 m radius. Hull: models/xudrone/model.sdf
+# disp_0..3, together a 0.31 x 0.222 x 0.222 m box about base_link, whose
+# cross-section corners are 0.157 m off the hull axis.
+TUBE_R_M = 0.045
+RING_SEG_N = 12
+RING_SEG_HALF_M = 0.14
+HULL_HALF_M = (0.155, 0.111, 0.111)   # along, left, up
+HULL_CLEAR_M = 0.28          # hull centre this far off the axis clears the tube at any roll
+NOSE_PLANE_M = 0.20          # centre this far short of the plane: the nose is at the tube
+RING_TOUCH_M = 0.005         # clearance at or below this counts as a touch
+
+# Punch guidance. The hull has one surge thruster and steers with its nose: a
+# heading locked to the axis cannot cancel a sideways slide. The punch first
+# turns on the spot, then surges while steering at a point ahead on the axis.
+PUNCH_VLAT_MPS = 0.08        # sideways speed allowed when the surge starts
+PUNCH_YAW_RAD = math.radians(15.0)   # nose off the commanded heading allowed at the same moment
+PUNCH_ALIGN_WAIT_S = 3.0     # nose aligned this long: surge even if still sliding
+PUNCH_ALIGN_MAX_S = 8.0      # nose still not aligned: give the gate back to the tracker
+PUNCH_ALIGN_OFF_M = 0.45     # drifted this far off the axis while turning: same
+PUNCH_LEAD_M = 0.60          # pursuit lookahead along the axis during the surge
+PUNCH_STEER_RAD = math.radians(20.0)
+PUNCH_DAMP_S = 0.5           # sideways speed counts as this much extra offset
+PUNCH_ABORT_M = 0.26         # off the axis by this when the nose reaches the tube: back out
+PUNCH_FUNNEL = 0.25          # the abort limit widens by this per metre short of the tube
+PUNCH_PREDICT_M = 0.50       # this close to the tube, abort on where the hull is heading
+# The hull holds depth by pitching nose-down and thrusting. A surge started
+# from that attitude dives: 0.27 m in the first metre on 2026-11-29.
+PUNCH_ALIGN_PITCH_RAD = math.radians(10.0)   # pitch allowed while turning on the spot
+PUNCH_PITCH_RAD = math.radians(20.0)         # pitch allowed during the surge
+
+
+def punch_aligned(v_lat, head_err, wait_s, vlat_mps: float = PUNCH_VLAT_MPS,
+                  yaw_rad: float = PUNCH_YAW_RAD,
+                  wait_max_s: float = PUNCH_ALIGN_WAIT_S, pitch: float = 0.0) -> bool:
+    """Surge only once the nose is on the commanded heading and the slide has died.
+
+    ``head_err`` is the nose's angle off the commanded heading, ``pitch`` its
+    angle off level and ``v_lat`` the measured speed to the left of the
+    through axis. The tracker reaches the gate by pointing the nose wherever
+    it has to go, so the hull arrives in the position window 20-170 deg off
+    the axis and still sliding; every 2026-11-29 touch hit the side it was
+    sliding toward. A slide that outlasts ``wait_max_s`` is left to the
+    pursuit steering.
+    """
+    if abs(float(head_err)) > float(yaw_rad) or abs(float(pitch)) > float(yaw_rad):
+        return False
+    return abs(float(v_lat)) <= float(vlat_mps) or float(wait_s) >= float(wait_max_s)
+
+
+def punch_steer(s, y, v_lat, lead_m: float = PUNCH_LEAD_M,
+                max_rad: float = PUNCH_STEER_RAD, damp_s: float = PUNCH_DAMP_S) -> float:
+    """Heading offset from the through axis during the punch, radians, + = left.
+
+    Pursuit of a point ``lead_m`` ahead on the axis, so the offset decays
+    with distance travelled. Zero once the nose is at the tube: the hull goes
+    through straight.
+    """
+    if float(s) >= -NOSE_PLANE_M:
+        return 0.0
+    aim = -math.atan2(float(y) + float(damp_s) * float(v_lat), max(0.2, float(lead_m)))
+    return max(-float(max_rad), min(float(max_rad), aim))
+
+
+def punch_abort(s, y, z, abort_m: float = PUNCH_ABORT_M,
+                funnel: float = PUNCH_FUNNEL, vel=None) -> bool:
+    """True when carrying on would put the hull on the tube.
+
+    Before the nose arrives the limit is the hull's own clearance, not its
+    centre's, widened with the run still left for the steering to use. In
+    the last half metre the hull is also judged on where its velocity
+    ``vel`` (along, left, up) carries it by the time the nose is at the
+    tube: an abort that waits for the offset itself comes too late to stop.
+    With the nose already in, only a hull pinned on the tube backs out:
+    aborting a pass-quality punch there cancelled it.
+    """
+    radial = math.hypot(float(y), float(z))
+    short = -float(s) - NOSE_PLANE_M
+    if short > 0.0:
+        if radial > float(abort_m) + float(funnel) * short:
+            return True
+        if vel is None or short > PUNCH_PREDICT_M:
+            return False
+        t = short / max(float(vel[0]), 0.3)
+        return math.hypot(float(y) + float(vel[1]) * t, float(z) + float(vel[2]) * t) > float(abort_m)
+    return float(s) < 0.20 and radial > 0.45
+
+
+def axes_from_rpy(roll, pitch, yaw):
+    """Body forward, left, up in ENU. ``pitch`` is positive nose-down (rpy_from_q)."""
+    cp, sp = math.cos(float(pitch)), math.sin(float(pitch))
+    cy, sy = math.cos(float(yaw)), math.sin(float(yaw))
+    cr, sr = math.cos(float(roll)), math.sin(float(roll))
+    fwd = (cp * cy, cp * sy, -sp)
+    left0 = (-sy, cy, 0.0)
+    up0 = (sp * cy, sp * sy, cp)
+    left = tuple(left0[i] * cr + up0[i] * sr for i in range(3))
+    up = tuple(-left0[i] * sr + up0[i] * cr for i in range(3))
+    return fwd, left, up
+
+
+def _hull_points():
+    hx, hy, hz = HULL_HALF_M
+    xs = [hx * (i / 3.0 - 1.0) for i in range(7)]
+    ys = [hy * (i / 2.0 - 1.0) for i in range(5)]
+    zs = [hz * (i / 2.0 - 1.0) for i in range(5)]
+    return tuple(
+        (bx, by, bz)
+        for bx in xs for by in ys for bz in zs
+        if abs(bx) > hx - 1e-9 or abs(by) > hy - 1e-9 or abs(bz) > hz - 1e-9
+    )
+
+
+def _ring_segments(center=HOOP_CENTER, axis=HOOP_AXIS):
+    th = _unit_xy(axis)
+    left = _left_xy(th)
+    segs = []
+    for k in range(RING_SEG_N):
+        phi = 2.0 * math.pi * k / RING_SEG_N
+        mid = (
+            float(center[0]) + HOOP_RADIUS * math.sin(phi) * left[0],
+            float(center[1]) + HOOP_RADIUS * math.sin(phi) * left[1],
+            float(center[2]) + HOOP_RADIUS * math.cos(phi),
+        )
+        tangent = (math.cos(phi) * left[0], math.cos(phi) * left[1], -math.sin(phi))
+        segs.append((mid, tangent))
+    return tuple(segs)
+
+
+_HULL_PTS = _hull_points()
+_RING_SEGS = _ring_segments()
+
+
+def ring_clearance(pos, fwd, left, up) -> dict:
+    """Smallest gap between the hull box and the authored ring tube, metres.
+
+    Negative means the logged pose overlaps the tube. ``body`` is the hull
+    point (along, left, up) and ``point`` its world position.
+    """
+    best, who = float("inf"), None
+    for b in _HULL_PTS:
+        p = tuple(
+            float(pos[i]) + b[0] * float(fwd[i]) + b[1] * float(left[i]) + b[2] * float(up[i])
+            for i in range(3)
+        )
+        for mid, tangent in _RING_SEGS:
+            d = (p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])
+            a = d[0] * tangent[0] + d[1] * tangent[1] + d[2] * tangent[2]
+            a = max(-RING_SEG_HALF_M, min(RING_SEG_HALF_M, a))
+            q = (d[0] - a * tangent[0], d[1] - a * tangent[1], d[2] - a * tangent[2])
+            gap = math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]) - TUBE_R_M
+            if gap < best:
+                best, who = gap, (b, p)
+    return {"clear": float(best), "body": who[0], "point": who[1]}
+
+
 def hoop_pass(
     plane,
     beyond_s,

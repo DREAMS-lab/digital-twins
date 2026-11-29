@@ -8,11 +8,16 @@ alwaysApply: true
 After any baseline, CEM, RL, or boat-circle campaign on `digital-twin-aquatic`:
 
 1. Log poses (`states.csv` or equivalent) for every episode / candidate.
-2. Build a sped-up GIF (overlay when multiple trials; sequential otherwise).
-3. Write it under `papers/coral-preprint/` next to `baseline_tours.gif` /
-   `baseline_tours_overlay.gif` (e.g. `cem_rdv_g0.gif`, `boat_circle.gif`).
-4. Keep numeric logs under `udrone/experiments/results/<campaign>/`.
+2. Record Gazebo viewport + HUD frames under `views/` during the flight
+   (`episode_view_recorder.py`; on by default in `mission_kiwanis_circle.py`).
+3. Build sped-up GIFs:
+   - overlay / sequential pose map (`campaign_overlay_gif.py` or baseline_*),
+   - **synced 2×2** of 2D top-down, iso, Gazebo viewport, and HUD
+     (`campaign_synced_gif.py`) when `views/` is present.
+4. Write them under `papers/coral-preprint/` next to `baseline_tours.gif` /
+   `baseline_tours_overlay.gif` (e.g. `cem_rdv_g0.gif`, `*_synced.gif`).
+5. Keep numeric logs under `udrone/experiments/results/<campaign>/`.
 
 Reuse `udrone/experiments/baseline_tours_gif.py` /
-`baseline_tours_overlay_gif.py` patterns. Do not close a campaign as done
-without the GIF unless the user waives it.
+`baseline_tours_overlay_gif.py` / `campaign_synced_gif.py` patterns. Do not
+close a campaign as done without the GIF unless the user waives it.

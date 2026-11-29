@@ -1,0 +1,1077 @@
+{
+  "method": "cem_full_mission",
+  "plant": "gazebo_kiwanis_circle",
+  "generation": 1,
+  "block": "hoop",
+  "keys": [
+    "hoop_cruise_mps",
+    "gate_standoff_m",
+    "approach_standoff_m",
+    "search_mps",
+    "view_stand_m",
+    "punch_mps",
+    "lost_s"
+  ],
+  "n": 8,
+  "rho": 0.5,
+  "alpha": 0.7,
+  "eps": 0.05,
+  "short": false,
+  "variant": "hoop",
+  "ics": [
+    {
+      "lap_frac": 0.0661,
+      "phase_s": 8.3
+    },
+    {
+      "lap_frac": 0.2055,
+      "phase_s": 25.82
+    },
+    {
+      "lap_frac": 0.2402,
+      "phase_s": 30.18
+    },
+    {
+      "lap_frac": 0.249,
+      "phase_s": 31.29
+    }
+  ],
+  "circle": {
+    "diameter_m": 20.0,
+    "speed_mps": 0.5,
+    "direction": "ccw"
+  },
+  "mu": {
+    "hoop_cruise_mps": 0.2949,
+    "gate_standoff_m": 1.362,
+    "approach_standoff_m": 3.4791,
+    "search_mps": 0.3146,
+    "view_stand_m": 3.1331,
+    "punch_mps": 0.6474,
+    "lost_s": 1.6785
+  },
+  "mu_next": {
+    "hoop_cruise_mps": 0.2619,
+    "gate_standoff_m": 1.4595,
+    "approach_standoff_m": 3.4007,
+    "search_mps": 0.375,
+    "view_stand_m": 2.9673,
+    "punch_mps": 0.6571,
+    "lost_s": 2.013
+  },
+  "mu_full": {
+    "chase_mps": 0.51,
+    "glide_mps": 0.42,
+    "flare_mps": 0.12,
+    "capture_mps": 0.15,
+    "aft_m": 6.0,
+    "kappa": 0.0,
+    "hoop_cruise_mps": 0.2619,
+    "gate_standoff_m": 1.4595,
+    "tag_thrust": 0.12,
+    "turn_rate_rad_s": 0.3,
+    "approach_standoff_m": 3.4007,
+    "search_mps": 0.375,
+    "view_stand_m": 2.9673,
+    "punch_mps": 0.6571,
+    "lost_s": 2.013
+  },
+  "sigma": [
+    0.2661955449427412,
+    0.3130090990822951,
+    0.2678327286527148,
+    0.23428066178146817,
+    0.1542103076784965,
+    0.292214278155945,
+    0.30853224806588864
+  ],
+  "sigma_next": [
+    0.21925073075414295,
+    0.23888913992834476,
+    0.17538487823427576,
+    0.18622231303666092,
+    0.12663145405020854,
+    0.20085772514493344,
+    0.22478490630912604
+  ],
+  "elite_ids": [
+    4,
+    1,
+    6,
+    5
+  ],
+  "ordered": [
+    4,
+    1,
+    6,
+    5,
+    0,
+    3,
+    7,
+    2
+  ],
+  "records": [
+    {
+      "candidate": 0,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.3841,
+        "gate_standoff_m": 1.9064,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 3.5324,
+        "search_mps": 0.2537,
+        "view_stand_m": 2.6952,
+        "punch_mps": 0.6515,
+        "lost_s": 0.8901
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.3841,
+        "gate_standoff_m": 1.9064,
+        "approach_standoff_m": 3.5324,
+        "search_mps": 0.2537,
+        "view_stand_m": 2.6952,
+        "punch_mps": 0.6515,
+        "lost_s": 0.8901
+      },
+      "z": [
+        0.8617551961993029,
+        0.9220229974812375,
+        0.510800234048653,
+        0.2755880898424875,
+        0.11353717092211621,
+        0.6700452821062342,
+        0.15604821120127427
+      ],
+      "theta_sha256": "0269fc56acc98fc4862e315cd9954e66d6c708314ec55b38411fb2dca72765e8",
+      "latched_any": false,
+      "hoop_passes": 4,
+      "mean_mission_s": 212.575,
+      "rank_key": [
+        0,
+        -2,
+        -1,
+        0.0,
+        219.3
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          109.35
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          126.08
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          219.3
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          169.3
+        ]
+      ],
+      "mean_rank": 5.0,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c00-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 159.3,
+          "hoop_pass": true,
+          "hoop_sim_s": 109.35,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c00-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 179.7,
+          "hoop_pass": true,
+          "hoop_sim_s": 126.08,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c00-ic2",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 304.8,
+          "hoop_pass": true,
+          "hoop_sim_s": 219.3,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c00-ic3",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 206.5,
+          "hoop_pass": true,
+          "hoop_sim_s": 169.3,
+          "ic_phase_s": 31.29
+        }
+      ]
+    },
+    {
+      "candidate": 1,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.1955,
+        "gate_standoff_m": 1.4369,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 3.5863,
+        "search_mps": 0.3581,
+        "view_stand_m": 2.7666,
+        "punch_mps": 0.6481,
+        "lost_s": 1.6286
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.1955,
+        "gate_standoff_m": 1.4369,
+        "approach_standoff_m": 3.5863,
+        "search_mps": 0.3581,
+        "view_stand_m": 2.7666,
+        "punch_mps": 0.6481,
+        "lost_s": 1.6286
+      },
+      "z": [
+        0.1363685567173094,
+        0.5307197955288248,
+        0.5287554176320245,
+        0.5827328373987761,
+        0.14101779801891023,
+        0.6623515042307934,
+        0.4514250791284716
+      ],
+      "theta_sha256": "8a876cea9322d4f0e8e1e940dafa74d4f1587432612207ba152bc7110a465b25",
+      "latched_any": false,
+      "hoop_passes": 4,
+      "mean_mission_s": 174.10000000000002,
+      "rank_key": [
+        0,
+        -2,
+        -1,
+        0.0,
+        202.15
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          50.4
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          110.83
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          202.15
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          128.65
+        ]
+      ],
+      "mean_rank": 2.75,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c01-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 62.2,
+          "hoop_pass": true,
+          "hoop_sim_s": 50.4,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c01-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 158.8,
+          "hoop_pass": true,
+          "hoop_sim_s": 110.83,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c01-ic2",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 286.1,
+          "hoop_pass": true,
+          "hoop_sim_s": 202.15,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c01-ic3",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 189.3,
+          "hoop_pass": true,
+          "hoop_sim_s": 128.65,
+          "ic_phase_s": 31.29
+        }
+      ]
+    },
+    {
+      "candidate": 2,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.1907,
+        "gate_standoff_m": 1.5641,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 3.7368,
+        "search_mps": 0.3308,
+        "view_stand_m": 3.0751,
+        "punch_mps": 0.6735,
+        "lost_s": 2.3797
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.1907,
+        "gate_standoff_m": 1.5641,
+        "approach_standoff_m": 3.7368,
+        "search_mps": 0.3308,
+        "view_stand_m": 3.0751,
+        "punch_mps": 0.6735,
+        "lost_s": 2.3797
+      },
+      "z": [
+        0.11800118226496692,
+        0.6367313455348401,
+        0.5789302626230712,
+        0.5022576355343598,
+        0.25964695099763757,
+        0.7189785299834499,
+        0.7518653860606912
+      ],
+      "theta_sha256": "eb26979e6755e621f6756c8c9b8d33f3357cd318d2f03584b797b173ab58a183",
+      "latched_any": false,
+      "hoop_passes": 4,
+      "mean_mission_s": 235.60000000000002,
+      "rank_key": [
+        0,
+        -2,
+        -1,
+        0.0,
+        213.39
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          118.67
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          133.24
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          213.39
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          189.14
+        ]
+      ],
+      "mean_rank": 6.5,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c02-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 171.6,
+          "hoop_pass": true,
+          "hoop_sim_s": 118.67,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c02-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 194.8,
+          "hoop_pass": true,
+          "hoop_sim_s": 133.24,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c02-ic2",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 309.8,
+          "hoop_pass": true,
+          "hoop_sim_s": 213.39,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c02-ic3",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 266.2,
+          "hoop_pass": true,
+          "hoop_sim_s": 189.14,
+          "ic_phase_s": 31.29
+        }
+      ]
+    },
+    {
+      "candidate": 3,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.2696,
+        "gate_standoff_m": 1.4439,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 4.3021,
+        "search_mps": 0.3701,
+        "view_stand_m": 3.1846,
+        "punch_mps": 0.5051,
+        "lost_s": 2.0219
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.2696,
+        "gate_standoff_m": 1.4439,
+        "approach_standoff_m": 4.3021,
+        "search_mps": 0.3701,
+        "view_stand_m": 3.1846,
+        "punch_mps": 0.5051,
+        "lost_s": 2.0219
+      },
+      "z": [
+        0.4215398986956945,
+        0.5366230960784799,
+        0.7673713650205946,
+        0.6178230955365978,
+        0.3017732834513597,
+        0.34462303073916883,
+        0.6087652743144336
+      ],
+      "theta_sha256": "6030c82dc034fba236a42237b1143612246af18509a554947ed1728da779f1a3",
+      "latched_any": false,
+      "hoop_passes": 4,
+      "mean_mission_s": 229.1,
+      "rank_key": [
+        0,
+        -2,
+        -1,
+        0.0,
+        227.66
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          97.52
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          152.65
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          227.66
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          160.72
+        ]
+      ],
+      "mean_rank": 5.5,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c03-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 140.4,
+          "hoop_pass": true,
+          "hoop_sim_s": 97.52,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c03-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 220.1,
+          "hoop_pass": true,
+          "hoop_sim_s": 152.65,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c03-ic2",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 321.8,
+          "hoop_pass": true,
+          "hoop_sim_s": 227.66,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c03-ic3",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 234.1,
+          "hoop_pass": true,
+          "hoop_sim_s": 160.72,
+          "ic_phase_s": 31.29
+        }
+      ]
+    },
+    {
+      "candidate": 4,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.3002,
+        "gate_standoff_m": 1.6326,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 3.6528,
+        "search_mps": 0.4013,
+        "view_stand_m": 3.1124,
+        "punch_mps": 0.674,
+        "lost_s": 2.1928
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.3002,
+        "gate_standoff_m": 1.6326,
+        "approach_standoff_m": 3.6528,
+        "search_mps": 0.4013,
+        "view_stand_m": 3.1124,
+        "punch_mps": 0.674,
+        "lost_s": 2.1928
+      },
+      "z": [
+        0.5393068702486067,
+        0.6938462467442346,
+        0.5509475910889196,
+        0.7096466806147106,
+        0.2740104140665301,
+        0.7199056709184407,
+        0.6771220335665387
+      ],
+      "theta_sha256": "dcb6c3c7462cb09adff283dd2d30b70edfc705fe5e5775d73105419970b47842",
+      "latched_any": false,
+      "hoop_passes": 4,
+      "mean_mission_s": 163.075,
+      "rank_key": [
+        0,
+        -2,
+        -1,
+        0.0,
+        118.77
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          112.36
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          112.06
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          118.77
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          107.15
+        ]
+      ],
+      "mean_rank": 2.75,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c04-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 160.6,
+          "hoop_pass": true,
+          "hoop_sim_s": 112.36,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c04-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 163.2,
+          "hoop_pass": true,
+          "hoop_sim_s": 112.06,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c04-ic2",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 172.4,
+          "hoop_pass": true,
+          "hoop_sim_s": 118.77,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c04-ic3",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 156.1,
+          "hoop_pass": true,
+          "hoop_sim_s": 107.15,
+          "ic_phase_s": 31.29
+        }
+      ]
+    },
+    {
+      "candidate": 5,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.2197,
+        "gate_standoff_m": 1.2111,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 3.0773,
+        "search_mps": 0.4724,
+        "view_stand_m": 3.0959,
+        "punch_mps": 0.7332,
+        "lost_s": 2.1562
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.2197,
+        "gate_standoff_m": 1.2111,
+        "approach_standoff_m": 3.0773,
+        "search_mps": 0.4724,
+        "view_stand_m": 3.0959,
+        "punch_mps": 0.7332,
+        "lost_s": 2.1562
+      },
+      "z": [
+        0.22952231221848834,
+        0.3426100171904044,
+        0.3591093173065083,
+        0.918725843857626,
+        0.26764125691346535,
+        0.8514769507875273,
+        0.6624971803284071
+      ],
+      "theta_sha256": "06d2d14ed37e2ba230ecbc1e1ecc5c7c0b5a5d6edc95f9d3cd06d7590a7c14b9",
+      "latched_any": false,
+      "hoop_passes": 4,
+      "mean_mission_s": 196.47250000000003,
+      "rank_key": [
+        0,
+        -2,
+        -1,
+        0.0,
+        163.23
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          114.1
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          151.85
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          163.23
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          111.08
+        ]
+      ],
+      "mean_rank": 4.5,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c05-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 164.8,
+          "hoop_pass": true,
+          "hoop_sim_s": 114.1,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c05-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 222.69,
+          "hoop_pass": true,
+          "hoop_sim_s": 151.85,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c05-ic2",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 236.1,
+          "hoop_pass": true,
+          "hoop_sim_s": 163.23,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c05-ic3",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 162.3,
+          "hoop_pass": true,
+          "hoop_sim_s": 111.08,
+          "ic_phase_s": 31.29
+        }
+      ]
+    },
+    {
+      "candidate": 6,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.2755,
+        "gate_standoff_m": 1.7244,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 3.1519,
+        "search_mps": 0.3718,
+        "view_stand_m": 2.6098,
+        "punch_mps": 0.5898,
+        "lost_s": 2.6479
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.2755,
+        "gate_standoff_m": 1.7244,
+        "approach_standoff_m": 3.1519,
+        "search_mps": 0.3718,
+        "view_stand_m": 2.6098,
+        "punch_mps": 0.5898,
+        "lost_s": 2.6479
+      },
+      "z": [
+        0.444078898037617,
+        0.7703382753496573,
+        0.38397271141576245,
+        0.6229092430255467,
+        0.08067624817941205,
+        0.5329040021237011,
+        0.8591699148682851
+      ],
+      "theta_sha256": "e6de318b91409cd74691976f48f8fcc75c6eac62d2ceb6f2d4381c709aa1c67c",
+      "latched_any": false,
+      "hoop_passes": 3,
+      "mean_mission_s": 203.625,
+      "rank_key": [
+        0,
+        -1,
+        0,
+        1000000.0,
+        1000000000.0
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          80.49
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          104.59
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          129.7
+        ],
+        [
+          0,
+          -1,
+          0,
+          1000000.0,
+          1000000000.0
+        ]
+      ],
+      "mean_rank": 3.5,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c06-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 114.8,
+          "hoop_pass": true,
+          "hoop_sim_s": 80.49,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c06-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 150.1,
+          "hoop_pass": true,
+          "hoop_sim_s": 104.59,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c06-ic2",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 188.4,
+          "hoop_pass": true,
+          "hoop_sim_s": 129.7,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c06-ic3",
+          "result": "incomplete",
+          "latched": false,
+          "mission_s": 361.2,
+          "hoop_pass": false,
+          "hoop_sim_s": 251.48,
+          "ic_phase_s": 31.29
+        }
+      ]
+    },
+    {
+      "candidate": 7,
+      "params": {
+        "chase_mps": 0.51,
+        "glide_mps": 0.42,
+        "flare_mps": 0.12,
+        "capture_mps": 0.15,
+        "aft_m": 6.0,
+        "kappa": 0.0,
+        "hoop_cruise_mps": 0.3939,
+        "gate_standoff_m": 0.8728,
+        "tag_thrust": 0.12,
+        "turn_rate_rad_s": 0.3,
+        "approach_standoff_m": 2.4082,
+        "search_mps": 0.3111,
+        "view_stand_m": 3.4251,
+        "punch_mps": 0.6685,
+        "lost_s": 1.9126
+      },
+      "block_params": {
+        "hoop_cruise_mps": 0.3939,
+        "gate_standoff_m": 0.8728,
+        "approach_standoff_m": 2.4082,
+        "search_mps": 0.3111,
+        "view_stand_m": 3.4251,
+        "punch_mps": 0.6685,
+        "lost_s": 1.9126
+      },
+      "z": [
+        0.8997730402610299,
+        0.06065193373884786,
+        0.1360638694401955,
+        0.4443355806181995,
+        0.3942638569947138,
+        0.707790647914371,
+        0.5650564164168433
+      ],
+      "theta_sha256": "302bdcd9c160e79df75bbd8dfd201c4a80b45f0ec9e9cd5e13c4c94d86847e65",
+      "latched_any": false,
+      "hoop_passes": 3,
+      "mean_mission_s": 228.15,
+      "rank_key": [
+        0,
+        -1,
+        0,
+        1000000.0,
+        1000000000.0
+      ],
+      "rank_keys": [
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          116.15
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          93.15
+        ],
+        [
+          0,
+          -1,
+          0,
+          1000000.0,
+          1000000000.0
+        ],
+        [
+          0,
+          -2,
+          -1,
+          0.0,
+          171.25
+        ]
+      ],
+      "mean_rank": 5.5,
+      "episode_results": [
+        {
+          "id": "hoop-g01-c07-ic0",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 169.0,
+          "hoop_pass": true,
+          "hoop_sim_s": 116.15,
+          "ic_phase_s": 8.3
+        },
+        {
+          "id": "hoop-g01-c07-ic1",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 133.3,
+          "hoop_pass": true,
+          "hoop_sim_s": 93.15,
+          "ic_phase_s": 25.82
+        },
+        {
+          "id": "hoop-g01-c07-ic2",
+          "result": "incomplete",
+          "latched": false,
+          "mission_s": 361.3,
+          "hoop_pass": false,
+          "hoop_sim_s": 254.08,
+          "ic_phase_s": 30.18
+        },
+        {
+          "id": "hoop-g01-c07-ic3",
+          "result": "complete",
+          "latched": false,
+          "mission_s": 249.0,
+          "hoop_pass": true,
+          "hoop_sim_s": 171.25,
+          "ic_phase_s": 31.29
+        }
+      ]
+    }
+  ],
+  "challenger_path": "/root/log/coral_hoop_cem_g01_20261128/challenger_gen01.json",
+  "incumbent_restored": "/root/udrone_boat/behaviours/theta.json",
+  "registry": {
+    "skills_sha256": "bd15257ea743dd38ef090936faf805b1427df544e993c5375baabf863430ecac",
+    "theta_space_sha256": "050ddd4e5276ba0af7e91a50b92e2da885d0de2088c22a1553e79732c5a9d7fc",
+    "incumbent_version": 1,
+    "incumbent_theta_sha256": "963815a648541dea0d6df86f4faefcabdb505475e936b1ad6a4e6a78f4af1e2b",
+    "mission_id": "kiwanis_full",
+    "mission_sha256": "6eef6874dd438f6aaa72b3e0ccf56ef333ea5cae4b9f1909d240883c9105220c"
+  },
+  "plan_registry": {
+    "skills_sha256": "bd15257ea743dd38ef090936faf805b1427df544e993c5375baabf863430ecac",
+    "theta_space_sha256": "050ddd4e5276ba0af7e91a50b92e2da885d0de2088c22a1553e79732c5a9d7fc",
+    "incumbent_version": 1,
+    "incumbent_theta_sha256": "963815a648541dea0d6df86f4faefcabdb505475e936b1ad6a4e6a78f4af1e2b",
+    "mission_id": "kiwanis_full",
+    "mission_sha256": "6eef6874dd438f6aaa72b3e0ccf56ef333ea5cae4b9f1909d240883c9105220c"
+  }
+}

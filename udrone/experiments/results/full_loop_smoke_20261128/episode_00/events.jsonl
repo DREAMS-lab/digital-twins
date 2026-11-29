@@ -1,0 +1,14 @@
+{"type": "aborted", "id": "episode00-pre-abort", "was": "idle", "reason": "episode end", "t_wall": 1795925130.1692727}
+{"type": "accepted", "id": "e00-dock-410390", "command": "dock", "action": "detach", "t_wall": 1795925136.3728049}
+{"type": "dock_done", "id": "e00-dock-410390", "state": "detached", "action": "detach", "t_wall": 1795925137.5644345}
+{"type": "accepted", "id": "e00-circ-cf1ff7", "command": "circle", "radius_m": 10.0, "diameter_m": 20.0, "speed_mps": 0.5, "laps": 40.0, "direction": "ccw", "center": {"east_m": 17.1107062026029, "north_m": 15.31550176630056}, "through_pose": true, "t_wall": 1795925137.5696194}
+{"type": "accepted", "id": "e00-rend-0fd6ca", "command": "rendezvous", "pid": 334792, "t_wall": 1795925138.6719687}
+{"type": "rendezvous_done", "id": "e00-rend-0fd6ca", "failed": null, "tag_detected": false, "t_wall": 1795925153.0668278}
+{"type": "aborted", "id": "episode00-pre-abort", "was": "idle", "reason": "episode end", "t_wall": 1795925130.1692727}
+{"type": "accepted", "id": "e00-dock-410390", "command": "dock", "action": "detach", "t_wall": 1795925136.3728049}
+{"type": "dock_done", "id": "e00-dock-410390", "state": "detached", "action": "detach", "t_wall": 1795925137.5644345}
+{"type": "accepted", "id": "e00-circ-cf1ff7", "command": "circle", "radius_m": 10.0, "diameter_m": 20.0, "speed_mps": 0.5, "laps": 40.0, "direction": "ccw", "center": {"east_m": 17.1107062026029, "north_m": 15.31550176630056}, "through_pose": true, "t_wall": 1795925137.5696194}
+{"type": "accepted", "id": "e00-rend-0fd6ca", "command": "rendezvous", "pid": 334792, "t_wall": 1795925138.6719687}
+{"type": "rendezvous_done", "id": "e00-rend-0fd6ca", "failed": null, "tag_detected": false, "t_wall": 1795925153.0668278}
+{"type": "aborted", "id": "e00-circ-cf1ff7", "was": "circle", "reason": "episode end", "t_wall": 1795925153.0836277}
+{"type": "aborted", "id": "episode00-end-abort", "was": "circle", "reason": "episode end", "t_wall": 1795925153.0864747}

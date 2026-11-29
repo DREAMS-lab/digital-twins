@@ -39,10 +39,13 @@ Commands:
   {"type":"search_otter","power_pct"?, "id"?}
       Aft corridor under otter_k and lock deck tag 10 — does not latch.
       Chain with rendezvous to climb and ATTACH. Phrase: search for otter_k.
-  {"type":"rendezvous","power_pct"?, "id"?}
+  {"type":"rendezvous","power_pct"?, "chase_mps"?, "climb_mps"?,
+   "close_rate"?, "blend"?, "id"?}
       Search under otter_k with the upward camera, servo onto AprilTag 10
       on the deck, and latch into the nest. Phrase: xudrone: rendezvous with otter-k.
       power_pct (5–100) sets thrust authority and reference pace (smoother when lower).
+      Optional chase_mps / climb_mps / close_rate / blend override the runner
+      env (UDRONE_RDV_*) for CEM / RL candidates.
       If the latch is already attached, the behaviour reports landed.
       After search_otter, warm-starts under the nest (skips aft).
   {"type":"coverage","width_m"?, "length_m"?, "swath_m"?, "layers"?,
@@ -1154,6 +1157,15 @@ class CoralBehaviours(Node):
             "UDRONE_PX4_INSTANCE": str(self.auv_px4),
             "UDRONE_HELIX_BEHAVIOUR": "1",
         }
+        # CEM / RL candidate knobs → run_rendezvous env (see UDRONE_RDV_*).
+        for key, env_key in (
+            ("chase_mps", "UDRONE_RDV_CHASE"),
+            ("climb_mps", "UDRONE_RDV_CLIMB"),
+            ("close_rate", "UDRONE_RDV_CLOSE_RATE"),
+            ("blend", "UDRONE_RDV_BLEND"),
+        ):
+            if cmd.get(key) not in (None, ""):
+                env[env_key] = str(float(cmd[key]))
         self._spawn_auv("rendezvous", cmd["id"], runner, env, {}, "/tmp/coral_rendezvous.log", cmd=cmd)
 
     def _start_coverage(self, cmd):

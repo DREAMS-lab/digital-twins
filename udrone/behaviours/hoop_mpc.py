@@ -37,7 +37,7 @@ W_LAT = 28.0                # prefer centering the tube before the plane
 W_V = 0.45
 W_TERMINAL = 12.0
 W_TUBE = 120.0
-EXIT_DEFAULT_M = 2.0
+EXIT_DEFAULT_M = 1.20
 # Soft axis capture in the position ref (fraction of residual lateral kept).
 # Under yaw_hold the hull only surges; the force needs a centering component.
 AXIS_KEEP = 0.45            # far approach: bleed toward the axis
@@ -115,8 +115,13 @@ PLANE_DEPTH_TOL_M = 0.08
 # alternate join/through whenever y crossed ±0.40 m.
 VY_EFF_MPS = 0.13
 PLANE_LAT_TOL_M = 0.10
-# Past the plane with no in-opening sample: the pass is lost. Go around.
+# Past the plane with no in-opening sample, after a committed punch: go around.
 MISS_S_M = 0.45
+# Inside the gate, a lateral miss holds and slides. Depth still uses the
+# continuous cap so a shallow centreline approach can keep its forward speed.
+HOLD_Y_M = 0.15
+HOLD_Z_M = 0.15
+RING_CLEAR_M = 0.70
 DIVE_ERR_M = 0.55          # only a clearly shallow hull dives in place
 DIVE_FAR_S = -2.5           # and only while still well short of the ring
 DIVE_MPS = 0.28
@@ -140,6 +145,16 @@ def _brake_speed(dist, cruise, accel: float = A_BRAKE, tau: float = VEL_TAU_S) -
     lag = max(0.0, float(tau))
     v = a * (-lag + math.sqrt(lag * lag + 2.0 * dist / a))
     return min(float(cruise), max(0.0, v))
+
+
+def _cap_speed(vel, cap: float):
+    """Scale a command so its magnitude stays within ``cap``."""
+    n = math.sqrt(sum(float(v) * float(v) for v in vel))
+    limit = float(cap)
+    if n <= limit or n < 1e-9:
+        return vel
+    scale = limit / n
+    return tuple(float(v) * scale for v in vel)
 
 
 def pitch_limit_rad(depth_m: float) -> float:
@@ -322,11 +337,11 @@ def plan(
 ) -> dict:
     """One pursuit reference the force loop can track.
 
-    Close depth and lateral error continuously while making only feasible
-    forward progress, then brake to a stop at the exit. Past the plane the
-    lateral correction continues forward; the runner starts a go-around when
-    no opening sample was earned. ``warm`` and ``rng`` are accepted so older
-    callers keep working.
+    Close depth and lateral error before the gate. Inside the gate and off
+    the opening, swim straight back to the gate: a sideways slide there points
+    the nose into the tube. Past the plane, slide out clear of the tube
+    instead of reversing through the hole. ``warm`` and ``rng`` are accepted
+    so older callers keep working.
     """
     del warm, rng
     cruise = min(CRUISE_CAP, max(0.12, float(speed_mps)))
@@ -338,8 +353,6 @@ def plan(
             float(v_state[0]) * float(left[0])
             + float(v_state[1]) * float(left[1])
         )
-    # Depth is not a sideways miss. It scales forward speed in _axis_velocity.
-    off_axis = abs(float(y))
     exit_pt = _world(center, fwd, left, up, exit_m, 0.0, 0.0)
     stopped = (0.0, 0.0, 0.0)
 
@@ -369,23 +382,59 @@ def plan(
             "exit": exit_pt,
         }
 
-    # One law for the whole approach. Forward speed falls continuously when
-    # the depth cannot be closed before the plane; there is no dive-in-place
-    # switch to chatter on.
+    # Stop only on the axis, at the exit. An off-axis hull past the plane
+    # still has to slide clear and come back to the gate.
     dist_exit = exit_m - float(s)
-    if dist_exit <= 0.0 and abs(float(z)) <= DEPTH_HOLD_M:
+    on_axis = abs(float(y)) <= HOLD_Y_M and abs(float(z)) <= HOLD_Z_M
+    off_opening = abs(float(y)) > HOLD_Y_M or abs(float(z)) > HOLD_Z_M
+    if dist_exit <= 0.0 and abs(float(z)) <= DEPTH_HOLD_M and abs(float(y)) <= HOLD_Y_M:
         return pack(exit_pt, stopped, stopped, "through", exit_m, False)
-    # One continuous run-in. Lateral and depth rates are always present and
-    # forward speed falls only as much as needed to close both errors before
-    # the plane. There is no branch at a tube radius and no reverse command.
-    scale = max(0.45, 1.0 - off_axis / 0.50)
-    dist_plane = max(0.0, -float(s)) if float(s) < 0.0 else None
-    vel = _axis_velocity(
-        y, z, max(0.0, dist_exit), 1.0, cruise * scale,
+    # Inside the gate and off the opening: do not advance into the tube.
+    # In front of the ring, back straight down the axis. A lateral command
+    # yaws the nose into the tube and the thrust pins the hull there.
+    # Past the plane, slide out beyond the tube before backing up.
+    if off_opening and float(s) > GATE_S:
+        depth = float(z)
+        vz_mag = min(DIVE_MPS, abs(depth) * 0.7)
+        vz = -vz_mag if depth > 0.0 else vz_mag
+        if float(s) > 0.0 and abs(float(y)) < RING_CLEAR_M:
+            vh = 0.0
+            if abs(float(y)) > HOLD_Y_M:
+                vy_cmd = 0.16 if float(y) >= 0.0 else -0.16
+            else:
+                vy_cmd = 0.0
+        elif float(s) > 0.0:
+            vh = -min(0.20, 0.45 * (float(s) - GATE_S))
+            vy_cmd = max(-0.16, min(0.16, -0.75 * float(y) - 0.55 * vy_meas))
+        else:
+            vh = -0.25
+            vy_cmd = 0.0
+        vel = _cap_speed((
+            vh * float(fwd[0]) + vy_cmd * float(left[0]),
+            vh * float(fwd[1]) + vy_cmd * float(left[1]),
+            vz,
+        ), cruise)
+        return pack(_lead_point(pos, vel), vel, stopped, "center", float(s), False)
+    # Short of the gate: an off-axis hull must arrive at the gate already
+    # stopped. On axis, forward speed falls only as the plane approaches.
+    if float(s) < 0.0:
+        if off_opening:
+            dist_plane = max(0.0, -(float(s) - GATE_S))
+        else:
+            dist_plane = max(0.0, -float(s))
+    else:
+        dist_plane = None
+    vel = _cap_speed(_axis_velocity(
+        y, z, max(0.0, dist_exit), 1.0, cruise,
         fwd, left, up, dist_plane, vy_meas,
-    )
+    ), cruise)
     point = exit_pt if dist_exit <= 0.0 else _lead_point(pos, vel)
-    mode = "approach" if float(s) < 0.0 else "through"
+    if float(s) < 0.0:
+        mode = "approach"
+    elif on_axis:
+        mode = "through"
+    else:
+        mode = "center"
     return pack(
         point, vel, stopped, mode,
         float(s) + _along_lead(vel, fwd), False,

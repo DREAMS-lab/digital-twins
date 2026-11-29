@@ -486,7 +486,7 @@ def leg_clock(z_now, search_z, band, held, t0, tm, shallow_t):
 # ---------------------------------------------------------------------------
 APPROACH_STANDOFF_M = 3.5
 GATE_STANDOFF_M = 1.20
-EXIT_STANDOFF_M = 2.0
+EXIT_STANDOFF_M = 1.20
 APPROACH_ARRIVE_M = 0.70
 GATE_ARRIVE_M = 0.50
 CORRIDOR_HALF_APPROACH_M = 1.20
@@ -987,8 +987,9 @@ def look_leg(east, north, cell_e, cell_n, stand: float = VIEW_STAND_M, near: flo
 # Last-metre center gates. Separate axes: hypot(y, z) let a deep hull look "on axis".
 PUNCH_Y_M = 0.15
 PUNCH_Z_M = 0.15
-PASS_EXIT_M = 0.60
+PASS_EXIT_M = 0.60          # kept for logs; the pass itself uses PASS_BEYOND_M
 PASS_PLANE_M = 0.30
+PASS_BEYOND_M = 0.80         # metres along the through axis after a valid plane sample
 
 
 def plane_sample(pos, center=HOOP_CENTER, axis=HOOP_AXIS) -> dict:
@@ -1020,24 +1021,25 @@ def ready_to_punch(dist_gate, y, z, gate_m: float = GATE_ARRIVE_M,
 
 def hoop_pass(
     plane,
-    exit_miss,
+    beyond_s,
     inner_m: float = INNER_PASS_M,
     plane_tol: float = PASS_PLANE_M,
-    exit_m: float = PASS_EXIT_M,
+    beyond_m: float = PASS_BEYOND_M,
 ) -> bool:
-    """Crossed the opening disk and reached the frozen exit.
+    """Crossed the opening disk and kept going along the through axis.
 
-    Time in the punch and a close camera crop do not count. Exit arrival
-    without a plane sample does not count.
+    ``beyond_s`` is the furthest metres past the plane after that sample.
+    A camera surround and arrival at a point downstream do not count on
+    their own. A plane sample without the later progress does not count.
     """
     if not isinstance(plane, dict):
         return False
     try:
         radial = float(plane["radial"])
         along = abs(float(plane["s"]))
-        miss = float(exit_miss)
+        progress = float(beyond_s)
     except (KeyError, TypeError, ValueError):
         return False
-    if not (math.isfinite(radial) and math.isfinite(along) and math.isfinite(miss)):
+    if not (math.isfinite(radial) and math.isfinite(along) and math.isfinite(progress)):
         return False
-    return radial <= float(inner_m) and along <= float(plane_tol) and miss <= float(exit_m)
+    return radial <= float(inner_m) and along <= float(plane_tol) and progress >= float(beyond_m)

@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Search for the Kiwanis hula hoop and swim through the opening.
 
-Search covers a dock-centred grid. The grid finishes its dive before it
-translates, so the nose does not pitch while sliding sideways. A closed ring
-that matches the authored hoop starts one pursuit reference: dive in place,
-slide onto the centreline, then cruise at 0.32 m/s and brake to a stop at
-the exit. The nose stays free. The through-direction is frozen at entry.
-Vision loss in the opening is expected. A pass is an authored-plane crossing
-plus arrival at that exit, written once as HOOP_VERDICT.
-If the open-loop punch misses the exit after the through budget, the
-corridor can be reacquired at the approach station (capped). HUD draws the
-glide-path funnel on ``/xudrone/hud/image``. Coral ``hoop``.
+The first leg is a straight transit to the approach station on the hoop
+axis. The coverage grid runs only if that view does not lock the authored
+ring. A lock holds at the gate until the hull is centred, then punches
+open-loop to an exit 1.2 m past the opening. The nose follows the commanded
+velocity, including a pure slide. Vision loss in the opening is expected.
+A pass is an authored-plane crossing plus progress along the through axis,
+written once as HOOP_VERDICT. A go-around runs only after a punch that
+missed the opening. HUD draws the glide-path funnel on
+``/xudrone/hud/image``. Coral ``hoop``.
 """
 from __future__ import annotations
 
@@ -28,6 +27,7 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image
 
 import hoop_mpc
+import skill_registry
 from hoop_geom import (
     HOOP_AXIS,
     HOOP_CENTER,
@@ -39,9 +39,9 @@ from hoop_geom import (
     SEARCH_HITS,
     SEARCH_Z,
     WEDGE_NEAR_M,
-    APPROACH_STANDOFF_M,
     CoverageMap,
     approach_point,
+    approach_station,
     authored_ring_lock,
     blind_hold,
     corridor_lead_point,
@@ -57,6 +57,7 @@ from hoop_geom import (
     look_leg,
     look_step,
     orange_ring,
+    hoop_frame,
     pass_depth,
     plane_sample,
     ready_to_punch,
@@ -73,27 +74,37 @@ from udrone_sinusoidal_controller import (
     spin_until_done,
 )
 
-SPEED = 0.32          # trial 6 of the hoop search rollout
+def _hp(name):
+    return float(skill_registry.param("hoop", name))
+
+
+# Command / theta env > registry/skills.yaml hoop defaults.
+SPEED = _hp("hoop_cruise_mps")
+GATE_STANDOFF_M = _hp("gate_standoff_m")
+APPROACH_STANDOFF_M = _hp("approach_standoff_m")
+SEARCH_MPS = _hp("search_mps")
+VIEW_STAND_M = _hp("view_stand_m")
 LEAD_M = 1.62
-EXIT_M = 2.0
-SEARCH_BUDGET_S = 200.0
-THROUGH_BUDGET_S = 80.0
+EXIT_M = 1.20               # frozen punch exit, where the hull can actually stop
+DIRECT_LOOK_S = 4.0         # look from the approach station before the coverage grid
+DEPTH_LOCK_M = 1.0          # ignore a surface sighting; lock only near hoop depth
+SEARCH_BUDGET_S = _hp("search_budget_s")
+THROUGH_BUDGET_S = _hp("through_budget_s")
 SEARCH_RETRY_S = 40.0   # extra search after a rare through abort near the budget
-LOST_S = 1.5
+LOST_S = _hp("lost_s")
 # Within this range of a known centre, never look-step toward orange (rim chase).
 CENTERLINE_HOLD_M = 5.5
 NOSE_DOWN_CAP = 0.85        # rad; past this, do not command a deeper setpoint
 THROUGH_PITCH_RAD = math.radians(40.0)  # enough nose-up to climb onto the opening
 APPROACH_PITCH_RAD = math.radians(40.0)
-MAX_REACQUIRE = 3
-GOAROUND_MPS = 0.25         # loop beside the ring after a miss
-GOAROUND_SIDE_M = 1.6       # clear of the ring (outer radius ~0.6 m) plus the hull
-GOAROUND_BACK_M = 3.5       # rejoin the axis this far in front of the plane
+MAX_REACQUIRE = int(_hp("max_reacquire"))
+GOAROUND_MPS = _hp("goaround_mps")        # loop beside the ring after a miss
+GOAROUND_SIDE_M = _hp("goaround_side_m")  # clear of the ring (outer radius ~0.6 m) plus the hull
+GOAROUND_BACK_M = _hp("goaround_back_m")  # rejoin the axis this far in front of the plane
 # Last metre: hold the gate until centered, then surge open-loop to the exit.
 # A combined lat gate let a deep, off-axis hull freeze the exit (false PASS).
-OPEN_LOOP_M = 1.2           # start centering when this close to the gate
 EXIT_ARRIVE_M = 0.60        # arrive at the virtual exit behind the ring
-PUNCH_SPEED = 0.60          # committed surge once centered; approach stays SPEED
+PUNCH_SPEED = _hp("punch_mps")  # committed surge once centered; approach stays SPEED
 PUNCH_CLIMB_MPS = 0.22      # extra +Z while centering, or if still slightly deep
 # Dock-glide capture. Lead is a fraction of a second along the centreline.
 GLIDE_LEAD_S = 0.35
@@ -166,7 +177,10 @@ class UdroneHoopController(UdroneHelixController):
         self._real_crossed = False
         self._surrounded = False
         self._plane = None
+        self._beyond_s = -1.0
         self._exit_logged = False
+        self._direct_done = False
+        self._direct_look_t0 = None
         self._miss = float("inf")
         self._real_miss = float("inf")
         self._servo = None
@@ -579,6 +593,7 @@ class UdroneHoopController(UdroneHelixController):
     def _clear_pass(self):
         """A retry must earn the opening and the exit again."""
         self._plane = None
+        self._beyond_s = -1.0
         self._real_crossed = False
         self._surrounded = False
         self._crossed = False
@@ -591,6 +606,10 @@ class UdroneHoopController(UdroneHelixController):
         if miss < self._real_miss:
             self._real_miss = miss
         self._note_plane(pos)
+        if self._plane is not None:
+            s_th = hoop_frame(pos, self._center or HOOP_CENTER, self._axis or HOOP_AXIS)[0]
+            if s_th > self._beyond_s:
+                self._beyond_s = s_th
         if self._real_crossed or not in_opening(pos, HOOP_CENTER, HOOP_AXIS, INNER_PASS_M):
             return
         self._real_crossed = True
@@ -598,7 +617,9 @@ class UdroneHoopController(UdroneHelixController):
             f"HOOP_REAL xyz=({pos[0]:.2f},{pos[1]:.2f},{pos[2]:.2f}) real_miss={miss:.2f}",
             flush=True,
         )
-        if self.stage not in ("approach", "commit", "reacquire", "center", "goaround"):
+        if self.stage not in (
+            "approach", "commit", "reacquire", "center", "goaround", "through",
+        ):
             self._enter_corridor(float(tm), pos, HOOP_CENTER, HOOP_AXIS, why="opening")
 
     def _note_surround(self, hit):
@@ -661,6 +682,7 @@ class UdroneHoopController(UdroneHelixController):
         self._axis = (float(th[0]), float(th[1]), 0.0)
         corr = hoop_corridor(
             pos, self._center, self._axis, prev_phase=None, through=self._axis,
+            approach_m=APPROACH_STANDOFF_M, gate_m=GATE_STANDOFF_M,
         )
         self._corridor = corr
         self._exit = corr["exit"]
@@ -701,6 +723,7 @@ class UdroneHoopController(UdroneHelixController):
             return
         corr = hoop_corridor(
             pos, self._center, self._axis, prev_phase=None, through=self._axis,
+            approach_m=APPROACH_STANDOFF_M, gate_m=GATE_STANDOFF_M,
         )
         self._corridor = corr
         self._exit = corr["exit"]
@@ -766,22 +789,24 @@ class UdroneHoopController(UdroneHelixController):
         """Surge along the frozen axis. Speed falls to zero at the exit.
 
         A constant 0.6 m/s is faster than the position loop can cancel, so
-        the hull kept going after the exit. Climb bias only while still short.
+        the hull kept going after the exit. Depth is held the whole way: a
+        nose-down surge from the gate dives onto the lower tube.
         """
         along = 0.0
         if self._exit is not None:
             delta = tuple(float(self._exit[i]) - float(pos[i]) for i in range(3))
             along = sum(delta[i] * float(ax[i]) for i in range(3))
-        speed = surge_speed(along, PUNCH_SPEED, taper_m=1.0)
+        speed = surge_speed(along, PUNCH_SPEED, taper_m=0.35)
+        dz = 0.0
+        if self._exit is not None:
+            dz = float(self._exit[2]) - float(pos[2])  # + = exit is above the hull
+        # A nose-down surge from the gate dives onto the lower tube. Hold
+        # depth the whole punch, and creep until the hull is back on the axis.
+        if abs(dz) > 0.08:
+            speed = min(speed, 0.12)
         vx = speed * float(ax[0])
         vy = speed * float(ax[1])
-        vz = speed * float(ax[2])
-        if self._exit is not None and along > 0.0:
-            dz = float(self._exit[2]) - float(pos[2])  # + = need to climb (ENU)
-            if dz > 0.12:
-                vz = max(vz, min(PUNCH_CLIMB_MPS, 0.8 * dz))
-            elif dz < -0.12:
-                vz = min(vz, max(-PUNCH_CLIMB_MPS, 0.8 * dz))
+        vz = max(-0.25, min(0.25, 0.9 * dz))
         return (vx, vy, vz)
 
     def _hold_gate(self, pos, corr):
@@ -858,17 +883,79 @@ class UdroneHoopController(UdroneHelixController):
             self.yaw_hold = None
         self.pitch_limit = APPROACH_PITCH_RAD
 
-    def _apply_track(self, pos):
-        """Pursuit reference: dive, join the centreline, cruise, brake at the exit.
+    def _leave_punch(self, pos, ax, z_now):
+        """Off the opening during the punch: swim back to the gate, nose away from the tube."""
+        self.stage = "approach"
+        self._exit = None
+        self.yaw_hold = math.atan2(-float(ax[1]), -float(ax[0]))
+        climb = 0.22 if float(z_now) < 0.0 else -0.22
+        self._vel = (
+            -0.25 * float(ax[0]),
+            -0.25 * float(ax[1]),
+            climb,
+        )
+        gate_s = -float(GATE_STANDOFF_M)
+        center = self._center or HOOP_CENTER
+        self._des = (
+            float(center[0]) + gate_s * float(ax[0]),
+            float(center[1]) + gate_s * float(ax[1]),
+            float(center[2]),
+        )
+        s_now, y_now, _z, *_ = hoop_mpc.hoop_state(pos, center, ax)
+        print(
+            f"HOOP_PUNCH_ABORT s={s_now:+.2f} y={y_now:+.2f} z={float(z_now):+.2f} "
+            f"back to gate",
+            flush=True,
+        )
 
-        The nose stays free so the force can point along that curve. Yaw lock
-        would throw the lateral part away.
+    def _punch_tick(self, pos):
+        """Open-loop surge. Leave the punch if the hull slips onto the tube."""
+        ax = self._axis or HOOP_AXIS
+        s_now, y_now, z_now, *_ = hoop_mpc.hoop_state(
+            pos, self._center or HOOP_CENTER, ax,
+        )
+        # Still in front of the ring and outside the opening: the surge is
+        # pushing the nose into the tube. Back up instead of holding thrust.
+        # 0.45 m is outside the 0.40 m opening and still clear of the tube.
+        # Aborting inside the opening was cancelling a pass-quality punch.
+        if s_now < 0.20 and math.hypot(y_now, z_now) > 0.45 and not self.failed:
+            self._leave_punch(pos, ax, z_now)
+            return
+        self.yaw_hold = math.atan2(float(ax[1]), float(ax[0]))
+        self.pitch_limit = THROUGH_PITCH_RAD
+        if self._exit is not None:
+            self._des = self._exit
+            self._vel = self._punch_vel(pos, ax)
+            self._sweep_world = [pos, self._exit]
+        if s_now > hoop_mpc.MISS_S_M and self._plane is None and not self.failed:
+            self._start_goaround(self._tick_tm, pos, y_now)
+
+    def _apply_track(self, pos):
+        """Hold the gate until centred, then punch. Slide; do not surge off-axis.
+
+        The nose points along the commanded velocity, with no clamp back toward
+        the axis. That clamp was turning a lateral slide into a crossing beside
+        the ring.
         """
         if self._center is None:
             return
+        if self.stage == "through":
+            self._punch_tick(pos)
+            return
         guidance_center = self._guidance_center()
+        axis = self._axis or HOOP_AXIS
+        corr = hoop_corridor(
+            pos, guidance_center, axis,
+            prev_phase=self._corridor_prev(),
+            through=axis,
+            approach_m=APPROACH_STANDOFF_M, gate_m=GATE_STANDOFF_M,
+        )
+        self._corridor = corr
+        if ready_to_punch(corr["dist_gate"], corr["y"], corr["z"]):
+            self._enter_through(self._tick_tm, pos, corr)
+            return
         step = hoop_mpc.plan(
-            pos, guidance_center, self._axis or HOOP_AXIS,
+            pos, guidance_center, axis,
             speed_mps=SPEED, exit_m=EXIT_M, v_state=self.vel,
         )
         self._des = step["point"]
@@ -884,55 +971,42 @@ class UdroneHoopController(UdroneHelixController):
                 flush=True,
             )
             self._track_mode = mode
-        s_miss, y_miss, _z_miss = step["state0"]
-        if float(s_miss) > hoop_mpc.MISS_S_M and self._plane is None and not self.failed:
-            self._start_goaround(self._tick_tm, pos, y_miss)
-            if self.stage == "goaround":
-                return
         self.stage = {
             "dive": "approach",
             "join": "approach",
             "center": "center",
             "through": "commit",
         }.get(mode, "approach")
-        # Short of the plane the nose follows the commanded horizontal vector,
-        # slewed. This preserves the planner's continuous lateral closure;
-        # the old axis-heading branch discarded it and toggled at |y|=0.40 m.
-        s0, y0, z0 = step["state0"]
-        fwd = step["fwd"]
+        _s0, _y0, z0 = step["state0"]
         vx, vy, vz = self._vel
-        vs = vx * fwd[0] + vy * fwd[1]
         speed_h = math.hypot(vx, vy)
-        target = None
-        speed = None
-        if float(s0) < 0.0:
-            axis_yaw = math.atan2(float(fwd[1]), float(fwd[0]))
-            if speed_h > 0.02:
-                raw = math.atan2(vy, vx)
-                offset = (raw - axis_yaw + math.pi) % (2.0 * math.pi) - math.pi
-                offset = max(math.radians(-55.0), min(math.radians(55.0), offset))
-                target = axis_yaw + offset
-                speed = speed_h
-            else:
-                target = axis_yaw
-                speed = 0.0
-        if target is None:
-            self.yaw_hold = None
-        else:
+        # A retreat points the nose straight back down the axis. Following a
+        # small lateral component here yaws the hull into the ring surface.
+        if mode == "center" and step["u0"][0] < -0.05:
+            target = math.atan2(-float(axis[1]), -float(axis[0]))
             self.yaw_hold = self._hold_yaw(target, self._slew_arm)
+            err = abs(math.atan2(
+                math.sin(self.yaw_hold - target),
+                math.cos(self.yaw_hold - target),
+            ))
+            # The heading slews at 0.45 rad/s. Surging during that turn
+            # walks the hull off the axis and into the ring.
+            retreat = 0.0 if err > 0.40 else max(0.12, -float(step["u0"][0]))
             self._vel = (
-                speed * math.cos(self.yaw_hold),
-                speed * math.sin(self.yaw_hold),
+                retreat * math.cos(self.yaw_hold),
+                retreat * math.sin(self.yaw_hold),
                 vz,
             )
-        # Same curve the planner used for the cone, so the nose and the
-        # command open together as the depth error grows.
+        elif speed_h > 0.02:
+            self.yaw_hold = self._hold_yaw(math.atan2(vy, vx), self._slew_arm)
+            self._vel = (
+                speed_h * math.cos(self.yaw_hold),
+                speed_h * math.sin(self.yaw_hold),
+                vz,
+            )
+        else:
+            self.yaw_hold = None
         self.pitch_limit = hoop_mpc.pitch_limit_rad(z0)
-        self._corridor = hoop_corridor(
-            pos, guidance_center, self._axis,
-            prev_phase=self._corridor_prev(),
-            through=self._axis,
-        )
         self._sweep_world = [pos, self._des, self._exit]
 
     def _soft_fail(self, why: str):
@@ -1122,9 +1196,9 @@ class UdroneHoopController(UdroneHelixController):
                 self._leg_t0 = float(tm)
                 self._leg_rebased = True
                 length = path_length_3d(self._search_wps)
-                self._leg_time = length / SPEED
+                self._leg_time = length / SEARCH_MPS
                 self._leg_limit = max(8.0, self._leg_time + 18.0)
-            return polyline_pos_vel(self._search_wps, SPEED, max(0.0, tm - self._leg_t0))
+            return polyline_pos_vel(self._search_wps, SEARCH_MPS, max(0.0, tm - self._leg_t0))
         return (0.0, 0.0, SEARCH_Z), (0.0, 0.0, 0.0)
 
     def _leg_done(self, tm, pos) -> bool:
@@ -1139,8 +1213,32 @@ class UdroneHoopController(UdroneHelixController):
         deep = abs(pos[2] - SEARCH_Z) <= 0.45
         return horiz <= 0.7 and deep
 
+    def _set_direct_leg(self, tm, pos, station):
+        """One dive-then-translate leg to the approach station, nose on the ring."""
+        world = [
+            (float(pos[0]), float(pos[1]), float(pos[2])),
+            (float(station[0]), float(station[1]), float(station[2])),
+        ]
+        self._search_wps = [self._path_of(p) for p in world]
+        self._search_end = world[-1]
+        self._goal_cell = ("direct",)
+        self._goal_xy = (float(station[0]), float(station[1]))
+        self._leg_t0 = tm
+        self._leg_held_deep = False
+        self._leg_shallow_t = None
+        self._leg_rebased = False
+        self._direct_look_t0 = None
+        length = path_length_3d(self._search_wps)
+        self._leg_time = length / max(SEARCH_MPS, 0.05)
+        self._leg_limit = max(12.0, self._leg_time + 20.0)
+        print(
+            f"HOOP_DIRECT to=({station[0]:.1f},{station[1]:.1f},{station[2]:.2f}) "
+            f"len={length:.1f}",
+            flush=True,
+        )
+
     def _set_leg(self, tm, pos, ce, cn, cell):
-        pts = look_leg(pos[0], pos[1], ce, cn)
+        pts = look_leg(pos[0], pos[1], ce, cn, stand=VIEW_STAND_M)
         world = [(pos[0], pos[1], SEARCH_Z)]
         for east, north in pts:
             world.append((east, north, SEARCH_Z))
@@ -1153,7 +1251,7 @@ class UdroneHoopController(UdroneHelixController):
         self._leg_shallow_t = None
         self._leg_rebased = False
         length = path_length_3d(self._search_wps)
-        self._leg_time = length / SPEED
+        self._leg_time = length / SEARCH_MPS
         self._leg_limit = max(8.0, self._leg_time + 18.0)
         print(
             f"HOOP_LEG cell=({ce:.1f},{cn:.1f}) "
@@ -1203,7 +1301,7 @@ class UdroneHoopController(UdroneHelixController):
         self._leg_t0 = tm
         self._leg_rebased = False
         length = path_length_3d(self._search_wps)
-        self._leg_time = length / max(SPEED, 0.05)
+        self._leg_time = length / max(SEARCH_MPS, 0.05)
         self._leg_limit = max(6.0, self._leg_time + 8.0)
         self._goal_cell = ("relock", round(center[0], 1), round(center[1], 1))
         self._goal_xy = (float(center[0]), float(center[1]))
@@ -1220,6 +1318,27 @@ class UdroneHoopController(UdroneHelixController):
             self._relock = False
             self._search_wps = []
             self._leg_t0 = None
+            self._goal_cell = None
+        if not self._direct_done:
+            if self._goal_cell != ("direct",):
+                station = approach_station(
+                    HOOP_CENTER, HOOP_AXIS, pos, APPROACH_STANDOFF_M,
+                )
+                self._set_direct_leg(tm, pos, station)
+                return
+            if not self._leg_done(tm, pos):
+                return
+            if self._direct_look_t0 is None:
+                self._direct_look_t0 = tm
+                print("HOOP_DIRECT at the approach station, looking", flush=True)
+                return
+            if tm - self._direct_look_t0 < DIRECT_LOOK_S:
+                return
+            print("HOOP_DIRECT no lock, opening the coverage search", flush=True)
+            self._direct_done = True
+            self._search_wps = []
+            self._leg_t0 = None
+            self._search_end = None
             self._goal_cell = None
         if self._map is None:
             x0, y0, _yaw0 = self.anchor
@@ -1306,6 +1425,7 @@ class UdroneHoopController(UdroneHelixController):
                 in_funnel=bool(corr and corr.get("in_funnel")),
                 through_ok=bool(self._crossed or self.stage == "through"),
                 through=self._axis,
+                approach_m=APPROACH_STANDOFF_M, gate_m=GATE_STANDOFF_M,
             )
             out["paths"].extend(gp["paths"])
             out["markers"].extend(gp["markers"])
@@ -1449,6 +1569,10 @@ class UdroneHoopController(UdroneHelixController):
             and "center" in hit
             and authored_ring_lock(hit["center"])
         )
+        # A sighting from the surface used to abandon the dive and start the
+        # corridor nose-down. Lock only once the hull is near hoop depth.
+        if lock_match and abs(float(pos[2]) - HOOP_CENTER[2]) > DEPTH_LOCK_M:
+            lock_match = False
         if lock_match:
             if self._sight_new:
                 self._lock_hits += 1
@@ -1507,8 +1631,8 @@ class UdroneHoopController(UdroneHelixController):
     def _verdict(self, pos=None) -> dict:
         """One score for the flight stopper and the process exit.
 
-        Pass means the authored opening was crossed and the hull later
-        reached the frozen exit. A camera surround and punch time do not.
+        Pass means the authored opening was crossed and the hull then
+        travelled along the through axis. A camera surround does not.
         """
         if pos is None and self._prev is not None:
             pos = self._prev[1]
@@ -1523,20 +1647,21 @@ class UdroneHoopController(UdroneHelixController):
         frame = None
         if pos is not None:
             frame = plane_sample(pos, self._center or HOOP_CENTER, self._axis or HOOP_AXIS)
-        passed = (not self.failed) and hoop_pass(self._plane, exit_miss, exit_m=EXIT_ARRIVE_M)
+        beyond = self._beyond_s if math.isfinite(self._beyond_s) else -1.0
+        passed = (not self.failed) and hoop_pass(self._plane, beyond)
         plane = self._plane or {}
         if self.failed:
             why = str(self.failed)
         elif passed:
             why = (
                 f"crossed radial={float(plane.get('radial', float('nan'))):.2f} m "
+                f"beyond={float(beyond):.2f} m "
                 f"exit_miss={float(exit_miss):.2f} m"
             )
         elif not self._plane:
             why = "did not cross the opening"
         else:
-            shown = float(exit_miss) if exit_miss is not None else float("inf")
-            why = f"crossed the opening but {shown:.2f} m short of the exit"
+            why = f"crossed the opening but only {float(beyond):.2f} m past the plane"
 
         def _num(value):
             if value is None:
@@ -1560,6 +1685,7 @@ class UdroneHoopController(UdroneHelixController):
             "real_crossed": bool(self._real_crossed),
             "vision_crossed": bool(self._crossed),
             "real_miss_m": _num(self._real_miss),
+            "beyond_s": _num(self._beyond_s),
             "held": bool(self._held),
         }
 
@@ -1615,6 +1741,12 @@ class UdroneHoopController(UdroneHelixController):
 
 
 def main():
+    print(
+        f"HOOP_PARAMS cruise={SPEED:g} search={SEARCH_MPS:g} view_stand={VIEW_STAND_M:g} "
+        f"approach_standoff={APPROACH_STANDOFF_M:g} gate_standoff={GATE_STANDOFF_M:g} "
+        f"punch={PUNCH_SPEED:g} lost_s={LOST_S:g}",
+        flush=True,
+    )
     rclpy.init()
     node = UdroneHoopController()
     ok = False

@@ -102,12 +102,12 @@ def main():
     assert not punch_centered(0.0, 0.20)
     on_plane = plane_sample((6.0, 0.05, -4.60), c, HOOP_AXIS)
     assert on_plane["radial"] < 0.40
-    assert hoop_pass(on_plane, 0.40)
-    assert not hoop_pass(on_plane, 1.2)
-    assert not hoop_pass(None, 0.2)
+    assert hoop_pass(on_plane, 0.90)
+    assert not hoop_pass(on_plane, 0.40)
+    assert not hoop_pass(None, 1.2)
     graze = dict(on_plane)
     graze["radial"] = 0.55
-    assert not hoop_pass(graze, 0.2)
+    assert not hoop_pass(graze, 1.2)
 
     from hoop_geom import corridor_lead_point
     # Beside the opening, a clamped projection is not "at the gate".

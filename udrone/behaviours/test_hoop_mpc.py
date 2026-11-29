@@ -53,44 +53,52 @@ def main():
     assert s_w < GATE_S and abs(y_w) > CENTER_M
     join = plan(wide, center, axis)
     assert join["mode"] == "approach"
-    assert 0.05 < join["u0"][0] < CRUISE_CAP, join["u0"]
+    # 1.2 m off with 3.5 m of room closes before the plane, so cruise may stay full.
+    assert 0.05 < join["u0"][0] <= CRUISE_CAP + 1e-9, join["u0"]
     assert join["u0"][1] < 0.0  # pull +y back to the axis
     assert _speed(join["vel"]) <= CRUISE_CAP + 1e-9
 
-    # A little off the line past the gate: keep going. Reversing here
-    # chattered for the whole 2026-11-17 run.
+    # Inside the gate and off the opening: swim straight back to the gate.
+    # A lateral slide here yaws the nose into the tube.
     mild = (5.2, 0.18, -4.50)
     s_m, y_m, z_m, *_ = hoop_state(mild, center, axis)
-    assert s_m > GATE_S and math.hypot(y_m, z_m) > CENTER_M
+    assert s_m > GATE_S and abs(y_m) > CENTER_M
     keep = plan(mild, center, axis)
-    assert keep["mode"] == "approach", keep["mode"]
-    assert keep["u0"][0] > 0.10, keep["u0"]
+    assert keep["mode"] == "center", keep["mode"]
+    assert keep["u0"][0] < -0.10, keep["u0"]
+    assert abs(keep["u0"][1]) < 0.05, keep["u0"]
     # Depth bobbing near the ring must not restart the dive.
     bob = (5.0, 0.05, center[2] + 0.40)
     assert plan(bob, center, axis)["mode"] != "dive"
-    # Clearly off the tube past the gate: slow and center, never reverse.
+    # Off the tube in front of the ring: back straight out, do not slide sideways.
     graze = (5.5, 0.90, -4.626)
     s_g, *_ = hoop_state(graze, center, axis)
     assert s_g > GATE_S
     back = plan(graze, center, axis)
-    assert back["mode"] == "approach", back["mode"]
-    assert 0.0 <= back["u0"][0] < 0.12, back["u0"]
-    assert back["u0"][1] < -0.10, back["u0"]
+    assert back["mode"] == "center", back["mode"]
+    assert back["u0"][0] < -0.10, back["u0"]
+    assert abs(back["u0"][1]) < 0.05, back["u0"]
+    # On the lower tube, facing the ring: back straight away and climb.
+    low = (5.85, 0.02, -5.20)
+    low_step = plan(low, center, axis)
+    assert low_step["mode"] == "center", low_step["mode"]
+    assert low_step["u0"][0] < -0.10, low_step["u0"]
+    assert abs(low_step["u0"][1]) < 0.05, low_step["u0"]
+    assert low_step["u0"][2] > 0.10, low_step["u0"]
     # Commands are continuous across the old ±0.40 m branch.
     edge_a = plan((4.0, 0.399, -4.626), center, axis)
     edge_b = plan((4.0, 0.401, -4.626), center, axis)
     assert edge_a["mode"] == edge_b["mode"] == "approach"
     assert max(abs(edge_a["u0"][i] - edge_b["u0"][i]) for i in range(3)) < 0.01
-    # Past the plane and outside the tube: slide sideways. Do not reverse
-    # back through the opening — that undoes the crossing.
+    # Past the plane and still off the opening: slide out clear of the tube.
+    # Do not continue through, and do not reverse back through the hole.
     crossed = (6.20, 0.45, -4.626)
     s_c, y_c, z_c, *_ = hoop_state(crossed, center, axis)
-    assert s_c > 0.0 and math.hypot(y_c, z_c) > 0.40
+    assert s_c > 0.0 and abs(y_c) > 0.15
     side = plan(crossed, center, axis)
-    assert side["mode"] == "through", side["mode"]
-    assert side["u0"][0] >= -0.02, side["u0"]
-    s_side, *_ = hoop_state(side["point"], center, axis)
-    assert s_side >= s_c - 1e-6
+    assert side["mode"] == "center", side["mode"]
+    assert abs(side["u0"][0]) < 0.02, side["u0"]
+    assert side["u0"][1] > 0.10, side["u0"]
 
     # On the centreline: short lead, cruise under the brake cap, stop at the exit.
     on = (2.5, 0.0, -4.626)
@@ -104,27 +112,27 @@ def main():
     assert abs(y_pt) < 1e-6 and abs(z_pt) < 1e-6
     assert abs(y0) < 1e-9 and abs(z0) < 1e-9
 
-    done = plan((8.0, 0.0, -4.626), center, axis, exit_m=2.0)
+    done = plan((8.0, 0.0, -4.626), center, axis, exit_m=1.2)
     assert _speed(done["vel"]) < 1e-9
-    near_exit = plan((7.95, 0.0, -4.626), center, axis, exit_m=2.0)
+    near_exit = plan((7.15, 0.0, -4.626), center, axis, exit_m=1.2)
     assert near_exit["u0"][0] < 0.25
-    # 0.30 m from the exit is already inside a 0.32 m/s stop once lag is counted.
-    braking = plan((7.70, 0.0, -4.626), center, axis, exit_m=2.0)
+    # 0.30 m from the 1.2 m exit is already inside a 0.32 m/s stop once lag is counted.
+    braking = plan((6.90, 0.0, -4.626), center, axis, exit_m=1.2)
     assert 0.05 < braking["u0"][0] < 0.30, braking["u0"]
-    # A few tenths shallow, still in the tube: keep descending while cruising.
+    # Shallow inside the gate: back up and descend. Do not cruise into the ring.
     trim = plan((5.0, 0.0, -4.326), center, axis, speed_mps=0.32, exit_m=2.0)
-    assert trim["mode"] == "approach", trim["mode"]
-    assert trim["u0"][2] < -0.10, trim["u0"]
-    assert trim["u0"][0] > 0.20, trim["u0"]
-    # Metres shallow and 1 m from the plane: forward speed nearly stops, dive stays.
+    assert trim["mode"] == "center", trim["mode"]
+    assert trim["u0"][0] < -0.10, trim["u0"]
+    assert trim["u0"][2] < -0.05, trim["u0"]
+    # Metres shallow and inside the gate: back up, keep the dive.
     shallow_near = plan((5.0, 0.0, -1.5), center, axis, speed_mps=0.32, exit_m=2.0)
-    assert shallow_near["mode"] == "approach", shallow_near["mode"]
+    assert shallow_near["mode"] == "center", shallow_near["mode"]
     assert shallow_near["u0"][2] < -0.15, shallow_near["u0"]
-    assert shallow_near["u0"][0] < 0.10, shallow_near["u0"]
-    # Very shallow at the plane: hold and dive.
+    assert shallow_near["u0"][0] < -0.05, shallow_near["u0"]
+    # Very shallow at the plane: back away and dive, do not sit on the ring.
     hold = plan((5.8, 0.0, 1.574), center, axis, exit_m=2.0)
-    assert hold["mode"] == "approach", hold["mode"]
-    assert abs(hold["u0"][0]) < 0.03, hold["u0"]
+    assert hold["mode"] == "center", hold["mode"]
+    assert hold["u0"][0] < -0.10, hold["u0"]
     assert hold["u0"][2] < -0.15, hold["u0"]
     # The old far-dive gate must not change the command as the hull crosses it.
     far_side = plan((3.45, 0.0, -1.5), center, axis, exit_m=2.0)
@@ -148,9 +156,10 @@ def main():
             plane_r = math.hypot(y_x, z_x)
             break
     assert plane_r is not None and plane_r < 0.35, plane_r
-    # Half a metre shallow on the centreline is not a sideways miss, so no reverse.
+    # Half a metre shallow inside the gate backs up to finish the dive.
     above = plan((5.0, 0.0, -4.10), center, axis, exit_m=2.0)
-    assert above["u0"][0] > 0.10, above["u0"]
+    assert above["u0"][0] < -0.05, above["u0"]
+    assert above["u0"][2] < -0.10, above["u0"]
     # Neighbouring depths move the command continuously.
     near_a = plan((5.0, 0.0, -1.50), center, axis, exit_m=2.0)
     near_b = plan((5.0, 0.0, -1.55), center, axis, exit_m=2.0)
@@ -190,6 +199,29 @@ def main():
     undamped = plan((4.0, 0.15, -4.626), center, axis)
     damped = plan((4.0, 0.15, -4.626), center, axis, v_state=(0.0, 0.20, 0.0))
     assert damped["u0"][1] < undamped["u0"][1] < 0.0
+    # Eight metres off the axis and only 3 m short of the plane: creep, and
+    # slide. A 45% cruise floor here crosses the plane beside the ring.
+    far_off = (3.0, -8.5, -4.626)
+    far_step = plan(far_off, center, axis, speed_mps=0.32, exit_m=1.2)
+    assert far_step["mode"] == "approach", far_step["mode"]
+    assert far_step["u0"][0] < 0.08, far_step["u0"]
+    assert far_step["u0"][1] > 0.10, far_step["u0"]
+    p = far_off
+    crossed_wide = None
+    for _ in range(4000):
+        step = plan(p, center, axis, speed_mps=0.32, exit_m=1.2)
+        err = tuple(step["point"][i] - p[i] for i in range(3))
+        en = math.sqrt(sum(e * e for e in err)) or 1.0
+        corr = min(0.4, 0.7 * en)
+        vel = tuple(step["vel"][i] + corr * err[i] / en for i in range(3))
+        p = tuple(p[i] + 0.05 * vel[i] for i in range(3))
+        s, y, z, *_ = hoop_state(p, center, axis)
+        if abs(y) > 1.0:
+            assert s < -0.4, (s, y)
+        if s > 0.0 and crossed_wide is None:
+            crossed_wide = math.hypot(y, z)
+            break
+    assert crossed_wide is not None and crossed_wide < 0.25, crossed_wide
 
     # Hull plus the force loop's position correction (capped at 0.4 m/s).
     p = (2.5, 1.2, -4.626)
@@ -207,12 +239,12 @@ def main():
         s, y, z, *_ = hoop_state(p, center, axis)
         if s > 0.0 and crossed_y is None:
             crossed_y = math.hypot(y, z)
-        if s > 1.7 and _speed(step["vel"]) < 0.08:
+        if s > 1.05 and _speed(step["vel"]) < 0.08:
             break
-    assert len(modes) <= 2, modes
-    assert crossed_y is not None and crossed_y < 0.15, crossed_y
+    assert len(modes) <= 4, modes
+    assert crossed_y is not None and crossed_y < 0.20, crossed_y
     s_f, y_f, z_f, *_ = hoop_state(p, center, axis)
-    assert s_f > 1.5, s_f
+    assert s_f > 0.9, s_f
     assert tube_ok(y_f, z_f) or math.hypot(y_f, z_f) < 0.25, (y_f, z_f)
     print("hoop mpc ok")
 

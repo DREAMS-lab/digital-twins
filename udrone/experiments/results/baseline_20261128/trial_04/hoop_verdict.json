@@ -1,0 +1,1 @@
+{"pass": true, "why": "crossed radial=0.40 m exit_miss=0.46 m", "stage": "commit", "plane": {"s": -0.1630585960003188, "y": -0.36514948253300916, "z": 0.15919495086554836, "radial": 0.39834303932064474}, "exit_miss_m": 0.462, "exit_s": 1.548, "exit_y": 0.053, "exit_z": 0.15, "reacquire_n": 0, "real_crossed": true, "vision_crossed": false, "real_miss_m": 0.052, "held": false}

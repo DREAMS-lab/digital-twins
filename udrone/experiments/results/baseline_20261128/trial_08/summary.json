@@ -1,0 +1,187 @@
+{
+  "trial": 8,
+  "sentence": "xudrone undock and approach tag and fly through hoop and rendezvous",
+  "started_wall": 1795887099.06798,
+  "ic": {
+    "ok": true,
+    "sim_t": 14.122,
+    "latch": "attached",
+    "boat_xyz": [
+      0.0,
+      -0.0,
+      -0.1397
+    ],
+    "auv_xyz": [
+      0.0,
+      -0.0,
+      -0.1397
+    ],
+    "boat_yaw": 4.435633402687834e-20,
+    "auv_yaw": -1.2458019111416463e-20,
+    "phase": null
+  },
+  "ic_match": {
+    "ok": true,
+    "why": ""
+  },
+  "steps": [
+    {
+      "type": "dock",
+      "id": "b08-dock-452a2c",
+      "ok": true,
+      "why": "",
+      "wall_s": 4.16,
+      "event": {
+        "type": "dock_done",
+        "id": "b08-dock-452a2c",
+        "state": "detached",
+        "action": "detach",
+        "t_wall": 1795887106.3441777
+      }
+    },
+    {
+      "type": "approach_tag",
+      "id": "b08-appr-e20aee",
+      "ok": true,
+      "why": "",
+      "wall_s": 39.57,
+      "event": {
+        "type": "approach_done",
+        "id": "b08-appr-e20aee",
+        "arrived": true,
+        "failed": null,
+        "detection": {
+          "label": "apriltag 0",
+          "id": 0,
+          "n": 3.95,
+          "e": 4.53,
+          "alt_m": -9.5,
+          "conf": 1.0,
+          "samples": 8,
+          "source": "tracks"
+        },
+        "tag_id": 0,
+        "standoff_m": 1.5,
+        "depth_m": -1.2,
+        "arrive_m": 0.5,
+        "depth_tol_m": 0.25,
+        "speed_mps": 0.25,
+        "settle_s": 3.0,
+        "timeout_s": 90.0,
+        "tag_size_m": 0.4,
+        "search_budget_s": 45.0,
+        "search_r0_m": 0.0,
+        "search_r_max_m": 8.0,
+        "mode": "ibvs_rates_search",
+        "center_east_m": 5.0,
+        "center_north_m": 4.0,
+        "t_wall": 1795887145.9102743
+      }
+    },
+    {
+      "type": "hoop",
+      "id": "b08-hoop-f39db8",
+      "ok": true,
+      "why": "",
+      "wall_s": 50.1,
+      "event": {
+        "type": "hoop_done",
+        "id": "b08-hoop-f39db8",
+        "failed": null,
+        "tag_detected": false,
+        "hoop_pass": true,
+        "why": "crossed radial=0.22 m exit_miss=0.39 m",
+        "exit_miss_m": 0.387,
+        "plane": {
+          "s": 0.29073866495760825,
+          "y": 0.11394725355768821,
+          "z": -0.18445159141971423,
+          "radial": 0.2168095158672822
+        },
+        "reacquire_n": 0,
+        "exit_s": 1.629,
+        "exit_y": 0.018,
+        "exit_z": -0.109,
+        "held": false,
+        "t_wall": 1795887196.010314
+      }
+    },
+    {
+      "type": "rendezvous",
+      "id": "b08-rend-6fb917",
+      "ok": true,
+      "why": "",
+      "wall_s": 37.8,
+      "event": {
+        "type": "rendezvous_done",
+        "id": "b08-rend-6fb917",
+        "failed": null,
+        "tag_detected": false,
+        "t_wall": 1795887233.809896
+      }
+    }
+  ],
+  "chain_complete": true,
+  "hoop_pass": true,
+  "latched": true,
+  "result": "complete",
+  "ended_wall": 1795887235.8167264,
+  "duration_s": 136.75,
+  "state_rows": 1363,
+  "runs": [
+    "20261128_173227_hoop_190677",
+    "20261128_173225_hold_190450",
+    "20261128_173317_rendezvous_191347",
+    "20261128_173150_approach_tag_188997",
+    "20261128_173315_hold_191119"
+  ],
+  "final": {
+    "sim_t": 111.12,
+    "latch": "attached",
+    "boat_xyz": [
+      0.2137,
+      -0.008,
+      -0.1397
+    ],
+    "auv_xyz": [
+      0.2145,
+      -0.0082,
+      -0.1396
+    ],
+    "status": {
+      "busy": false,
+      "phase": "idle",
+      "latch": "attached",
+      "active_id": null,
+      "boat": {
+        "x": 0.20455017731169348,
+        "y": -0.007323477988826656,
+        "z": -0.1397070886810184,
+        "yaw": -0.19989376846919754
+      },
+      "auv": {
+        "x": 0.20535875550362087,
+        "y": -0.007560814264189966,
+        "z": -0.13958373772181576,
+        "yaw": -0.19985910647651725
+      },
+      "auv_model": "xudrone_1",
+      "auv_holding": false,
+      "lanes": {
+        "otter_k": null,
+        "xudrone": null
+      },
+      "sim_t": 110.52,
+      "last_event": "aborted",
+      "last_detection": {
+        "label": "apriltag 0",
+        "id": 0,
+        "n": -0.0,
+        "e": 0.2,
+        "conf": 0.9,
+        "alt_m": null,
+        "source": "apriltag_raw"
+      }
+    }
+  }
+}

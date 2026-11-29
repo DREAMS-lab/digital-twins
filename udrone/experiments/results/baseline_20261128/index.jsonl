@@ -1,0 +1,10 @@
+{"trial": 1, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 221.1, "ic": [0.0, -0.0, -0.1397]}
+{"trial": 2, "result": "incomplete", "chain_complete": false, "hoop_pass": false, "latched": false, "duration_s": 406.1, "ic": [0.0, 0.0, -0.1397]}
+{"trial": 3, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 139.85, "ic": [0.0, 0.0, -0.1397]}
+{"trial": 4, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 151.86, "ic": [0.0, 0.0, -0.1397]}
+{"trial": 5, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 203.6, "ic": [0.0, 0.0, -0.1397]}
+{"trial": 6, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 135.1, "ic": [0.0, -0.0, -0.1397]}
+{"trial": 7, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 275.64, "ic": [0.0, -0.0, -0.1397]}
+{"trial": 8, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 136.75, "ic": [0.0, -0.0, -0.1397]}
+{"trial": 9, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 177.0, "ic": [0.0, -0.0, -0.1397]}
+{"trial": 10, "result": "complete", "chain_complete": true, "hoop_pass": true, "latched": true, "duration_s": 152.7, "ic": [0.0, -0.0, -0.1397]}

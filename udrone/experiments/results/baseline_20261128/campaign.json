@@ -1,0 +1,14 @@
+{
+  "sentence": "xudrone undock and approach tag and fly through hoop and rendezvous",
+  "plan": [
+    "dock detach",
+    "approach_tag",
+    "hoop on_fail=hold",
+    "rendezvous"
+  ],
+  "compiler": "Published the compiled tour. tour_phrase() also requires a boat name beside rendezvous, which this sentence omits.",
+  "world": "kiwanis_lake",
+  "boat_model": "heron_0",
+  "auv_model": "xudrone_1",
+  "same_ic": "simctl restart, then latched and still, matching trial 1"
+}

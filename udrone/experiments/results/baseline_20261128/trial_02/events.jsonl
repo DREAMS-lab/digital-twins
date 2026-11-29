@@ -1,0 +1,7 @@
+{"type": "accepted", "id": "b02-dock-0646b2", "command": "dock", "action": "detach", "t_wall": 1795885609.087458}
+{"type": "dock_done", "id": "b02-dock-0646b2", "state": "detached", "action": "detach", "t_wall": 1795885610.2200425}
+{"type": "accepted", "id": "b02-appr-65a03f", "command": "approach", "tag_id": 0, "standoff_m": 1.5, "depth_m": -1.2, "arrive_m": 0.5, "depth_tol_m": 0.25, "speed_mps": 0.25, "settle_s": 3.0, "timeout_s": 90.0, "tag_size_m": 0.4, "search_budget_s": 45.0, "search_r0_m": 0.0, "search_r_max_m": 8.0, "mode": "ibvs_rates_search", "center_east_m": 5.0, "center_north_m": 4.0, "pid": 155067, "t_wall": 1795885611.1591818}
+{"type": "approach_done", "id": "b02-appr-65a03f", "arrived": true, "failed": null, "detection": {"label": "apriltag 0", "id": 0, "n": 3.51, "e": 5.15, "alt_m": -9.2, "conf": 1.0, "samples": 8, "source": "tracks"}, "tag_id": 0, "standoff_m": 1.5, "depth_m": -1.2, "arrive_m": 0.5, "depth_tol_m": 0.25, "speed_mps": 0.25, "settle_s": 3.0, "timeout_s": 90.0, "tag_size_m": 0.4, "search_budget_s": 45.0, "search_r0_m": 0.0, "search_r_max_m": 8.0, "mode": "ibvs_rates_search", "center_east_m": 5.0, "center_north_m": 4.0, "t_wall": 1795885649.7807426}
+{"type": "accepted", "id": "b02-hoop-b3b5d0", "command": "hoop", "pid": 156727, "t_wall": 1795885649.7883615}
+{"type": "aborted", "id": "b02-hoop-b3b5d0", "was": "hoop", "reason": "baseline trial end", "t_wall": 1795886010.4655054}
+{"type": "aborted", "id": "b02-abort", "was": "hoop", "reason": "baseline trial end", "t_wall": 1795886010.4677913}

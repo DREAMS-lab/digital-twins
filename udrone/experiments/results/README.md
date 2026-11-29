@@ -1,13 +1,16 @@
 # CoRAL experiment results
 
-Campaign logs and media for Kiwanis twin trials. GIFs for paper figures also
-live under `papers/coral-preprint/` (same repo). Dump upcoming RL / CEM trial
-GIFs next to `baseline_tours.gif` there, and put the numeric logs here.
+Campaign logs and media for Kiwanis twin trials. **Every sim / CEM / RL
+campaign must also leave a sped-up GIF under `papers/coral-preprint/`**
+(next to `baseline_tours.gif` / `baseline_tours_overlay.gif`). Numeric logs
+stay here.
 
 | Directory | What |
 |---|---|
 | `baseline_20261128/` | Ten nest tours (detach → approach tag → hoop → rendezvous). `states.csv` at 10 Hz, per-trial `summary.json` / `events.jsonl`, `index.jsonl`. |
-| *(future)* `rl_*` / `cem_*` | Learning campaigns: per-episode records and promotion tests. |
+| `boat_circle_20261128/` | Boat circle lap acceptance (20 m @ 0.5 m/s). |
+| `rl_kinematic_20261128/` | In-container kinematic PPO kickoff reports. |
+| *(next)* `cem_*` | Live Gazebo CEM: per-candidate `states.csv` + generation JSON; GIF required. |
 
 Rebuild the baseline GIF from this tree:
 

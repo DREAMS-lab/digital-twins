@@ -30,7 +30,7 @@ TRIAL_COLORS = [
 TAG_XY = (5.0, 4.0)
 HOOP_XY = (6.0, 0.0)
 NEST_XY = (0.0, 0.0)
-FOLDER_RE = re.compile(r"^(trial|episode|candidate|block)_(\d+)$")
+FOLDER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*_\d+$")
 
 
 def discover(root):
@@ -176,7 +176,8 @@ def main():
         n_anim = args.frames
         for fi in range(n_anim + args.hold):
             u = 1.0 if fi >= n_anim else fi / max(1, n_anim - 1)
-            latched = 0
+            ok_n = 0
+            hoop = any("hoop_pass" in tr["info"] for tr in trials)
             for i, tr in enumerate(trials):
                 rows = tr["rows"]
                 if not rows:
@@ -188,11 +189,14 @@ def main():
                                     [r["by"] for r in rows[: idx + 1]])
                 auv_pts[i].set_data([row["ax"]], [row["ay"]])
                 boat_pts[i].set_data([row["bx"]], [row["by"]])
-                if tr["info"].get("latched"):
-                    latched += 1
+                if hoop:
+                    ok_n += bool(tr["info"].get("hoop_pass"))
+                elif tr["info"].get("latched"):
+                    ok_n += 1
+            word = "passed" if hoop else "latched"
             title.set_text(
                 f"{args.title}  overlay  progress {100 * u:.0f}%   "
-                f"{latched}/{len(trials)} latched"
+                f"{ok_n}/{len(trials)} {word}"
             )
             path = os.path.join(tmp, f"f{fi:04d}.png")
             fig.savefig(path, dpi=args.dpi, facecolor=fig.get_facecolor())

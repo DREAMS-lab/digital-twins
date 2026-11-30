@@ -188,7 +188,10 @@ def main():
     assert punch_abort(-0.30, 0.0, -0.30)
     assert not punch_abort(-0.30, 0.0, -0.25)
     assert punch_abort(-0.21, 0.27, 0.0)
-    assert not punch_abort(-0.10, 0.32, 0.0)
+    # Nose at the tube, centre still in front: 0.32 m off is a scrape
+    # (hull clears only inside 0.28 m). 0.20 m off is still a pass.
+    assert punch_abort(-0.10, 0.32, 0.0)
+    assert not punch_abort(-0.10, 0.20, 0.0)
     # 2026-11-29 smoke: 0.15 m low and sinking 0.23 m/s at 0.58 m/s, 0.5 m
     # short of the tube. The offset alone aborted 0.26 m out, too late to stop.
     assert not punch_abort(-0.70, -0.04, -0.15)

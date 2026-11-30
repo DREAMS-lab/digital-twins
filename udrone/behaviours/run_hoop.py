@@ -669,6 +669,10 @@ class UdroneHoopController(UdroneHelixController):
             f"hull=({body[0]:+.2f},{body[1]:+.2f},{body[2]:+.2f}) stage={self.stage}",
             flush=True,
         )
+        # A scrape is not a pass. Stop on the first contact so the episode
+        # ends as a miss instead of grinding along the tube.
+        if not self.failed:
+            self._soft_fail(f"touched the ring (clear={gap['clear']:+.3f} m)")
 
     def _punch_state(self, axis):
         """Measured speed along the axis and to its left, and the nose's angle off it."""
@@ -1761,10 +1765,15 @@ class UdroneHoopController(UdroneHelixController):
         if pos is not None:
             frame = plane_sample(pos, self._center or HOOP_CENTER, self._axis or HOOP_AXIS)
         beyond = self._beyond_s if math.isfinite(self._beyond_s) else -1.0
-        passed = (not self.failed) and hoop_pass(self._plane, beyond)
+        crossed = hoop_pass(self._plane, beyond)
+        touched = self._ring_touch_n > 0
+        # Contact fails the score even if the centre crossed the disk.
+        passed = (not self.failed) and crossed and not touched
         plane = self._plane or {}
         if self.failed:
             why = str(self.failed)
+        elif touched:
+            why = f"touched the ring ({self._ring_touch_n})"
         elif passed:
             why = (
                 f"crossed radial={float(plane.get('radial', float('nan'))):.2f} m "

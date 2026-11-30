@@ -1093,8 +1093,11 @@ def punch_abort(s, y, z, abort_m: float = PUNCH_ABORT_M,
     the last half metre the hull is also judged on where its velocity
     ``vel`` (along, left, up) carries it by the time the nose is at the
     tube: an abort that waits for the offset itself comes too late to stop.
-    With the nose already in, only a hull pinned on the tube backs out:
-    aborting a pass-quality punch there cancelled it.
+    Once the nose is at the tube but the centre is still in front of the
+    plane, the hull centre has to stay inside HULL_CLEAR_M. A 0.45 m
+    allowance let 0.32–0.41 m scrapes through on 2026-11-29. Past the plane
+    only a hull already on the tube backs out; a slightly off pass keeps
+    going, and any real contact fails the score.
     """
     radial = math.hypot(float(y), float(z))
     short = -float(s) - NOSE_PLANE_M
@@ -1105,6 +1108,8 @@ def punch_abort(s, y, z, abort_m: float = PUNCH_ABORT_M,
             return False
         t = short / max(float(vel[0]), 0.3)
         return math.hypot(float(y) + float(vel[1]) * t, float(z) + float(vel[2]) * t) > float(abort_m)
+    if float(s) < 0.0:
+        return radial > HULL_CLEAR_M
     return float(s) < 0.20 and radial > 0.45
 
 

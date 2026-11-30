@@ -119,6 +119,9 @@ DIVE_DEPTH_ERR_M = 0.35
 DIVE_VZ_MPS = -0.28
 # Tag PASS / up-cam aim only once depth is in this band of the nest setpoint.
 UNDER_DEPTH_BAND_M = 0.45
+# Front-camera tags newer than this are still in view. While they are, the
+# glide keeps the front-camera boat fix and does not blend the up-cam.
+FRONT_LIVE_S = 0.5
 # Stuck steer: large horizontal error + near-zero surge → clear yaw_hold.
 STUCK_HERR_M = 3.0
 STUCK_THRUST = 0.025
@@ -237,6 +240,7 @@ class UdroneRendezvous(UdroneHelixController):
         self._boat = None
         self._auv_pos = None
         self._det = None          # deck tag 10 (up-cam)
+        self._upcam_held_logged = False
         self._hits = 0
         self._lock_range = None
         self._lock_tm = None
@@ -619,6 +623,20 @@ class UdroneRendezvous(UdroneHelixController):
         print(f"RENDEZVOUS_LOST back to {self._stage}", flush=True)
         return self._corridor_goal(tm, boat)
 
+    def _upcam_may_steer(self, tm, corr) -> bool:
+        """Up-cam may pull the path under the deck, or after the front tags leave.
+
+        On the glide the front camera still sees the stern tags, and that
+        boat fix is the reference. A far deck-tag hit must not bend the path
+        while those tags are in the frame.
+        """
+        if corr.get("phase") in ("flare", "latch"):
+            return True
+        if not USE_BOAT_FIX:
+            return True
+        age = self._boat_fix.age(tm)
+        return age is None or age > FRONT_LIVE_S
+
     def _glide_setpoint(self, corr, auv_pose, boat, tm):
         """Lead along the glide centreline; blend toward tag when up-cam is fresh."""
         s_meas = float(corr["s"])
@@ -657,11 +675,22 @@ class UdroneRendezvous(UdroneHelixController):
             if cn > GLIDE_LATERAL_V_MAX:
                 correction = tuple(c * GLIDE_LATERAL_V_MAX / cn for c in correction)
             rel_vel = tuple(rel_vel[i] + correction[i] for i in range(3))
-        # Early up-cam: soft-blend nest pull / servo station while still gliding.
-        if (
+        # Up-cam blend once the hull is in the flare, or the front tags are gone.
+        # While the front camera still sees the stern tags, the glide and the
+        # boat fix are the reference.
+        upcam_ready = (
             self._hits >= FOUND_HITS and self._fresh() and self._det is not None
-            and auv_pose is not None
+        )
+        if upcam_ready and not self._upcam_may_steer(tm, corr):
+            if not self._upcam_held_logged:
+                self._upcam_held_logged = True
+                print("RENDEZVOUS_UPCAM hold (front tags still in view)", flush=True)
+        elif (
+            upcam_ready and auv_pose is not None
         ):
+            if self._upcam_held_logged:
+                self._upcam_held_logged = False
+                print("RENDEZVOUS_UPCAM blend", flush=True)
             tag = self._visual_tag(auv_pose[0], auv_pose[1])
             if tag is not None:
                 if self._lock_range is None:
@@ -672,7 +701,7 @@ class UdroneRendezvous(UdroneHelixController):
                     self._lock_range = max(LAND_RANGE_M, min(SERVO_LOCK_CAP_M, seen))
                     self._lock_tm = tm
                     print(
-                        f"RENDEZVOUS_LOCK early s={s:.2f} range={self._lock_range:.2f} "
+                        f"RENDEZVOUS_LOCK s={s:.2f} range={self._lock_range:.2f} "
                         f"seen={float(self._det[2]):.2f}",
                         flush=True,
                     )

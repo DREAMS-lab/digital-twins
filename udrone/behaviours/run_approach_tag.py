@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""AUV approach: a level spiral while the down camera searches, then a
+"""AUV approach: a shallow coverage pass while the down camera searches, then a
 front-camera line-of-sight lock.
 
-Spiral: one heading around the seed, radius growing from zero, nose near
-level so the downward camera keeps the bed in view. The first down-camera
-sighting of the tag ends the search.
+Search: a short lawnmower around the seed, held shallower than 2 m. Deeper
+than that the downward camera's footprint shrinks until the tag cannot be
+seen. The first down-camera sighting of the tag ends the search.
 
 Lock: the front camera takes over. Yaw and pitch bring the tag to the
 centre of the front image and a steady surge closes along that line.
@@ -67,6 +67,29 @@ LOST_S = float(os.environ.get("UDRONE_IBVS_LOST_S", "2.5"))
 SEARCH_PITCH0 = float(os.environ.get("UDRONE_IBVS_SEARCH_PITCH", "0.12"))
 SEARCH_THRUST = float(os.environ.get("UDRONE_IBVS_SEARCH_THRUST", "0.10"))
 SEARCH_R_GROW = float(os.environ.get("UDRONE_IBVS_SEARCH_R_GROW", "0.12"))  # m/s
+# ENU z. Shallower than 2 m during the search; deeper and the down-camera
+# footprint no longer covers a useful patch of the bed.
+SEARCH_Z_FLOOR = float(os.environ.get("UDRONE_APPROACH_SEARCH_Z_FLOOR", "-2.0"))
+SEARCH_SWATH_M = float(os.environ.get("UDRONE_APPROACH_SEARCH_SWATH", "2.0"))
+
+
+def search_pitch_thrust(z, nose_down, hold_z, floor_z=SEARCH_Z_FLOOR):
+    """Pitch and thrust that keep a search pass shallower than floor_z.
+
+    Positive pitch is nose-down. Below the floor, climb with no forward
+    thrust while the nose is still down, so the pass does not dig deeper.
+    """
+    z = float(z)
+    nose_down = float(nose_down)
+    if z < float(floor_z):
+        pitch_u = clamp(1.2 * (-0.40 - nose_down), RATE_MAX)
+        thrust = 0.0 if nose_down > 0.05 else SEARCH_THRUST
+        return pitch_u, thrust
+    err = z - float(hold_z)
+    cap = SEARCH_PITCH0 if err > 0.0 else 0.35
+    target = clamp(0.55 * err, cap)
+    pitch_u = clamp(1.2 * (target - nose_down), RATE_MAX)
+    return pitch_u, SEARCH_THRUST
 
 AGL_MIN_M = float(os.environ.get("UDRONE_IBVS_AGL_MIN", "0.45"))
 AGL_SOFT_M = float(os.environ.get("UDRONE_IBVS_AGL_SOFT", "0.90"))
@@ -174,6 +197,7 @@ class UdroneApproachController(UdroneHelixController):
         self._search_t0 = None
         self._out_yaw = None
         self._search_r = 0.0
+        self._leg_i = 0
         self._los = None
         self._tag_xyz = None
         self._rng = None
@@ -460,32 +484,40 @@ class UdroneApproachController(UdroneHelixController):
                 rng = min(rng, rng_bed)
         return tuple(float(pos[i]) + ray[i] * rng for i in range(3)), rng
 
-    # ---- spiral on the down camera, then front-camera lock -------------
+    # ---- shallow lawnmower on the down camera, then front-camera lock --
+    def _survey_aim(self, pos):
+        """Heading of the next lawnmower corner, centred on the seed.
+
+        Legs run east-west across the search box and step north by one swath.
+        The box is search_r_max on a side, so the pass stays the size of the
+        old spiral without sinking out of the down camera's view.
+        """
+        half = 0.5 * max(self.search_r_max, 4.0)
+        swath = max(SEARCH_SWATH_M, 0.5)
+        n_legs = max(1, int(math.ceil(self.search_r_max / swath)))
+        leg = min(self._leg_i, n_legs - 1)
+        east_sign = 1.0 if leg % 2 == 0 else -1.0
+        east = self._seed_e + east_sign * half
+        north = self._seed_n - half + leg * swath
+        dx, dy = east - pos[0], north - pos[1]
+        if math.hypot(dx, dy) < 1.2 and self._leg_i < n_legs - 1:
+            self._leg_i += 1
+            return self._survey_aim(pos)
+        return math.atan2(dy, dx)
+
     def _spiral_rates(self, tm, pos, q):
-        """One level spiral. The down camera does the looking."""
-        x, y, _z = pos
-        dx, dy = x - self._seed_e, y - self._seed_n
-        r = math.hypot(dx, dy)
+        """Shallow coverage pass. The down camera does the looking."""
+        x, y, z = pos
+        self._search_r = math.hypot(x - self._seed_e, y - self._seed_n)
         nose_down = rpy_from_q(q)[1]
         yaw = rpy_from_q(q)[2]
         if self._search_t0 is None:
             self._search_t0 = tm
-            self._out_yaw = yaw
-        grown = max(0.0, tm - self._search_t0)
-        ring = min(self.search_r_max, SEARCH_R_GROW * grown)
-        self._search_r = ring
-        if r < 0.40:
-            yaw_u = clamp(1.1 * wrap_pi(self._out_yaw - yaw), RATE_MAX)
-        else:
-            radial = (dx / r, dy / r)
-            tangent = (-radial[1], radial[0])
-            pull = clamp((ring - r) * 0.25, 0.7)
-            desire = math.atan2(
-                tangent[1] + pull * radial[1], tangent[0] + pull * radial[0]
-            )
-            yaw_u = clamp(1.1 * wrap_pi(desire - yaw), RATE_MAX)
-        pitch_u = clamp(1.2 * (SEARCH_PITCH0 - nose_down), RATE_MAX)
-        return pitch_u, yaw_u, SEARCH_THRUST
+        desire = self._survey_aim(pos)
+        yaw_u = clamp(1.1 * wrap_pi(desire - yaw), RATE_MAX)
+        hold_z = min(-0.6, max(float(self.depth_m), SEARCH_Z_FLOOR + 0.4))
+        pitch_u, thrust = search_pitch_thrust(z, nose_down, hold_z)
+        return pitch_u, yaw_u, thrust
 
     def _egress_rates(self, pos, q):
         """Raise the nose and stop, then climb. No forward thrust while aimed down."""
@@ -601,10 +633,9 @@ class UdroneApproachController(UdroneHelixController):
     def _control(self, tm, auv, boat):
         pos, q = auv
         sim_t = self.t_thrust0 + tm
-        if self._prev is None:
-            self._prev = (sim_t, pos, q)
-        elif sim_t > self._prev[0] + 1e-3:
-            self._prev = (sim_t, pos, q)
+        # The speed dial reads self.vel. The helix updates it in _update_motion;
+        # this loop used to store the pose and leave vel at zero.
+        self._update_motion(sim_t, pos, q)
 
         if self._los is None and self._fresh_down():
             ray = self._down_ray(q)
@@ -631,7 +662,7 @@ class UdroneApproachController(UdroneHelixController):
             if tm >= self.next_print:
                 self.next_print = tm + 2.0
                 print(
-                    f"t={tm:5.1f} SPIRAL R={self._search_r:.1f} "
+                    f"t={tm:5.1f} SURVEY R={self._search_r:.1f} z={pos[2]:.2f} leg={self._leg_i} "
                     f"yaw_u={yaw_u:+.2f} pitch_u={pitch_u:+.2f} thrust={thrust:+.2f}",
                     flush=True,
                 )

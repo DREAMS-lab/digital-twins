@@ -9,7 +9,7 @@
 \usepackage{url}
 \usepackage{hyperref}
 \hypersetup{hidelinks}
-\usepackage{balance}
+% TeX Live 2026 no longer ships balance.sty, and pbalance requires it.
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
 \tikzset{
@@ -75,12 +75,12 @@ The paper makes three claims, each limited to the digital twin.
 \item The hoop-and-dock chain is executable end to end: the AUV releases, crosses an authored opening, and latches under the boat on a centreline glide that does not orbit the nest.
 \end{enumerate}
 
-Section~\ref{sec:related} places the work. Section~\ref{sec:world} describes the aquatic world and the robot team. Section~\ref{sec:coral} is the language and behaviour machine. Section~\ref{sec:control} is the hull law and the LOS swim. Section~\ref{sec:mission} is the hoop and the rendezvous. Section~\ref{sec:results} reports the runs. Section~\ref{sec:learning} sets out a method, not yet run, for improving the mission once the boat is underway. That method is to be locked before it is tested, and Section~\ref{sec:eval} holds the measures, the criteria, and the empty tables its tests will fill. Section~\ref{sec:conclusion} states what is not yet shown.
+Section~\ref{sec:related} places the work. Section~\ref{sec:world} describes the aquatic world and the robot team. Section~\ref{sec:coral} is the language and behaviour machine. Section~\ref{sec:control} is the hull law and the LOS swim. Section~\ref{sec:mission} is the hoop and the rendezvous. Section~\ref{sec:results} reports the runs. Section~\ref{sec:learning} sets out that method. It is to be locked before it is tested. A circle lap, one short dock with the boat already moving, and a hoop-only search over skill constants have since been run (Section~\ref{sec:later}). None of them is the locked test, and Section~\ref{sec:eval} still holds empty tables. Section~\ref{sec:conclusion} states what is not yet shown.
 
 \section{Related work}
 \label{sec:related}
 
-Cooperative ASV--AUV navigation is an established problem. An ASV can carry a better navigation fix, a deck marker, and a dock, while the AUV works under the surface. Anand's thesis studies that split in the OpenUAV simulator and holds an AUV several metres under a marker on the ASV \cite{anand2020}. Kiwanis Lake is about 2.4\,m deep, so the same idea cannot use a 5\,m standoff. Our follow distance under the deck tag is 1\,m, and the dock is a weld under the hull rather than a station-keep at depth. The sensing is also different: we keep a Gazebo world and AprilTag fiducials \cite{olson2011} on the deck, the pontoon sterns, and a submerged cube, instead of the Unity front end used in that thesis.
+Cooperative ASV--AUV navigation is an established problem. An ASV can carry a better navigation fix, a deck marker, and a dock, while the AUV works under the surface. Anand's thesis studies that split in the OpenUAV simulator and holds an AUV several metres under a marker on the ASV \cite{anand2020}. Kiwanis Lake is about 2.4\,m deep, so the same idea cannot use a 5\,m standoff. Our follow distance under the deck tag is 1\,m, and the dock is a weld under the hull rather than a station-keep at depth. That 1\,m is a choice for the real lake. The twin's bowl is deeper than 5\,m over 59\% of its plan area, so the twin itself does not force the shorter standoff (Section~\ref{sec:world}). The sensing is also different: we keep a Gazebo world and AprilTag fiducials \cite{olson2011} on the deck, the pontoon sterns, and a plate on the bed, instead of the Unity front end used in that thesis.
 
 Guidance for vehicles that cannot sway is classical LOS path following \cite{fossen2011,lekkas2014}. The heading command is the path angle minus the bearing of the cross-track error over a look-ahead distance. Integral LOS rejects a constant sideslip. Our hull has no sideslip actuator at all, and it also has to change depth by pitching, because the same thrusters that surge also provide the only vertical force once the nose is down. The guidance in Section~\ref{sec:control} is therefore LOS in heading and in pitch, plus a surge speed loop. We do not claim a new LOS law. We claim that this vehicle should use one on waypoint legs, and we show what the timed alternative did on the same hull.
 
@@ -90,9 +90,20 @@ Language-conditioned robot stacks usually stop at a plan: a model emits waypoint
 \label{sec:world}
 
 \subsection{The lake}
-The Gazebo world replaces an oversized rectangular lake with a shoreline taken from Kiwanis Lake in Tempe, Arizona. The published lake is about 13 acres, with a maximum depth of about 8\,ft. The model origin is the shoreline polygon's centroid. The bed is a visual bowl, 1\,m at the shore and 10\,m at the deepest point. There is no bathymetric survey in the mesh. The hoop tube is solid. The tag cube, rocks, buoys, and pier are not. Buoyancy is a density field below the plane $z=0$, not a free-surface mesh. Both vehicles spawn at the origin: the AUV a metre down, the boat on the surface. The twin is a sandbox. A separate twin of the same boat on Tempe Town Lake is left untouched.
+The Gazebo world replaces an oversized rectangular lake with the shoreline of Kiwanis Lake in Tempe, Arizona, OpenStreetMap way 29210987. The polygon has 173 vertices, a longest chord of 457\,m, and an area of 12.7 acres, against a published area of about 13 acres. The model origin is the polygon's centroid, 33.374047\,N, 111.939580\,W, at an elevation of 335.28\,m. The shoreline is the only surveyed geometry. There is no orthomosaic and no bathymetric survey.
 
-The world is large enough for the behaviours we care about and small enough that a missed depth command hits the bowl. A vertical loop is clamped above that floor. The hoop sits at the midpoint of a 9.25\,m water column. The bed tag cube sits on the bottom. These are authored landmarks, not detections of the real lake.
+The published lake averages about 5\,ft and is at most about 8\,ft (2.44\,m) deep. The model bed is not that lake. It is a synthetic bowl, 1\,m deep at the shore and 10\,m at its deepest point, 16\,m east and 16\,m north of the origin. Of the bed's plan area, 85\% is deeper than the real maximum. Fig.~\ref{fig:kiwanis} draws the bowl against the two published depths. At the origin the bed is 9.10\,m down. At the hoop, 6\,m due east, it is 9.25\,m down, and the hoop is centred at half of that column, 4.63\,m down. The whole ring, not only its centre, is below the deepest point of the real lake. The bed tag is one 0.40\,m AprilTag plate on the bed at 5\,m east and 4\,m north, 9.45\,m down, not a cube. Every depth in this paper is a depth in this bowl.
+
+The hoop tube is the only collision surface: twelve cylinders on the ring that is drawn. The bed, the park, the tag plate, and the banks are visual, so a hull that misses its depth does not ground on the bowl. Buoyancy is a density of 1{,}000\,kg/m$^{3}$ everywhere below the plane $z=0$, including under the park, and 1.225\,kg/m$^{3}$ above it. There is no water-surface mesh. The world file names ODE; the engine that runs the world is DART. The boat spawns at the origin on the surface. In the joint configuration the AUV starts welded under the boat. A solo AUV spawns 1\,m down. The twin is a sandbox. A separate twin of the same boat on Tempe Town Lake is left untouched.
+
+The hoop and the bed tag are authored landmarks, not detections of the real lake. A vertical loop is clamped above the visual bowl. That clamp is not a collision.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{kiwanis_world.pdf}
+\caption{The Kiwanis twin against the published lake, from the bed mesh and the shoreline polygon. (a)~Plan. Depth is the synthetic bowl, not a survey. The red contour is 2.44\,m, the published maximum; 85\% of the plan area is deeper. The origin is the shoreline centroid, and the dashed line is the section in (b). (b)~East and depth along north $=0$. The hoop lies on this section. The bed tag is 4\,m north of the section and is drawn at its own east and depth. The dashed and dotted lines are the published maximum and mean. The ring is below both.}
+\label{fig:kiwanis}
+\end{figure*}
 
 \subsection{The surface vehicle}
 \otterk{} is a digital twin of a catamaran ASV designed by the DREAMS Lab. The boat is about the size of a Heron and runs PX4 in the same simulator as the AUV. Each pontoon is 1.20\,m long and 0.24\,m in diameter, and the pontoon centres are 0.76\,m apart, so the boat is 1.20\,m long and 1.00\,m across. The hull mass is 28\,kg. It is the dock, the moving frame for rendezvous, and a vehicle with its own behaviours: a surface goto and a survey. It has no camera in this world. The AUV is the only eye. Three AprilTags face the AUV. Tag 10, 0.40\,m, is centred on the underside of the deck and is the nest marker for station-keeping and docking. Tags 11 and 12, 0.24\,m, sit on the pontoon sterns and face aft, so the AUV's front camera can see them on the approach. A latch weld accepts the AUV near the boat origin, on the midline between the pontoons, within 0.6\,m and about 30$^\circ$ of attitude error.
@@ -471,6 +482,31 @@ Trial & Approach (s) & Hoop (s) & Radial (m) & Exit (m) & Rendezvous (s) & Latch
 \label{fig:baseline}
 \end{figure*}
 
+\subsection{Runs after the held-boat tours}
+\label{sec:later}
+
+Three later records. They do not replace Table~\ref{tab:tours}, and they are not entered in Section~\ref{sec:eval}.
+
+The boat circle of Section~\ref{sec:learning} now exists, and it has passed its lap test once. The command was one counterclockwise lap of a 20\,m diameter at 0.5\,m/s. The mean radius was 9.74\,m and the mean speed 0.511\,m/s, inside the 0.5\,m and 0.05\,m/s gates, and the lap took 120.4\,s. A lap of the commanded circle takes 126\,s; the shorter time is the smaller radius, not a faster boat. The circle did not start at the nest. Its centre was 11.2\,m east and 13.7\,m north of the origin.
+
+Fig.~\ref{fig:underway} is one short episode whose driver left out the tag approach and the hoop. The sentence named both. The log is marked short, and the steps that ran were detach, circle, and rendezvous. Both hulls began latched near $(18.4, 5.4)$\,m. The latch opened at 4.4\,s and closed at 19.6\,s. Over that interval the boat moved 5.7\,m along the commanded circle, the AUV's greatest depth was 0.64\,m, and its greatest distance from the boat was 1.33\,m. This is a dock while the boat was moving. It is not a hoop pass, and it is not a lap.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{kiwanis_underway.pdf}
+\caption{Short episode of 28 November 2026 in the Kiwanis twin: detach, a 20\,m circle, and rendezvous, with the hoop not flown. Poses are the simulator state at 10\,Hz. (a)~Plan. The dashed circle is the command. The boat and the AUV start latched and are latched again after a few metres of the circle. (b)~Separation and AUV depth. The shaded band is the open latch, 4.4\,s to 19.6\,s. The AUV stays shallower than 0.64\,m. The hoop, at 4.63\,m, is not on this plot.}
+\label{fig:underway}
+\end{figure*}
+
+A hoop-only variant, detach and then the hoop, with no rendezvous, was then sampled on the same circle for two generations of eight candidates at four phases of the lap. Because the variant does not dock, a closed latch is not one of its results. Of 64 episodes, 62 passed the hoop. The other two were stopped at 361\,s with the search still open, the same stop as trial 2 of Table~\ref{tab:tours}. The incumbent constants were restored after each generation. No promotion test was run, and the turn gain of \eqref{eq:turnff} was zero throughout.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{kiwanis_rtf.pdf}
+\caption{Pace of the live Kiwanis twin on 1 December 2026, both vehicles latched and idle, over 185\,s of wall time. The curve is sim time per second of wall time in a 1\,s window. The window as a whole ran at 0.81, and about two fifths of it was below the 0.8 floor proposed in Section~\ref{sec:eval}. Gazebo's own reported factor is not plotted: its median in this window was 0.98 and it spiked to 0.02. The sample was taken by a subscriber outside the simulator, on the same host, so this is a loaded measurement. The two signals do not yet define the floor.}
+\label{fig:rtf}
+\end{figure}
+
 \subsection{Rendezvous geometry, separately}
 Before the centreline glide, six rendezvous runs on the older point-pursuit terminal included three that orbited 0.2--0.9\,m under the nest before latching. After the change, runs from off the centreline and from a straight approach latched on the first pass, and a deliberate 0.6\,m bias in the boat prior was pulled below 0.1\,m within about a second of the first stern-tag frames. With no injected bias, the vision offset against the simulator boat stayed on the order of a few centimetres to 0.15\,m and was held after the tags left the camera. These runs are the evidence for Section~\ref{sec:mission}'s claim that the hull should fly the line rather than a point under the nest. They are not a full dock-success rate.
 
@@ -480,7 +516,7 @@ Every behaviour on the shared controller writes a directory per run: a trajector
 \section{Continual improvement with the boat underway}
 \label{sec:learning}
 
-Table~\ref{tab:tours} is a rate with the boat held at the nest. The next mission moves the nest. \xudrone{} undocks. \otterk{} then drives a circle 20\,m in diameter at 0.5\,m/s. \xudrone{} approaches the bed tag, flies through the hoop, and docks under the boat while the boat is still on the circle. This section is the method by which that mission is to be flown and improved: dream, build, fly, learn, and back to build. No episode of it has been flown. Its one measurement is of the language layer, in Section~\ref{sec:dbf}. The method is fixed before it is tested: a pilot, then a lock, then the tests (Section~\ref{sec:lock}). Its aim is narrower than learning a controller. At every iteration the system an operator flies should be the best one tested so far, and it should change only on evidence that the change is an improvement.
+Table~\ref{tab:tours} is a rate with the boat held at the nest. The next mission moves the nest. \xudrone{} undocks. \otterk{} then drives a circle 20\,m in diameter at 0.5\,m/s. \xudrone{} approaches the bed tag, flies through the hoop, and docks under the boat while the boat is still on the circle. This section is the method by which that mission is to be flown and improved: dream, build, fly, learn, and back to build. The full plan, tag and hoop included, has not been flown as the test defined here. Parts of it have (Section~\ref{sec:later}). The language measurement is Section~\ref{sec:dbf}. The method is fixed before it is tested: a pilot, then a lock, then the tests (Section~\ref{sec:lock}). Its aim is narrower than learning a controller. At every iteration the system an operator flies should be the best one tested so far, and it should change only on evidence that the change is an improvement.
 
 \subsection{The mission and what it adds}
 The plan is the plan of Section~\ref{sec:baseline} with one boat step: detach, start the circle, approach the tag, hoop with \texttt{on\_fail} hold, rendezvous. The boat step and the AUV steps run in the two lanes of Section~\ref{sec:coral}, so the circle continues while the AUV works.
@@ -553,9 +589,11 @@ The dream has a written contract, the mission spec. It holds the two lanes, the 
 
 Every episode enters through the language interface the operator uses. The driver sends the sentence as a plan-only request, compares the compiled plan with the spec, and flies that same plan. A plan that differs is recorded as a dream failure and is not flown. It does not enter the order of Section~\ref{sec:order}, which ranks flights. The constants are not part of the sentence. The sentence carries what the mission is: 20\,m and 0.5\,m/s. The vector $\theta$ carries how the skills fly it. It is one file, read when a skill starts, and the sampler changes only that file.
 
-On 28 November 2026 the language layer did not reproduce this mission. Three plan-only requests were sent, and nothing moved. The full sentence went to the model, because the fixed tour phrase declines a sentence with a circle in it. The answer ended inside its fifth step and could not be parsed: every step carries all 31 fields of the step schema, and five such steps do not fit in the 1{,}200 tokens the request allows. The boat's clause alone, ``drive a circle of 20\,m diameter at 0.5\,m/s,'' came back as a 20\,m by 20\,m lawnmower survey. There is no circle among the typed steps, and the bridge does not pass a speed to a boat step. The AUV's clauses alone, with the boat named, compiled by fixed phrase to the four steps of Section~\ref{sec:baseline}: detach, tag approach, hoop, and rendezvous.
+On 28 November 2026 the language layer did not reproduce this mission. Three plan-only requests were sent, and nothing moved. The full sentence went to the model, because the fixed tour phrase declines a sentence with a circle in it. The answer ended inside its fifth step and could not be parsed: every step carries all 31 fields of the step schema, and five such steps do not fit in the 1{,}200 tokens the request allows. The boat's clause alone, ``drive a circle of 20\,m diameter at 0.5\,m/s,'' came back as a 20\,m by 20\,m lawnmower survey. At the time of those requests there was no circle among the typed steps, and the bridge did not pass a speed to a boat step. The AUV's clauses alone, with the boat named, compiled by fixed phrase to the four steps of Section~\ref{sec:baseline}: detach, tag approach, hoop, and rendezvous.
 
-Two further gaps are in the plan machine and not in the wording. A plan from the model is one list, run a step at a time, so a circle that does not end would hold the AUV's steps behind it. Lanes exist only for the fixed two-vehicle phrase, and their one ordering rule makes a whole lane wait for the other. The circle needs a rule on a step: start after the detach, stop at the rendezvous.
+That is the measurement, and it is not repeated here. Later the same day the behaviour set and the fixed phrases gained a circle step, including a phrase for the canonical sentence. That phrase starts the circle after the detach and stops it when the rendezvous ends. The rendezvous code gained the turn term of \eqref{eq:turnff}, and the constants of Table~\ref{tab:theta} are read from one file. The runs in Section~\ref{sec:later} left the turn gain at zero. Whether the model, as opposed to the fixed phrase, still fails as it did that morning is not re-tested.
+
+Two further gaps were in the plan machine that morning, and not in the wording. A plan from the model was one list, run a step at a time, so a circle that does not end would hold the AUV's steps behind it. Lanes existed for the fixed two-vehicle phrase, and their ordering rule could make a whole lane wait for the other. The circle needed a rule on a step: start after the detach, stop at the rendezvous. The fixed phrase now carries those two rules. The model path was not asked again.
 
 \subsection{Episodes and their order}
 \label{sec:order}
@@ -651,7 +689,7 @@ A change of code or of $\theta$ after the lock is not a change of method. It is 
 \section{Evaluation with the boat underway}
 \label{sec:eval}
 
-\noindent\textbf{This section is a placeholder.} No episode has been flown, and no cell below holds data. Its purpose is to settle, before the lock, what will be measured and what will count as success. A value marked \emph{proposed} is open until then.
+\noindent\textbf{This section is a placeholder.} No locked episode has been flown, and no cell below holds data. The runs in Section~\ref{sec:later} are earlier, and they are not entered here. The purpose of the section is to settle, before the lock, what will be measured and what will count as success. A value marked \emph{proposed} is open until then.
 
 \subsection{Measures}
 Table~\ref{tab:measures} lists the measures by stage. The primary measure is F1, the rate of complete missions: episodes with no safety breach, the hoop passed, and the AUV latched under the moving boat, out of the valid episodes flown at 0.5\,m/s. A rate is reported as a count with a 95\% Clopper--Pearson interval. A time or a distance is reported as a median and a range, over the episodes in which it is defined, with their number.
@@ -703,7 +741,7 @@ The second statement can hold without the third, if the first incumbent is alrea
 
 \emph{Stopping.} The tests end at the first of two events: five generations in a row with no promotion, or 600 valid episodes flown (proposed).
 
-\emph{Open until the lock.} The items marked proposed above; the interval for each constant of Table~\ref{tab:theta}; the sampler's settings; the ten other wordings for D2; the bounds of the geofence; and whether the circle is flown in one direction or in both.
+\emph{Open until the lock.} The items marked proposed above; the interval for each constant of Table~\ref{tab:theta}; the sampler's settings; the ten other wordings for D2; the bounds of the geofence; whether the circle is flown in one direction or in both; and which real-time signal decides the 0.8 floor. On 1 December the simulator's own factor and an external ratio over the same window did not agree (Section~\ref{sec:later}), so the floor is not yet a test.
 
 \subsection{Tables to be filled}
 Table~\ref{tab:pilot} is the pilot. Table~\ref{tab:inc0} is the first incumbent after the lock, the present constants on 20 valid episodes. Table~\ref{tab:promo} has one row for each challenger tested.
@@ -772,9 +810,9 @@ None is recorded. The method is not yet locked.
 \section{Limitations}
 \label{sec:limits}
 
-The lake bed is a bowl, not a survey. The hoop tube is a collision surface matched to the visible ring, so a pass that meets the tube can contact it. The 0.40\,m acceptance gate sits inside that tube. The bed and the other props are not solid, and the thrusters have no collision. Buoyancy does not depend on the hull's submerged volume beyond the density field. The 0.3\,N trim is a model choice that matches the simulated rest pose; it is not a measured vehicle.
+The lake bed is a synthetic bowl, 10\,m at its deepest, not a survey of a lake whose published maximum is 8\,ft. About 85\% of the bed's plan area is deeper than that maximum, and the hoop ring sits below it (Section~\ref{sec:world}, Fig.~\ref{fig:kiwanis}). The hoop tube is a collision surface matched to the visible ring, so a pass that meets the tube can contact it. The 0.40\,m acceptance gate sits inside that tube. The bed, the park, the tag plate, and the banks are not solid, and the thrusters have no collision. A missed depth does not hit the floor. Buoyancy is the density field of Section~\ref{sec:world}, including under the park, and it does not depend on the hull's submerged volume beyond that field. The 0.3\,N trim is a model choice that matches the simulated rest pose; it is not a measured vehicle.
 
-The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits. Section~\ref{sec:learning} is a method for that case and has produced no episode: the boat has no circle behaviour yet, the language layer has no circle step, the rendezvous reference has no term for a turning boat, and the constants of Table~\ref{tab:theta} are not yet read from one place that a sampler can set.
+The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits. Section~\ref{sec:learning} is the method for that case. The circle, a fixed phrase for it, the turn term, and the constants file now exist. What has been flown is Section~\ref{sec:later}: one lap that did not start at the nest, one short dock with the hoop left out, and a hoop-only search that restored the incumbent. The full plan has not been flown, the turn gain has not been tried above zero, and the language-model requests have not been repeated. The tables in Section~\ref{sec:eval} are empty because the method is not locked.
 
 Coverage, the rendezvous transit out to the glide, and the search pattern still use timed references. The hold behaviour, which is the force loop at a point, still swings the nose tens of degrees at near-zero force. That is the same heading rule that refuses to yaw on a tiny horizontal force, and it is visible in the trajectory logs.
 
@@ -783,9 +821,8 @@ The language layer will still fly whatever typed step the planner emits. The fix
 \section{Conclusion}
 \label{sec:conclusion}
 
-\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. Nine of ten restarts from the nest passed the hoop and latched, with the in-opening sample 0.04--0.40\,m from the centre. The next measurements that would change the claim are the same tour with the boat underway, run as dream, build, fly, learn (Section~\ref{sec:learning}), and the same LOS law on the lawnmower and on the rendezvous transit. The field is the outer loop; the twin is where that rehearsal loop is closed first.
+\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. Nine of ten restarts from the nest passed the hoop and latched, with the in-opening sample 0.04--0.40\,m from the centre. Since those tours, a circle lap and a hoop-only search have been run, and one short dock closed while the boat was moving; the underway tour with the hoop and the dock together has not (Section~\ref{sec:later}). The next measurements that would change the claim are that tour, run as dream, build, fly, learn (Section~\ref{sec:learning}), and the same LOS law on the lawnmower and on the rendezvous transit. The field is the outer loop; the twin is where that rehearsal loop is closed first.
 
-\balance
 \begin{thebibliography}{99}
 
 \bibitem{coralrepo}

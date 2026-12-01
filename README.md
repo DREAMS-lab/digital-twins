@@ -49,7 +49,7 @@ Production boat install/tests: [`otter/README.md`](otter/README.md).
 
 - Twin image recipe (Locutus / kestrel): [`Open-UAV/openuav-turbovnc`](https://github.com/Open-UAV/openuav-turbovnc) `Dockerfile.twin` and `terrain/bishop_scarp/`
 - On-robot ROS (executors, relays): [`DREAMS-lab/dreams_llm_ros2`](https://github.com/DREAMS-lab/dreams_llm_ros2)
-- Globe / AI pilot: [`Earth-Innovation-Hub/deepgis-xr`](https://github.com/Earth-Innovation-Hub/deepgis-xr)
+- Globe / AI pilot: [`DREAMS-lab/deepgis`](https://github.com/DREAMS-lab/deepgis)
 - CoRAL concept (field): [`Earth-Innovation-Hub/coral`](https://github.com/Earth-Innovation-Hub/coral)
 - ICRA-style draft of this twin's joint mission: [`papers/coral-preprint/coral_kiwanis.pdf`](papers/coral-preprint/coral_kiwanis.pdf)
 - Demo reel, full file: [`papers/coral-preprint/demo_reel.mp4`](papers/coral-preprint/demo_reel.mp4)

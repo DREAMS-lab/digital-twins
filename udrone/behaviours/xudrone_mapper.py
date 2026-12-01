@@ -90,6 +90,9 @@ PNG_PATH = "/tmp/xudrone_map.png"
 IMG_PX = 640
 POSE_STALE_S = 0.5
 SONAR_MAX_M = 29.5
+# Pitched or rolled frames projected returns metres below the bed (2026-12-01:
+# half a frame under -11 m at 23 deg pitch), so the map skips them.
+SONAR_MAX_TILT_DEG = float(os.environ.get("UDRONE_MAP_MAX_TILT_DEG", "15"))
 TAG_FRESH_S = 0.6            # keep sightings long enough for the next tag keyframe
 TAG_PREFIX = "tag36h11:"
 # Emulated sensors drawn from Gazebo truth (sigma, m).
@@ -135,6 +138,14 @@ def _tf(parent, child, stamp, t, q):
     return m
 
 
+def _roll_pitch_deg(q):
+    """Roll and pitch (ZYX, degrees) of q = (w, x, y, z)."""
+    w, x, y, z = q
+    roll = math.degrees(math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y)))
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, 2.0 * (w * y - z * x)))))
+    return roll, pitch
+
+
 def _xyz_cloud(points, frame, stamp):
     m = PointCloud2()
     m.header.frame_id = frame
@@ -169,6 +180,9 @@ class XudroneMapper(Node):
         self._local_t = 0.0
         self._n_sonar = 0
         self._n_obst = 0
+        self._n_deep = 0
+        self._n_tilt = 0
+        self._deep_log_t = 0.0
         self._save_t = time.time() + 60.0
         self._png_t = 0.0
         self._gm_t = 0.0
@@ -357,7 +371,10 @@ class XudroneMapper(Node):
             self._altitude = None
             return
         hit = map_geom.beam_hit(pose[0], pose[1], map_geom.ALTIMETER, r)
-        self.grid.add_bed(hit)
+        if not self.grid.add_bed(hit):
+            self._n_deep += 1
+            self._log_deep("altimeter", pose, 1, 1, float(hit[2]))
+            return
         self._alt_hits.append(hit.astype(np.float32))
         self._altitude = float(pose[0][2] - hit[2])
 
@@ -375,11 +392,39 @@ class XudroneMapper(Node):
         stamp = self.get_clock().now().to_msg()
         self._send_pose_tf(stamp)
         self.pub_sonar.publish(_xyz_cloud(pts, SONAR_FRAME, stamp))
+        roll, pitch = _roll_pitch_deg(pose[1])
+        if max(abs(roll), abs(pitch)) > SONAR_MAX_TILT_DEG:
+            self._n_tilt += 1
+            return
         if len(pts):
             world = map_geom.sonar_to_world(pts.astype(np.float64), pose[0], pose[1])
             boat_xy = self._boat[0][:2] if self._boat is not None else None
-            self._n_obst += self.grid.add_sonar(world, boat_xy)
+            tall, deep = self.grid.add_sonar(world, boat_xy)
+            self._n_obst += tall
             self._n_sonar += len(pts)
+            if deep:
+                self._n_deep += deep
+                self._log_deep("sonar", pose, deep, len(pts), float(world[:, 2].min()))
+
+    def _log_deep(self, sensor, pose, n, of, z_min):
+        """Returns below the lake floor: log the pose they came with, at most every 5 s."""
+        now = time.time()
+        if now - self._deep_log_t < 5.0:
+            return
+        self._deep_log_t = now
+        pos, q, t = pose
+        roll, pitch = _roll_pitch_deg(q)
+        gz_err = att_err = None
+        if self._gz_auv is not None:
+            gz_err = round(math.dist(self._gz_auv[0], pos), 2)
+            dot = abs(sum(a * b for a, b in zip(self._gz_auv[1], q)))
+            att_err = round(math.degrees(2.0 * math.acos(min(1.0, dot))), 1)
+        print(
+            f"MAP_DEEP {sensor} {n}/{of} below {map_geom.MIN_BED_Z:g} m z_min={z_min:.2f} "
+            f"hull_z={pos[2]:.2f} roll={roll:+.0f} pitch={pitch:+.0f} pose_age={now - t:.2f}s "
+            f"pose={self.fuser.source} gz_err={gz_err} att_err_deg={att_err} total={self._n_deep}",
+            flush=True,
+        )
 
     def _on_octomap(self, m):
         now = time.time()
@@ -502,7 +547,7 @@ class XudroneMapper(Node):
         m.info.pose.orientation.w = 1.0
         layers = {
             "bed_z": g.bed_z(),
-            "obstacle": (g.obs_n >= map_geom.OBST_MIN_N).astype(np.float32),
+            "obstacle": g.obstacles().astype(np.float32),
             "cover": g.cover.astype(np.float32),
             "visited": g.visited.astype(np.float32),
             "sonar": g.son_n.astype(np.float32),
@@ -570,8 +615,8 @@ class XudroneMapper(Node):
                 f"MAP bed_cells={bed_cells} "
                 f"(alt={int((self.grid.bed_n > 0).sum())}) "
                 f"sonar_cells={int((self.grid.son_n > 0).sum())} "
-                f"obstacle_cells={int((self.grid.obs_n >= map_geom.OBST_MIN_N).sum())} "
-                f"returns={self._n_sonar} voxels_near={len(self._local)} pose={self.fuser.source} "
+                f"obstacle_cells={int(self.grid.obstacles().sum())} "
+                f"returns={self._n_sonar} deep_rejected={self._n_deep} tilt_skipped={self._n_tilt} voxels_near={len(self._local)} pose={self.fuser.source} "
                 f"graph kf={gs.get('keyframes')} lm={len(gs.get('landmarks', []))} "
                 f"err={gs.get('err_m')} odom_err={gs.get('odom_err_m')}",
                 flush=True,
@@ -655,7 +700,9 @@ class XudroneMapper(Node):
                 "res_m": g.res,
                 "bed_cells": int(bed.sum()),
                 "bed_area_m2": round(float(bed.sum()) * g.res * g.res, 1),
-                "obstacle_cells": int((g.obs_n >= map_geom.OBST_MIN_N).sum()),
+                "obstacle_cells": int(g.obstacles().sum()),
+                "deep_rejected": self._n_deep,
+                "tilt_skipped": self._n_tilt,
                 "cover_cells": int((g.cover > 0).sum()),
                 "box": [round(float(v), 1) for v in g.known_box(margin_m=5.0, min_half_m=15.0,
                         around=self._pose[0] if self._pose else None)],
@@ -715,7 +762,8 @@ class XudroneMapper(Node):
             infl = (c > 0) & (c < map_geom.COST_LETHAL)
             img[infl] = (0.6 * img[infl] + 0.4 * np.array([60, 60, 200])).astype(np.uint8)
             img[c == map_geom.COST_LETHAL] = (40, 40, 160)
-        img[g.obs_n[sl] >= map_geom.OBST_MIN_N] = (40, 40, 255)
+        obstacles = g.obstacles()
+        img[obstacles[sl]] = (40, 40, 255)
         # [ix, iy] -> north-up rows.
         img = np.ascontiguousarray(img.transpose(1, 0, 2)[::-1])
         h, w = img.shape[:2]
@@ -763,7 +811,7 @@ class XudroneMapper(Node):
         cv2.putText(
             img,
             f"xudrone map  bed {int(known.sum())} cells  obstacles "
-            f"{int((g.obs_n >= map_geom.OBST_MIN_N).sum())}  depth 0-10 m",
+            f"{int(obstacles.sum())}  depth 0-10 m",
             (8, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA,
         )
         m = Image()

@@ -10,9 +10,10 @@ Layers, back to front:
   world      the reference path ahead, targets, the boat, and the task's own
              geometry, projected through that camera
   flight     horizon and the commanded hull direction (front camera)
-  title      task and stage
+  compass    attitude ball and heading, top left
   dials      depth, distance to the ground, and speed
   insets     the other two cameras, and a north-up map around the hull
+             with xudrone, otter_k, and the task and stage
 
 A runner adds to it with ``_hud_layers()``, which returns a dict with any
 of: camera, stage, lines, markers, paths, cone, draw. The pure helpers here
@@ -82,15 +83,18 @@ WHITE = (255, 255, 255)
 RED = (60, 60, 255)
 YELLOW = (0, 255, 255)
 GREY = (150, 150, 150)
+MAP_OBSTACLE = (40, 40, 150)   # dark red, so labels stay legible over it
 # Aviation attitude ball (BGR): sky / ground.
 ATT_SKY = (210, 150, 55)
 ATT_GND = (45, 105, 155)
-ATT_RADIUS = 62          # px; sits on the 170 px map
+ATT_RADIUS = 62          # px; top-left corner, clear of the map
+ATT_MARGIN = 10
 ATT_PITCH_FULL_DEG = 45.0  # ±this fills the ball
 DIAL_R = 40
 DEPTH_FULL_M = 10.0
 GROUND_FULL_M = 10.0
-SPEED_FULL_MPS = 1.0
+SPEED_FULL_MPS = 1.0     # the speed dial runs -this .. +this, zero at 12 o'clock
+SPEED_DEADBAND_MPS = 0.05
 GROUND_STALE_S = 0.8
 
 
@@ -129,6 +133,12 @@ def rpy_from_q(q):
 def compass_heading_deg(q) -> float:
     """Degrees clockwise from north. ENU yaw 0 points east."""
     return (90.0 - math.degrees(rpy_from_q(q)[2])) % 360.0
+
+
+def surge_speed(vel, q) -> float:
+    """World velocity along the hull nose; negative when xudrone backs up."""
+    fwd = body_axes(q)[0]
+    return sum(float(vel[i]) * fwd[i] for i in range(3))
 
 
 def heading_east_north(q):
@@ -189,6 +199,16 @@ def map_pixel(center, pt, scale, px: int = MAP_PX):
         px / 2.0 + (float(pt[0]) - center[0]) * scale,
         px / 2.0 - (float(pt[1]) - center[1]) * scale,
     )
+
+
+def map_origin(width: int, height: int, px: int = MAP_PX):
+    """Top-left pixel of the map inset, bottom right of the frame."""
+    return (width - px - 6, height - px - 26)
+
+
+def compass_center(radius: int = ATT_RADIUS, margin: int = ATT_MARGIN):
+    """Centre of the compass ball, top left, with room for the N above it."""
+    return (margin + radius, margin + 12 + radius)
 
 
 def task_of(owner):
@@ -320,7 +340,7 @@ class TaskHud:
                 lut = self._cv2.applyColorMap(
                     np.clip(d * 255 // MAP_DEPTH_DM, 0, 255).astype(np.uint8), self._cv2.COLORMAP_VIRIDIS)
                 out[known] = lut[known]
-        out[o >= 50] = RED
+        out[o >= 50] = MAP_OBSTACLE
         return out, o >= 0
 
     def _bgr(self, cam):
@@ -403,10 +423,11 @@ class TaskHud:
         if cam == "front":
             self._draw_flight_path(img, pos, q, proj, clip)
             self._draw_command(img, cmd, intr, clip)
-        self._draw_title(img, owner, layers)
-        self._draw_dials(img, owner, pos)
+        self._draw_compass(img, q)
+        self._draw_dials(img, owner, pos, q)
         self._draw_insets(img, cam)
         self._draw_map(img, owner, pos, q, boat, layers, markers)
+        self._draw_title(img, owner, layers)
         self._publish(img)
 
     def _draw_tags(self, img, cam, clip):
@@ -541,41 +562,61 @@ class TaskHud:
             return float(agl)
         return None
 
-    def _draw_title(self, img, owner, layers):
+    def _mission_lines(self, owner, layers):
         stage = layers.get("stage") or getattr(owner, "stage", None) or getattr(owner, "_stage", None) or ""
         if getattr(owner, "phase", None) == "handoff":
             stage = "handoff"
         latch = getattr(getattr(owner, "latch", None), "state", "")
-        title = self.task.upper()
-        if stage:
-            title = f"{title}  {stage}"
-        if latch == "attached":
-            title = f"{title}  LATCHED"
-        cv2 = self._cv2
-        cv2.putText(img, title, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
+        second = " ".join(s for s in (str(stage), "LATCHED" if latch == "attached" else "") if s)
+        return [s for s in (self.task.upper(), second) if s]
 
-    def _draw_dials(self, img, owner, pos):
+    def _draw_title(self, img, owner, layers):
+        """Task and stage along the bottom of the map inset."""
+        cv2 = self._cv2
+        lines = self._mission_lines(owner, layers)
+        if not lines:
+            return
+        x0, y0 = map_origin(img.shape[1], img.shape[0])
+        font, step, room = cv2.FONT_HERSHEY_SIMPLEX, 13, MAP_PX - 8
+        widest = max(cv2.getTextSize(s, font, 0.4, 1)[0][0] for s in lines)
+        scale = 0.4 * min(1.0, room / max(1, widest))
+        top = y0 + MAP_PX - 4 - step * len(lines)
+        roi = img[top:y0 + MAP_PX - 1, x0 + 1:x0 + MAP_PX - 1]
+        roi[:] = (roi * 0.35).astype(roi.dtype)
+        y = top + step - 3
+        for i, s in enumerate(lines):
+            cv2.putText(img, s, (x0 + 4, y), font, scale, WHITE if i == 0 else AMBER, 1, cv2.LINE_AA)
+            y += step
+
+    def _draw_dials(self, img, owner, pos, q=None):
         depth = None
         if pos is not None:
             depth = max(0.0, -float(pos[2]))
         vel = getattr(owner, "vel", (0.0, 0.0, 0.0)) or (0.0, 0.0, 0.0)
-        speed = math.sqrt(sum(float(v) * float(v) for v in vel))
         h = img.shape[0]
         cy = h - DIAL_R - 12
         self._dial(img, 52, cy, "DEPTH", depth, DEPTH_FULL_M, CYAN, "m")
         ground = self._ground_range(owner)
         ground_color = RED if ground is not None and ground < 0.9 else AMBER
         self._dial(img, 148, cy, "GROUND", ground, GROUND_FULL_M, ground_color, "m")
-        self._dial(img, 244, cy, "SPEED", speed, SPEED_FULL_MPS, GREEN, "m/s")
+        if q is None:
+            speed = math.sqrt(sum(float(v) * float(v) for v in vel))
+            self._dial(img, 244, cy, "SPEED", speed, SPEED_FULL_MPS, GREEN, "m/s")
+            return
+        speed = surge_speed(vel, q)
+        reverse = speed <= -SPEED_DEADBAND_MPS
+        self._dial(img, 244, cy, "SPEED  REV" if reverse else "SPEED", speed, SPEED_FULL_MPS,
+                   RED if reverse else GREEN, "m/s", low=-SPEED_FULL_MPS)
 
-    def _dial(self, img, cx, cy, label, value, full, color, unit):
+    def _dial(self, img, cx, cy, label, value, full, color, unit, low=0.0):
         cv2 = self._cv2
         r = DIAL_R
         font = cv2.FONT_HERSHEY_SIMPLEX
         cv2.circle(img, (cx, cy), r, (18, 18, 18), -1, cv2.LINE_AA)
         cv2.circle(img, (cx, cy), r, GREY, 1, cv2.LINE_AA)
+        span = full - low
         for frac in (0.0, 0.5, 1.0):
-            tip = dial_tip(frac * full, full)
+            tip = dial_tip(frac * span, span)
             cv2.circle(
                 img,
                 (int(cx + (r - 4) * tip[0]), int(cy + (r - 4) * tip[1])),
@@ -583,10 +624,10 @@ class TaskHud:
             )
         reading = value is not None and math.isfinite(float(value))
         if reading:
-            tip = dial_tip(value, full)
+            tip = dial_tip(float(value) - low, span)
             end = (int(cx + (r - 8) * tip[0]), int(cy + (r - 8) * tip[1]))
             cv2.line(img, (cx, cy), end, color, 2, cv2.LINE_AA)
-            text = f"{float(value):.1f}"
+            text = f"{float(value):.1f}".replace("-0.0", "0.0")
         else:
             text = "--"
         scale, thick = 0.72, 2
@@ -607,7 +648,7 @@ class TaskHud:
     def _draw_panel(self, img, owner, pos, q, layers, cam, tm):
         """Kept for older callers. The live frame uses the title and the dials."""
         self._draw_title(img, owner, layers)
-        self._draw_dials(img, owner, pos)
+        self._draw_dials(img, owner, pos, q)
 
     def _map_status_lines(self):
         """Global map / plan / factor-graph summary for the telemetry panel."""
@@ -672,7 +713,7 @@ class TaskHud:
         cv2, np = self._cv2, self._np
         h, w = img.shape[:2]
         px = MAP_PX
-        x0, y0 = w - px - 6, h - px - 26
+        x0, y0 = map_origin(w, h, px)
         roi = img[y0:y0 + px, x0:x0 + px]
         roi[:] = (roi * 0.35).astype(roi.dtype)
         center = (float(pos[0]), float(pos[1]))
@@ -699,8 +740,11 @@ class TaskHud:
             r = int(ring_m * scale)
             if 6 < r < px // 2:
                 cv2.circle(img, mp(center), r, (70, 70, 70), 1, cv2.LINE_AA)
-                cv2.putText(img, f"{ring_m:g}m", (mp(center)[0] + r - 18, mp(center)[1] - 2),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.3, GREY, 1, cv2.LINE_AA)
+                d = int(r * 0.7071)
+                lx, ly = mp(center)[0] + d + 2, mp(center)[1] + d + 9
+                if ly < y0 + px - 32 and lx < x0 + px - 20:
+                    cv2.putText(img, f"{ring_m:g}m", (lx, ly),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.3, GREY, 1, cv2.LINE_AA)
         kf = graph.get("kf_xy") or []
         if len(kf) >= 2:
             chain = [mp((p[0], p[1])) for p in kf]
@@ -729,24 +773,52 @@ class TaskHud:
         if cone is not None:
             r = int(cone["radius"] * scale)
             cv2.circle(img, mp(cone["center"]), max(2, r), GREEN if cone.get("inside") else AMBER, 1, cv2.LINE_AA)
+        for mk in markers:
+            if mk.get("label") == "otter_k":
+                continue
+            cv2.circle(img, mp(mk["pos"]), 3, mk.get("color", WHITE), -1, cv2.LINE_AA)
+
+        def name(text, at, below, right, color):
+            font, scale = cv2.FONT_HERSHEY_SIMPLEX, 0.36
+            (tw, th), _base = cv2.getTextSize(text, font, scale, 1)
+            tx = at[0] + 8 if right else at[0] - 8 - tw
+            ty = at[1] + 8 + th if below else at[1] - 8
+            tx = max(x0 + 2, min(x0 + px - tw - 2, tx))
+            ty = max(y0 + 22, min(y0 + px - 30, ty))
+            cv2.putText(img, text, (tx, ty), font, scale, (0, 0, 0), 3, cv2.LINE_AA)
+            cv2.putText(img, text, (tx, ty), font, scale, color, 1, cv2.LINE_AA)
+
+        c = mp(center)
         if boat is not None:
             bf = body_axes(boat[1])[0]
             b = mp(boat[0])
             tip = mp((boat[0][0] + 1.2 * bf[0], boat[0][1] + 1.2 * bf[1]))
             cv2.rectangle(img, (b[0] - 4, b[1] - 4), (b[0] + 4, b[1] + 4), WHITE, 1)
             cv2.line(img, b, tip, WHITE, 1, cv2.LINE_AA)
-        for mk in markers:
-            if mk.get("label") == "otter_k":
-                continue
-            cv2.circle(img, mp(mk["pos"]), 3, mk.get("color", WHITE), -1, cv2.LINE_AA)
+            # Each name goes on the side away from the other vehicle.
+            boat_below = b[1] > c[1] or (b[1] == c[1] and b[0] < c[0])
+            boat_right = b[0] >= c[0]
+            name("otter_k", b, boat_below, boat_right, WHITE)
+            name("xudrone", c, not boat_below, not boat_right, YELLOW)
+        else:
+            name("xudrone", c, True, True, YELLOW)
+        east, north = heading_east_north(q)
+        tri = []
+        for along, side in ((9.0, 0.0), (-5.0, 5.0), (-5.0, -5.0)):
+            tri.append((int(c[0] + along * east - side * north), int(c[1] - along * north - side * east)))
+        cv2.fillPoly(img, [np.array(tri, np.int32)], YELLOW, cv2.LINE_AA)
         cv2.putText(img, "N", (x0 + px // 2 - 4, y0 + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, WHITE, 1, cv2.LINE_AA)
-        # Aviation attitude ball centred on the map (roll / pitch ADI).
-        cx, cy = x0 + px // 2, y0 + px // 2
+
+    def _draw_compass(self, img, q):
+        """Attitude ball and heading in the top-left corner, north up."""
+        cx, cy = compass_center()
         self._draw_attitude(img, cx, cy, ATT_RADIUS, q)
         self._draw_heading(img, cx, cy, q)
+        self._cv2.putText(img, "N", (cx - 5, cy - ATT_RADIUS - 3), self._cv2.FONT_HERSHEY_SIMPLEX,
+                          0.45, WHITE, 1, self._cv2.LINE_AA)
 
     def _draw_attitude(self, img, cx, cy, radius, q):
-        """Circular roll/pitch attitude indicator (aviation ADI) over the map."""
+        """Circular roll/pitch attitude indicator (aviation ADI)."""
         cv2, np = self._cv2, self._np
         roll, pitch, _yaw = rpy_from_q(q)
         r = int(radius)
@@ -815,7 +887,7 @@ class TaskHud:
     def _draw_heading(self, img, cx, cy, q):
         """Nose arrow and compass heading, drawn over the attitude ball.
 
-        North stays at the top of the map. The arrow is the hull's horizontal
+        North stays at the top of the ball. The arrow is the hull's horizontal
         nose, and the digits under the ball are degrees clockwise from north.
         """
         cv2, np = self._cv2, self._np

@@ -6,6 +6,8 @@ with ix growing east from x_min and iy growing north from y_min.
 Layers kept per cell:
   bed_sum, bed_n   altimeter returns (bed elevation = sum / n)
   son_min, son_n   lowest sonar return, and how many returns landed here
+  son_lo           running SON_LO_Q quantile of sonar z: the sonar bed. One
+                   stray deep return barely moves it, unlike son_min
   obs_n            sonar returns standing OBST_H_M or more above the bed
   cover            down-camera footprint passes
   visited          hull passes
@@ -13,6 +15,7 @@ Layers kept per cell:
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
@@ -20,7 +23,12 @@ RES_M = 0.5
 HALF_M = 160.0
 OBST_H_M = 0.6          # a return this far above the bed is an obstacle
 OBST_MIN_N = 3          # returns before a cell counts as occupied
+OBST_FRAC = 0.2         # ...and at least this share of the cell's sonar returns
 SON_BED_MIN_N = 2       # sonar-only bed needs this many returns
+SON_LO_Q = 0.1          # quantile of sonar z taken as the bed
+SON_LO_STEP_M = 0.2     # quantile gain: a frame moves the bed at most 0.18 m down, 0.02 m up
+# Kiwanis is 10 m at the deepest; returns below this are pose or sensor faults.
+MIN_BED_Z = float(os.environ.get("UDRONE_MAP_MIN_Z", "-11.0"))
 DOWN_HFOV = 1.2         # down camera, rad
 COVER_MAX_ALT_M = 8.0   # beyond this the down camera sees nothing useful
 BOAT_CLEAR_M = 1.3      # returns this close to otter_k's hull are the boat
@@ -89,6 +97,7 @@ class Grid:
         self.bed_n = np.zeros(shape, np.int32)
         self.son_min = np.full(shape, np.inf, np.float32)
         self.son_n = np.zeros(shape, np.int32)
+        self.son_lo = np.full(shape, np.nan, np.float32)
         self.obs_n = np.zeros(shape, np.int32)
         self.cover = np.zeros(shape, np.int32)
         self.visited = np.zeros(shape, np.int32)
@@ -105,40 +114,74 @@ class Grid:
 
     # ---- updates -------------------------------------------------------
     def add_bed(self, p):
+        """One altimeter hit. False when it is deeper than the lake can be."""
+        if float(p[2]) < MIN_BED_Z:
+            return False
         ix, iy, ok = self.index(p[0], p[1])
         if ok:
             self.bed_sum[ix, iy] += float(p[2])
             self.bed_n[ix, iy] += 1
+        return True
 
     def bed_z(self):
-        """Bed elevation: altimeter mean, else the lowest sonar return. NaN unknown."""
+        """Bed elevation: altimeter mean, else the sonar low quantile. NaN unknown."""
         out = np.full(self.bed_n.shape, np.nan, np.float32)
-        son = self.son_n >= SON_BED_MIN_N
-        out[son] = self.son_min[son]
+        son = (self.son_n >= SON_BED_MIN_N) & np.isfinite(self.son_lo)
+        out[son] = self.son_lo[son]
         alt = self.bed_n > 0
         out[alt] = (self.bed_sum[alt] / self.bed_n[alt]).astype(np.float32)
         return out
 
+    def obstacles(self):
+        """Cells where enough of the sonar returns stood above the bed."""
+        return (self.obs_n >= OBST_MIN_N) & (self.obs_n >= OBST_FRAC * self.son_n)
+
+    def _track_low(self, ix, iy, z):
+        """Move each cell's son_lo toward the SON_LO_Q quantile of this frame's returns."""
+        flat = ix * self.n + iy
+        cells, inv, counts = np.unique(flat, return_inverse=True, return_counts=True)
+        cx, cy = cells // self.n, cells % self.n
+        lo = self.son_lo[cx, cy].astype(np.float64)
+        new = ~np.isfinite(lo)
+        if new.any():
+            first = np.zeros(len(cells), np.float64)
+            np.add.at(first, inv, z)
+            lo[new] = first[new] / counts[new]
+        below = np.zeros(len(cells), np.float64)
+        np.add.at(below, inv, (z < lo[inv]).astype(np.float64))
+        # Stochastic quantile step: settles where SON_LO_Q of the returns sit below.
+        lo += SON_LO_STEP_M * (SON_LO_Q - below / counts)
+        self.son_lo[cx, cy] = lo.astype(np.float32)
+
     def add_sonar(self, pts, boat_xy=None):
-        """World sonar returns: lowest per cell, and obstacles above the known bed."""
+        """World sonar returns: the sonar bed per cell, and obstacles above it.
+
+        Returns (tall, rejected): returns counted as obstacles, and returns
+        dropped for being deeper than MIN_BED_Z.
+        """
         if len(pts) == 0:
-            return 0
+            return 0, 0
         if boat_xy is not None:
             far = np.hypot(pts[:, 0] - boat_xy[0], pts[:, 1] - boat_xy[1]) > BOAT_CLEAR_M
             pts = pts[far | (pts[:, 2] < -1.0)]
+        deep = pts[:, 2] < MIN_BED_Z
+        pts = pts[~deep]
         ix, iy, ok = self.index(pts[:, 0], pts[:, 1])
         ix, iy, z = ix[ok], iy[ok], pts[ok, 2].astype(np.float32)
+        if len(z) == 0:
+            return 0, int(deep.sum())
         np.minimum.at(self.son_min, (ix, iy), z)
         np.add.at(self.son_n, (ix, iy), 1)
+        self._track_low(ix, iy, z)
         alt_n = self.bed_n[ix, iy]
         bed = np.where(
             alt_n > 0,
             self.bed_sum[ix, iy] / np.maximum(alt_n, 1),
-            np.where(self.son_n[ix, iy] >= SON_BED_MIN_N, self.son_min[ix, iy], np.nan),
+            np.where(self.son_n[ix, iy] >= SON_BED_MIN_N, self.son_lo[ix, iy], np.nan),
         )
         tall = np.isfinite(bed) & (z > bed + OBST_H_M)
         np.add.at(self.obs_n, (ix[tall], iy[tall]), 1)
-        return int(tall.sum())
+        return int(tall.sum()), int(deep.sum())
 
     def add_visit(self, pos):
         ix, iy, ok = self.index(pos[0], pos[1])
@@ -167,7 +210,7 @@ class Grid:
         occ = np.full(self.bed_n.shape, -1, np.int8)
         seen = (self.bed_n > 0) | (self.son_n > 0) | (self.cover > 0) | (self.visited > 0)
         occ[seen] = 0
-        occ[self.obs_n >= OBST_MIN_N] = 100
+        occ[self.obstacles()] = 100
         return occ
 
     def depth_dm(self):
@@ -198,7 +241,7 @@ class Grid:
         return (cx - h, cy - h, cx + h, cy + h)
 
     # ---- persistence ---------------------------------------------------
-    LAYERS = ("bed_sum", "bed_n", "son_min", "son_n", "obs_n", "cover", "visited")
+    LAYERS = ("bed_sum", "bed_n", "son_min", "son_n", "son_lo", "obs_n", "cover", "visited")
 
     def save(self, path):
         np.savez_compressed(path, res=self.res, half=self.half,
@@ -206,7 +249,11 @@ class Grid:
 
     @classmethod
     def load(cls, path):
+        """A saved grid. Maps from before son_lo have untrusted sonar layers: raise."""
         d = np.load(path)
+        missing = [k for k in cls.LAYERS if k not in d.files]
+        if missing:
+            raise ValueError(f"map predates layers {missing}")
         g = cls(float(d["res"]), float(d["half"]))
         for k in cls.LAYERS:
             setattr(g, k, d[k])
@@ -232,7 +279,7 @@ def costmap(grid, z=CRUISE_Z, boat_xy=None, unknown=-1):
     """
     from scipy.ndimage import distance_transform_edt
 
-    lethal = grid.obs_n >= OBST_MIN_N
+    lethal = grid.obstacles()
     if z is not None:
         bed = grid.bed_z()
         with np.errstate(invalid="ignore"):

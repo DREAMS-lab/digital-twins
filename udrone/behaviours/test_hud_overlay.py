@@ -4,9 +4,14 @@ import math
 from hud_overlay import (
     ATT_PITCH_FULL_DEG,
     ATT_RADIUS,
-    RED,
+    HEIGHT,
+    MAP_OBSTACLE,
+    MAP_PX,
     CAMERAS,
+    WIDTH,
     TaskHud,
+    compass_center,
+    map_origin,
     attitude_horizon_shift,
     default_intrinsics,
     dial_tip,
@@ -16,6 +21,7 @@ from hud_overlay import (
     map_scale,
     project,
     rpy_from_q,
+    surge_speed,
 )
 from servo_geom import nadir_body
 from track_geom import CAM_Z, up_camera_tag_body
@@ -91,7 +97,35 @@ def main():
     test_map_raster()
     test_map_status_lines()
     test_dials()
+    test_layout()
     print("hud overlay ok")
+
+
+def test_layout():
+    # Compass top left, map bottom right: they never overlap, and both fit the frame.
+    import cv2
+    import numpy as np
+
+    cx, cy = compass_center()
+    assert cx - ATT_RADIUS >= 0 and cy - ATT_RADIUS >= 12
+    mx, my = map_origin(WIDTH, HEIGHT)
+    assert cx + ATT_RADIUS < mx and cy + ATT_RADIUS + 20 < my
+    assert mx + MAP_PX <= WIDTH and my + MAP_PX <= HEIGHT
+
+    class Owner:
+        stage = "handoff"
+
+    hud = TaskHud.__new__(TaskHud)
+    hud._np, hud._cv2, hud._maps, hud._map_status, hud._plan_pts = np, cv2, {}, None, []
+    hud.task, hud.node = "approach tag", Owner()
+    assert hud._mission_lines(Owner(), {}) == ["APPROACH TAG", "handoff"]
+    img = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
+    boat = ((4.0, 3.0, 0.0), LEVEL)
+    markers = [{"pos": boat[0], "label": "otter_k"}]
+    hud._draw_compass(img, yaw_q(0.4))
+    hud._draw_map(img, Owner(), (0.0, 0.0, -1.0), LEVEL, boat, {}, markers)
+    hud._draw_title(img, Owner(), {})
+    assert img[cy, cx].any() and img[my + MAP_PX - 8, mx + 8:mx + 60].any()
 
 
 def test_compass():
@@ -106,6 +140,11 @@ def test_compass():
 
 
 def test_dials():
+    # Speed is along the nose: backing up is negative, sideways drift is zero.
+    q = yaw_q(math.pi / 2.0)
+    assert abs(surge_speed((0.0, -0.4, 0.0), q) + 0.4) < 1e-9
+    assert abs(surge_speed((0.3, 0.0, 0.0), q)) < 1e-9
+    assert surge_speed((0.0, 0.5, 0.0), q) > 0.49
     empty = dial_tip(0.0, 10.0)
     assert empty[0] < -0.8 and empty[1] > 0.4, empty
     full = dial_tip(10.0, 10.0)
@@ -144,7 +183,7 @@ def test_map_raster():
     hud._maps["grid"] = (occ, 1.0, -10.0, -10.0)
     hud._maps["bed_depth"] = (dep, 1.0, -10.0, -10.0)
     raster, seen = hud._map_raster((0.0, 0.0), 4.0, 170)
-    assert tuple(raster[63, 97]) == RED
+    assert tuple(raster[63, 97]) == MAP_OBSTACLE
     assert seen[85, 84] and tuple(raster[85, 84]) == (60, 60, 60)
     assert tuple(raster[83, 87]) != (60, 60, 60)
     assert not seen[85, 145]

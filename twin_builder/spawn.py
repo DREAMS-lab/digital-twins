@@ -298,6 +298,7 @@ def _patched_world(artifact, dest, image):
     fragment = ""
     if isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and not lunar:
         fragment, _clean = props_xml_fragment(artifact.get("props") or [], lat, lon)
+        fragment += artifact.get("scene_models_xml") or ""
     text = apply_site(proc.stdout, look, fragment, "MOON_SCS" if lunar else "EARTH_WGS84")
     hm = artifact.get("heightmap_image")
     if hm and Path(hm).is_file():

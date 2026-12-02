@@ -80,11 +80,11 @@ class SpawnSafetyTests(unittest.TestCase):
   </world></sdf>"""
         out = spawn.apply_site(
             text,
-            {"lat": 33.37344, "lon": -111.93548, "elev_m": 332.0},
+            {"lat": 33.42, "lon": -111.94, "elev_m": 332.0},
             '    <model name="prop_building_0"></model>\n',
         )
-        self.assertIn("<latitude_deg>33.37344000</latitude_deg>", out)
-        self.assertIn("<longitude_deg>-111.93548000</longitude_deg>", out)
+        self.assertIn("<latitude_deg>33.42000000</latitude_deg>", out)
+        self.assertIn("<longitude_deg>-111.94000000</longitude_deg>", out)
         self.assertIn("<elevation>332.000</elevation>", out)
         self.assertNotIn("37.4593473", out)
         self.assertIn('name="prop_building_0"', out)

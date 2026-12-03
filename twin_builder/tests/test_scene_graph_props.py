@@ -88,6 +88,15 @@ class SceneGraphPropsTests(unittest.TestCase):
         models, _ = self.models(ents, osm_props=osm, include_unknown=True)
         self.assertIn("sg_unknown_3", models)
 
+    def test_wide_short_tree_leaves_room_under_the_crown(self):
+        models, man = self.models([ent(1, "tree", staircase(20, 20, 7.5))], heights={1: 4.9})
+        m = models["sg_tree_1"]
+        crown = next(v for v in m.iter("visual") if v.get("name") == "crown")
+        z = float(crown.find("pose").text.split()[2])
+        rv = float(crown.find(".//radii").text.split()[2])
+        self.assertGreaterEqual(z - rv, sg.CROWN_CLEARANCE - 1e-6)
+        self.assertEqual([c.get("name") for c in m.iter("collision")], ["trunk"])
+
     def test_solar_panel_sits_on_the_roof_below(self):
         ents = [ent(1, "house", rect(20, 20, 14, 10)), ent(2, "solar_panel", rect(21, 21, 3, 2))]
         _, man = self.models(ents, heights={1: 5.0})

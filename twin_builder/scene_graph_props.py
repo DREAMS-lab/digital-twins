@@ -56,6 +56,7 @@ COLORS = {
 DEFAULT_HEIGHT = {"house": 4.5, "building": 8.0}
 LIDAR_CATEGORIES = ("house", "building", "tree")
 FLAT = {"road": 0.02, "parking_lot": 0.025, "pavement": 0.03}
+CROWN_CLEARANCE = 2.2       # m under a tree crown: a rover's sensor mast passes
 
 
 # ---------------------------------------------------------------- fetch
@@ -278,16 +279,18 @@ def build_object(ent, ring, height, collide, roof_z=None):
         return _model(name, cx, cy, 0.0, 0.0, "".join(parts)), rec
     if cat == "tree":
         r = max(0.8, min(7.0, math.sqrt(abs(area(ring)) / math.pi)))
-        h = height or max(3.0, min(14.0, 2.0 * r + 2.0))
-        rv = max(0.8, min(r, 0.45 * h))
+        h = max(height or max(3.0, min(14.0, 2.0 * r + 2.0)), CROWN_CLEARANCE + 1.6)
+        # the crown's underside stays CROWN_CLEARANCE up, so a wide, short canopy is flattened rather than
+        # brought down to the ground
+        rv = max(0.8, min(r, 0.45 * h, (h - CROWN_CLEARANCE) / 2))
         trunk_r = max(0.12, min(0.4, 0.08 * r))
-        trunk_h = max(0.5, h - 1.6 * rv)
-        trunk = f"<cylinder><radius>{trunk_r:.3f}</radius><length>{trunk_h + rv * 0.3:.3f}</length></cylinder>"
+        trunk_h = h - 2 * rv
+        trunk = f"<cylinder><radius>{trunk_r:.3f}</radius><length>{trunk_h + rv:.3f}</length></cylinder>"
         crown = f"<ellipsoid><radii>{r:.3f} {r:.3f} {rv:.3f}</radii></ellipsoid>"
-        tpose, cpose = f"0 0 {(trunk_h + rv * 0.3) / 2:.3f} 0 0 0", f"0 0 {h - rv:.3f} 0 0 0"
+        tpose, cpose = f"0 0 {(trunk_h + rv) / 2:.3f} 0 0 0", f"0 0 {h - rv:.3f} 0 0 0"
         parts += [_visual("trunk", trunk, COLORS["trunk"], cat, tpose), _visual("crown", crown, COLORS["crown"], cat, cpose)]
         if collide:
-            parts += [_collision("trunk", trunk, tpose), _collision("crown", crown, cpose)]
+            parts.append(_collision("trunk", trunk, tpose))       # foliage is not rigid: only the trunk stops a vehicle
         rec["center"], rec["size"] = [round(cx, 3), round(cy, 3), h / 2], [2 * r, 2 * r, h]
         rec["height_source"] = "lidar" if height else "default"
         return _model(name, cx, cy, 0.0, 0.0, "".join(parts)), rec

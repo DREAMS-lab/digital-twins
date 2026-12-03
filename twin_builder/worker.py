@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import bake, capture, osm_buildings, rasters, satellite_ground, spawn, vlm_props
+from . import bake, capture, osm_buildings, rasters, satellite_ground, scene_graph_props, spawn, vlm_props
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
@@ -131,6 +131,19 @@ def _run_job(job_id):
             osm = osm_buildings.buildings_in_job(job)
             artifact["props"] = osm_buildings.merge_buildings(artifact.get("props") or [], osm)
             artifact["osm_buildings"] = len(osm)
+            set_status("baking", "Reading the DeepGIS scene graph for the patch")
+            try:
+                sg_xml, sg_objects = scene_graph_props.models_in_job(job, osm_props=osm)
+            except Exception:
+                sg_xml, sg_objects = "", []
+            if sg_xml:
+                # Scene-graph trees, cars, pools, roads ... replace the vision-model guesses of those classes.
+                artifact["props"] = [p for p in artifact["props"] if p.get("class") == "building"]
+                artifact["scene_models_xml"] = sg_xml
+                (JOB_ROOT / job_id).mkdir(parents=True, exist_ok=True)
+                (JOB_ROOT / job_id / "scene_graph_objects.json").write_text(
+                    json.dumps({"class_ids": scene_graph_props.CLASS_IDS, "objects": sg_objects}), encoding="utf-8")
+            artifact["scene_graph_objects"] = len(sg_objects)
             set_status("baking", "Fetching the satellite ground for the patch")
             ground = satellite_ground.fetch_ground(job, JOB_ROOT / job_id / "ground.jpg")
             if ground:

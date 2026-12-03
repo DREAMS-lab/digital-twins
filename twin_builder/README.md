@@ -44,12 +44,24 @@ new session.
    and is not the file Gazebo loads.
 2. **osm_buildings** — building ways in the patch, as boxes. These replace
    vision-model buildings.
-3. **vlm_props** — nadir photo to a JSON scene graph for the other classes.
-4. **satellite_ground** — one satellite export of the patch, mounted on the
+3. **scene_graph_props** — the DeepGIS world model's fused entities in the
+   patch (`/webclient/sampler/world/entities`), as labelled 3D shapes: houses
+   and buildings OSM lacks (polyline walls, lidar height when the entity has
+   one), trees (trunk and crown), shrubs and lawns, cars, pools, solar panels
+   on the roof below them, and flat roads, pavement and parking. Every visual
+   carries a `gz-sim-label-system` class id, so segmentation cameras see the
+   semantics. Objects at the spawn get no collision. The manifest
+   (`scene_graph_objects.json`) has the same centre/size/yaw records as a
+   mapper prior. For an existing world:
+   `python -m twin_builder.scene_graph_props --lat .. --lon .. --size 200 --osm --world in.sdf --out out.sdf`
+   (it also keeps clear of the world's own `prop_*` and `unk_*` boxes).
+4. **vlm_props** — nadir photo to a JSON scene graph for the other classes,
+   when the world model has nothing for the patch.
+5. **satellite_ground** — one satellite export of the patch, mounted on the
    ground plane.
-5. **spawn** — desktop, QGroundControl, MicroXRCEAgent, and
+6. **spawn** — desktop, QGroundControl, MicroXRCEAgent, and
    `gz_x500_gimbal`. `host_port` comes from the DeepGIS simulation registry.
-6. **enroll** — pose-agent env. Chase from the page still needs that callsign
+7. **enroll** — pose-agent env. Chase from the page still needs that callsign
    in the live pose stream.
 
 ## Run (dreamslab)

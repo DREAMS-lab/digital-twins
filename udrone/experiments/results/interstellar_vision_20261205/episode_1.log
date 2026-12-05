@@ -1,0 +1,12 @@
+views recording gz_wid=0x180000a hz=2.0
+IC {"ok": true, "sim_t": 5525.67, "latch": "attached", "boat_xyz": [-0.1173, -0.5377, -0.1397], "auv_xyz": [-0.1171, -0.5376, -0.1396], "boat_yaw": -2.8042935550586496, "auv_yaw": -2.8047697129970404, "phase": "idle"}
+SEND {"type": "dock", "id": "e01-dock-82f247", "action": "detach"}
+STEP dock ok=True why= sim_s=0.98
+SEND {"type": "swim", "id": "e01-swim-5ab083", "along_heading_m": 7.0, "relative_to": "heading", "depth_m": 1.8}
+STEP swim ok=True why= sim_s=10.17
+SEND {"type": "spin", "id": "e01-spin-73fce6", "yaw_rate_dps": 10.0, "direction": "ccw", "turns": 40.0}
+SEND {"type": "spin_dock", "id": "e01-spin-16777e", "direction": "ccw"}
+STEP spin_dock ok=False why=vehicle disarmed at t=101.0 s of thrust sim_s=102.16
+SEND {"type": "hold", "id": "e01-spin-73fce6-hold"}
+SPIN_DONE {"type": "spin_done", "id": "e01-spin-73fce6", "failed": null, "held": true, "turns": 2.808759720852048, "turns_cmd": 40.0, "direction": "ccw", "yaw_rate_cmd_dps": 10.0, "mean_yaw_rate_dps": 9.926894752667696, "drift_m": 2.701368530030579e-05, "elapsed_s": 102.9960000000001, "t_wall": 1796508247.670355}
+EPISODE_DONE 1 incomplete latched=False rows=1450

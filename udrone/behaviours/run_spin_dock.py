@@ -6,12 +6,19 @@ boat's heading, then slides that circle under the nest while it rises and
 latches as it passes through the weld gate. A pass that does not latch comes
 round again one boat turn later. Geometry and stages: spin_dock_geom.
 
-The boat pose and yaw rate are the simulator's (Gazebo pose stream), and so
-is the hull's position relative to the boat: the guide works on the Gazebo
-poses of both, and its reference is handed to the controller shifted by the
-estimator's offset from Gazebo, so that offset (up to 0.19 m in the first
-flights) does not move the pass. No camera is used. Coral command type
-``spin_dock``; the boat side is ``spin``.
+Guidance (UDRONE_SPINDOCK_VISION, default 1):
+  vision  The boat's pose and yaw rate are the up camera's (spin_vision: the
+          pontoon outline and decoded tags, tracked at a constant yaw rate).
+          The hull flies in its estimator's frame with its depth from the
+          pressure sensor (Gazebo's depth stands in for it); the boat's
+          telemetry (Gazebo's boat pose stands in for it) is used only to get
+          under the boat and to tell which way round the outline is. The
+          matched stages need a camera track. Gazebo is read otherwise only
+          to grade: the camera's error and the true weld gate at each ATTACH.
+  gazebo  The guide works on the Gazebo poses of both vehicles, as first flown.
+With UDRONE_SPINDOCK_QP (default 1) the matched stages fly a receding-horizon
+plan (spin_dock_qp, OSQP) that keeps the boat in the up camera's view.
+Coral command type ``spin_dock``; the boat side is ``spin``.
 If the latch is already attached the behaviour reports landed.
 """
 from __future__ import annotations
@@ -22,21 +29,41 @@ import os
 import subprocess
 import sys
 import time
+from collections import Counter, deque
 
 sys.path.insert(0, os.environ.get("UDRONE_SRC", "/root/udrone_boat/src"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import numpy as np
 import rclpy
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import CameraInfo, Image
 
 from patterns import world_offset_to_path
-from spin_dock_geom import SpinDockGuide, SpinDockParams, preview
+from rendezvous_geom import boat_yaw, cone_state
+from spin_dock_geom import SpinDockGuide, SpinDockParams, YawRate, preview, wrap_pi
+from spin_vision import VisionBoat, quat_matrix
 from track_geom import BaselineVelocity
 from udrone_sinusoidal_controller import UdroneHelixController, spin_until_done
+
+try:
+    from apriltag_msgs.msg import AprilTagDetectionArray
+except ImportError:
+    AprilTagDetectionArray = None
+try:
+    from spin_dock_qp import SpinDockQP
+except ImportError:
+    SpinDockQP = None
 
 DOCK_TOPIC = "/udrone_dock/command"
 ATTACH_RETRY_S = 1.5
 DEPTH_I_PASS_N = 0.8        # cap on the learned depth trim while under the boat
 VERDICT_PATH = os.environ.get("UDRONE_SPINDOCK_VERDICT", "/tmp/coral_spin_dock_verdict.json")
+IMAGE_TOPIC = os.environ.get("UDRONE_SPINDOCK_IMAGE", "/xudrone/camera_up/image")
+INFO_TOPIC = os.environ.get("UDRONE_SPINDOCK_INFO", "/xudrone/camera_up/camera_info")
+DET_TOPIC = os.environ.get("UDRONE_SPINDOCK_DET", "/xudrone/detections_up")
+FRAME_LAG_S = 0.1           # an up-camera frame shows the poses this much before its stamp
+POSE_MATCH_S = 0.15
 
 
 def _env(name, default):
@@ -64,9 +91,39 @@ def params_from_env() -> SpinDockParams:
     )
 
 
+def _q(v):
+    v = sorted(v)
+    if not v:
+        return None
+    return {"median": round(v[len(v) // 2], 3), "p90": round(v[min(len(v) - 1, int(0.9 * len(v)))], 3),
+            "n": len(v)}
+
+
 class UdroneSpinDock(UdroneHelixController):
     def __init__(self, **kwargs):
         self.guide = SpinDockGuide(params_from_env())
+        self.vision = VisionBoat() if _env("UDRONE_SPINDOCK_VISION", 1) else None
+        self.guide.vision_required = self.vision is not None
+        qp_note = "off"
+        if _env("UDRONE_SPINDOCK_QP", 1):
+            if SpinDockQP is None:
+                qp_note = "unavailable (no osqp)"
+            else:
+                try:
+                    self.guide.qp = SpinDockQP(view=self.vision is not None)
+                    qp_note = "on"
+                except RuntimeError as ex:
+                    qp_note = f"unavailable ({ex})"
+        self._pose_buf = deque(maxlen=400)   # (sim_t, nav position, attitude matrix)
+        self._gz_last = None
+        self._truth_rate = YawRate()
+        self._vis_kinds = Counter()
+        self._vis_err = {"pos": [], "yaw": [], "omega": []}
+        self._track_ticks = Counter()
+        self._stage_ticks = Counter()
+        self._locked_prev = False
+        self._attach_truth = None
+        self._attach_truths = []
         p = self.guide.p
         self.hud_task = "interstellar dock"
         kwargs.setdefault("duration_s", p.budget_s + 30.0)
@@ -90,11 +147,56 @@ class UdroneSpinDock(UdroneHelixController):
         self._attach_n = 0
         self._attach_cone = None
         self._log_t = 0.0
+        if self.vision is not None:
+            self.create_subscription(Image, IMAGE_TOPIC, self._on_image, qos_profile_sensor_data)
+            self.create_subscription(CameraInfo, INFO_TOPIC, self._on_info, qos_profile_sensor_data)
+            if AprilTagDetectionArray is not None:
+                self.create_subscription(AprilTagDetectionArray, DET_TOPIC, self._on_tags,
+                                         qos_profile_sensor_data)
         self.get_logger().info(
             f"spin dock: circle r={p.radius_m:g} m, match {p.below_entry_m:g} m below the nest, "
             f"pass {p.below_end_m:g} m below, slide over {p.slide_turns:g} turn, "
-            f"budget={p.budget_s:g}s"
+            f"budget={p.budget_s:g}s, guidance={'vision' if self.vision else 'gazebo'}, qp={qp_note}"
         )
+        print(f"SPINDOCK_GUIDANCE {'vision' if self.vision else 'gazebo'} qp={qp_note}", flush=True)
+
+    # ---- camera ------------------------------------------------------------
+    def _pose_at(self, t):
+        best = None
+        for rec in reversed(self._pose_buf):
+            d = abs(rec[0] - t)
+            if best is None or d < best[0]:
+                best = (d, rec)
+            elif d > best[0]:
+                break
+        return best[1] if best is not None and best[0] <= POSE_MATCH_S else None
+
+    def _on_info(self, m):
+        self.vision.cam.set_intrinsics(list(m.k))
+
+    def _on_image(self, m):
+        t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+        rec = self._pose_at(t - FRAME_LAG_S)
+        if rec is None or m.encoding not in ("rgb8", "bgr8"):
+            return
+        a = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * 3]
+        a = a.reshape(m.height, m.width, 3)
+        if m.encoding == "rgb8":
+            a = a[:, :, ::-1]
+        self._vis_kinds["frames"] += 1
+        k = self.vision.frame(t, a, rec[1], rec[2])
+        if k:
+            self._vis_kinds[k] += 1
+
+    def _on_tags(self, m):
+        t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+        rec = self._pose_at(t - FRAME_LAG_S)
+        if rec is None or not m.detections:
+            return
+        dets = [(int(d.id), [[float(c.x), float(c.y)] for c in d.corners]) for d in m.detections]
+        k = self.vision.tags(t, dets, rec[1], rec[2])
+        if k:
+            self._vis_kinds["tag_" + k] += 1
 
     def _request_attach(self, cone):
         """Send ATTACH without blocking the control loop; retry while still in the gate."""
@@ -115,13 +217,23 @@ class UdroneSpinDock(UdroneHelixController):
             print(f"SPINDOCK_ATTACH failed {ex}", flush=True)
             return
         g = self.guide.out or {}
+        if self._gz_last is not None:
+            ga, gb = self._gz_last
+            tc = cone_state(ga[0], ga[1], gb[0], gb[1])
+            self._attach_truth = {
+                "range_m": round(tc["range"], 3), "lateral_m": round(tc["lateral"], 3),
+                "yaw_deg": round(math.degrees(tc["yaw"]), 1), "tilt_deg": round(math.degrees(tc["tilt"]), 1),
+                "weld": bool(tc["weld"]),
+            }
+            self._attach_truths.append(self._attach_truth)
         self._attach_cone = {
             "range_m": cone["range"], "lateral_m": cone["lateral"],
             "yaw_deg": math.degrees(cone["yaw"]), "tilt_deg": math.degrees(cone["tilt"]),
             "omega_dps": math.degrees(g.get("omega", 0.0)),
         }
         print(
-            f"SPINDOCK_ATTACH try={self._attach_n} range={cone['range']:.2f} "
+            f"SPINDOCK_ATTACH try={self._attach_n} truth_weld="
+            f"{None if self._attach_truth is None else self._attach_truth['weld']} range={cone['range']:.2f} "
             f"lateral={cone['lateral']:.2f} yaw={math.degrees(cone['yaw']):+.0f}deg "
             f"tilt={math.degrees(cone['tilt']):.0f}deg "
             f"omega={math.degrees(g.get('omega', 0.0)):+.1f}deg/s",
@@ -137,6 +249,8 @@ class UdroneSpinDock(UdroneHelixController):
                     flush=True,
                 )
             self._landed = True
+        elif boat is not None and self.vision is not None:
+            self._control_vision(tm, auv, boat)
         elif boat is not None:
             self._boat = boat
             boat_v = self._boat_vel.update(tm, boat[0][0], boat[0][1])
@@ -175,6 +289,84 @@ class UdroneSpinDock(UdroneHelixController):
                     flush=True,
                 )
         return UdroneHelixController._control(self, tm, auv, boat)
+
+    def _control_vision(self, tm, auv, boat):
+        """One tick on the camera's boat (or the boat's telemetry before the camera has it)."""
+        fresh, sim_t, (gz_auv, gz_boat) = self.gz.read(self.gz_model, self.boat_model)
+        if not fresh or gz_auv is None or sim_t is None:
+            return
+        # Pressure depth (Gazebo's stands in); the horizontal is the estimator's own.
+        nav = (float(auv[0][0]), float(auv[0][1]), float(gz_auv[0][2]))
+        self._pose_buf.append((float(sim_t), nav, quat_matrix(auv[1])))
+        if gz_boat is not None:
+            self._gz_last = (gz_auv, gz_boat)
+            if self.vision.boat_z is None:
+                self.vision.boat_z = float(gz_boat[0][2])
+        self.vision.hint(sim_t, boat[0][0], boat[0][1], boat_yaw(boat[1]))
+        vp = self.vision.pose(sim_t)
+        if vp is not None:
+            b_pos, b_q, omega = vp
+            boat_v = (0.0, 0.0, 0.0)
+        else:
+            b_pos, b_q, omega = boat[0], boat[1], None
+            boat_v = self._boat_vel.update(tm, boat[0][0], boat[0][1])
+        if bool(vp) != self._locked_prev:
+            self._locked_prev = bool(vp)
+            sig = self.vision.trk.sigma()
+            print(f"SPINDOCK_VISION {'LOCK' if vp else 'LOST'} stage={self.guide.stage} "
+                  f"frames={self._vis_kinds['frames']} acquired={self.vision.acquired}"
+                  + (f" sig_pos={sig[0]:.2f} sig_yaw={math.degrees(sig[1]):.1f}deg" if sig else ""),
+                  flush=True)
+        self._boat = (b_pos, b_q)
+        self._est_off = (0.0, 0.0, float(auv[0][2]) - nav[2])
+        self._est_off_max = max(self._est_off_max, abs(self._est_off[2]))
+        g = self.guide.step(tm, nav, auv[1], self.vel, b_pos, b_q, boat_v, omega=omega,
+                            vision=vp is not None)
+        stage = g["stage"]
+        self._stage_ticks[stage] += 1
+        if vp is not None:
+            self._track_ticks[stage] += 1
+        # Grade the camera against Gazebo: the boat relative to the hull, heading, yaw rate.
+        if gz_boat is not None:
+            true_rate = self._truth_rate.update(sim_t, boat_yaw(gz_boat[1]))
+            if vp is not None and stage in ("match", "close", "orbit"):
+                rel_v = (b_pos[0] - nav[0], b_pos[1] - nav[1])
+                rel_t = (gz_boat[0][0] - gz_auv[0][0], gz_boat[0][1] - gz_auv[0][1])
+                self._vis_err["pos"].append(math.hypot(rel_v[0] - rel_t[0], rel_v[1] - rel_t[1]))
+                self._vis_err["yaw"].append(abs(math.degrees(wrap_pi(boat_yaw(b_q) - boat_yaw(gz_boat[1])))))
+                self._vis_err["omega"].append(abs(math.degrees(omega - true_rate)))
+        for line in g["events"]:
+            print(line, flush=True)
+        self._des = tuple(g["point"][i] + self._est_off[i] for i in range(3))
+        self._vel, self._acc = g["vel"], g["acc"]
+        self.yaw_hold = g["yaw_hold"]
+        self.pitch_limit = g["pitch_limit"]
+        if stage in ("close", "orbit"):
+            self.depth_i = max(-DEPTH_I_PASS_N, min(DEPTH_I_PASS_N, self.depth_i))
+        if g["attach"]:
+            self._request_attach(g["cone"])
+        if self.guide.failed and not self.failed:
+            self._fail(self.guide.failed)
+        if time.time() >= self._log_t:
+            self._log_t = time.time() + 2.0
+            c = g["cone"]
+            age = self.vision.trk.age(sim_t)
+            qp = g.get("qp") or {}
+            err = ""
+            if self._vis_err["pos"]:
+                err = (f" cam_err=({self._vis_err['pos'][-1]:.2f}m,{self._vis_err['yaw'][-1]:.1f}deg,"
+                       f"{self._vis_err['omega'][-1]:.1f}dps)")
+            print(
+                f"SPINDOCK {stage} omega={math.degrees(g['omega']):+.1f}deg/s "
+                f"slide={g['slide']:.2f} below={g['below_hull']:.2f}/{g['below']:.2f} "
+                f"err={g['err']:.2f} range={c['range']:.2f} lateral={c['lateral']:.2f} "
+                f"yaw={math.degrees(g['yaw_rel']):+.0f}deg passes={self.guide.passes} "
+                f"z_trim={g['z_trim']:+.2f} est_off_z={self._est_off[2]:+.2f} "
+                f"cam={'track' if vp else 'none'} age={'-' if age is None else f'{age:.1f}'}s "
+                f"kinds={dict(self._vis_kinds)}"
+                + (f" qp_slack={qp['slack']:.2f} qp_ms={qp['ms']:.1f}" if qp else "") + err,
+                flush=True,
+            )
 
     def _helix(self, tm: float):
         if self._des is None or self.anchor is None:
@@ -215,6 +407,14 @@ class UdroneSpinDock(UdroneHelixController):
             "label": "matched spin" if stage in ("approach", "match") else "pass",
         })
         out["markers"].append({"pos": c["nest"], "label": "nest", "color": color, "shape": "circle"})
+        if self.vision is not None:
+            out["lines"].append(
+                f"camera {'TRACK' if g.get('vision') else 'no track'}  "
+                f"frames {self._vis_kinds['frames']}  pontoon fits {self._vis_kinds['P']}  "
+                f"tags {self._vis_kinds['tag_T'] + self._vis_kinds['tag_A']}"
+                + (f"  qp slack {g['qp']['slack']:.2f}" if g.get("qp") else ""))
+        if g.get("qp_plan"):
+            out["paths"].append({"pts": g["qp_plan"], "color": (255, 160, 0), "width": 2, "label": "plan"})
         if self._des is not None:
             out["markers"].append({"pos": self._des, "label": "goal", "color": (0, 200, 255)})
         return out
@@ -234,6 +434,18 @@ class UdroneSpinDock(UdroneHelixController):
             "z_trim_m": round(g._z_trim, 3), "est_off_max_m": round(self._est_off_max, 3),
             "radius_m": g.p.radius_m, "below_entry_m": g.p.below_entry_m,
             "below_end_m": g.p.below_end_m, "slide_turns": g.p.slide_turns,
+            "guidance": "vision" if self.vision is not None else "gazebo",
+            "qp": None if g.qp is None else dict(g.qp.stats, nominal_resets=g.nominal_resets),
+            "attach_truth": self._attach_truth, "attach_truths": self._attach_truths,
+            "vision": None if self.vision is None else {
+                "kinds": dict(self._vis_kinds), "acquired": self.vision.acquired,
+                "reanchored": self.vision.reanchored, "near_frames": self.vision.near,
+                "tracker_counts": dict(self.vision.trk.counts),
+                "track_frac": {s: round(self._track_ticks[s] / n, 3)
+                               for s, n in self._stage_ticks.items() if n},
+                "err_pos_m": _q(self._vis_err["pos"]), "err_yaw_deg": _q(self._vis_err["yaw"]),
+                "err_omega_dps": _q(self._vis_err["omega"]),
+            },
         }
 
 

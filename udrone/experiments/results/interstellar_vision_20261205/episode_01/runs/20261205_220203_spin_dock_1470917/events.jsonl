@@ -1,0 +1,21 @@
+{"wall": 1796508123.25, "kind": "start", "skill": "spin_dock", "pid": 1470917, "model": "xudrone_1", "how": "BATON_TAKEN", "anchor": [-6.4574, -1.8581, -0.9774], "power": 1.0}
+{"wall": 1796508124.046, "kind": "odom_reject", "t": 0.48, "dist": 0.5034, "rejects": 1}
+{"wall": 1796508126.746, "kind": "odom_reject", "t": 2.902, "dist": 0.6157, "rejects": 40}
+{"wall": 1796508128.746, "kind": "odom_reject", "t": 4.634, "dist": 0.6922, "rejects": 80}
+{"wall": 1796508138.197, "kind": "odom_reject", "t": 12.384, "dist": 0.5306, "rejects": 120}
+{"wall": 1796508143.497, "kind": "odom_reject", "t": 16.916, "dist": 0.6522, "rejects": 160}
+{"wall": 1796508150.697, "kind": "odom_reject", "t": 22.814, "dist": 0.5015, "rejects": 200}
+{"wall": 1796508156.296, "kind": "odom_reject", "t": 27.362, "dist": 0.5169, "rejects": 240}
+{"wall": 1796508166.147, "kind": "odom_reject", "t": 35.362, "dist": 0.5405, "rejects": 280}
+{"wall": 1796508180.896, "kind": "odom_reject", "t": 47.802, "dist": 0.5313, "rejects": 320}
+{"wall": 1796508185.846, "kind": "odom_reject", "t": 51.806, "dist": 0.5655, "rejects": 360}
+{"wall": 1796508191.296, "kind": "odom_reject", "t": 56.248, "dist": 0.5392, "rejects": 400}
+{"wall": 1796508200.247, "kind": "odom_reject", "t": 63.762, "dist": 0.5825, "rejects": 440}
+{"wall": 1796508218.346, "kind": "odom_reject", "t": 78.146, "dist": 0.5007, "rejects": 480}
+{"wall": 1796508224.598, "kind": "odom_reject", "t": 82.98, "dist": 0.6772, "rejects": 520}
+{"wall": 1796508230.396, "kind": "odom_reject", "t": 87.498, "dist": 0.6556, "rejects": 560}
+{"wall": 1796508246.897, "kind": "fail", "t": 100.762, "why": "lost the matched spin 4 times (lost the reference (1.8 m))"}
+{"wall": 1796508246.964, "kind": "done", "t": 100.816, "pos": [2.8911, -0.667, -1.0213], "failed": "lost the matched spin 4 times (lost the reference (1.8 m))"}
+{"wall": 1796508246.964, "kind": "handoff", "t": 100.816, "hold": [2.8911, -0.667, -1.0213], "yaw": 1.6423}
+{"wall": 1796508247.05, "kind": "fail", "t": 100.898, "why": "vehicle disarmed at t=101.0 s of thrust"}
+{"wall": 1796508247.153, "kind": "end", "outcome": "fail"}

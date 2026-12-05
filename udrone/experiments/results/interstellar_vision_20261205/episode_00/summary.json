@@ -1,0 +1,318 @@
+{
+  "id": "episode-00",
+  "episode": 0,
+  "sentence": "otter_k spin in place at 10 deg/s and xudrone undock, swim 7 m ahead and down to 1.8 m, match the spin under otter_k, and dock while losing depth slowly",
+  "spin": {
+    "yaw_rate_dps": 10.0,
+    "direction": "ccw",
+    "turns": 40.0
+  },
+  "registry": {
+    "skills_sha256": "70de98cf49c9f904c77308e5c7d430f394ee570c285ef16ed3c98cbbbc76f0f9",
+    "theta_space_sha256": "050ddd4e5276ba0af7e91a50b92e2da885d0de2088c22a1553e79732c5a9d7fc",
+    "incumbent_version": 2,
+    "incumbent_theta_sha256": "b684c7580eaf52152e5e93302bd03f0ba7c378c026e599ba1252dc5992d49e27",
+    "mission_id": "interstellar_docking",
+    "mission_sha256": "8586b2c771c1da80de20577d1ed6c30130169ec221d9d454a0a77a80977e583f"
+  },
+  "started_wall": 1796507805.699813,
+  "ic": {
+    "ok": true,
+    "sim_t": 5272.794,
+    "latch": "attached",
+    "boat_xyz": [
+      -0.1156,
+      -0.5411,
+      -0.1397
+    ],
+    "auv_xyz": [
+      -0.1159,
+      -0.5409,
+      -0.1396
+    ],
+    "boat_yaw": 2.860287519052036,
+    "auv_yaw": 2.8600725757433882,
+    "phase": "idle"
+  },
+  "steps": [
+    {
+      "type": "dock",
+      "id": "e00-dock-f9c2e6",
+      "ok": true,
+      "why": "",
+      "wall_s": 1.15,
+      "sim_s": 0.93,
+      "auv_xyz_end": [
+        -0.1159,
+        -0.5409,
+        -0.1396
+      ],
+      "boat_xyz_end": [
+        -0.1156,
+        -0.5411,
+        -0.1397
+      ],
+      "event": {
+        "type": "dock_done",
+        "id": "e00-dock-f9c2e6",
+        "state": "detached",
+        "action": "detach",
+        "sends": 1,
+        "t_wall": 1796507810.0193768
+      }
+    },
+    {
+      "type": "swim",
+      "id": "e00-swim-26d1f3",
+      "ok": true,
+      "why": "",
+      "wall_s": 13.25,
+      "sim_s": 9.5,
+      "auv_xyz_end": [
+        -6.8788,
+        1.468,
+        -2.0065
+      ],
+      "boat_xyz_end": [
+        -0.1156,
+        -0.5411,
+        -0.1399
+      ],
+      "event": {
+        "type": "swim_done",
+        "id": "e00-swim-26d1f3",
+        "failed": null,
+        "tag_detected": false,
+        "north_m": 0.0,
+        "east_m": 0.0,
+        "relative_to": "heading",
+        "speed_mps": 6.190618123468183,
+        "arrive_m": 0.35,
+        "along_heading_m": 7.0,
+        "depth_m": -1.8,
+        "t_wall": 1796507823.2657855
+      }
+    },
+    {
+      "type": "spin",
+      "id": "e00-spin-3aaf53",
+      "ok": true,
+      "why": "started",
+      "wall_s": 0.0,
+      "event": null
+    },
+    {
+      "type": "spin_dock",
+      "id": "e00-spin-bb3fcb",
+      "ok": true,
+      "why": "",
+      "wall_s": 131.6,
+      "sim_s": 104.5,
+      "auv_xyz_end": [
+        -0.1156,
+        -0.5407,
+        -0.1395
+      ],
+      "boat_xyz_end": [
+        -0.1158,
+        -0.5406,
+        -0.1396
+      ],
+      "event": {
+        "type": "spin_dock_done",
+        "id": "e00-spin-bb3fcb",
+        "failed": null,
+        "tag_detected": false,
+        "radius_m": 1.2,
+        "below_m": 1.0,
+        "pass_below_m": 0.3,
+        "slide_turns": 0.6,
+        "match_s": 6.0,
+        "direction": "ccw",
+        "wait_spin_s": 90.0,
+        "max_passes": 5,
+        "budget_s": 300.0,
+        "why": "latched under spinning otter_k",
+        "turns_matched": 2.011,
+        "passes_missed": 1,
+        "pass_miss_m": [
+          0.701
+        ],
+        "goarounds": 1,
+        "attach_tries": 5,
+        "matched_s": 30.789999999999964,
+        "close_s": 75.8760000000002,
+        "attach_s": 95.97200000000066,
+        "attach": {
+          "range_m": 0.30759156707678065,
+          "lateral_m": 0.2638767043114219,
+          "yaw_deg": 13.795268749868656,
+          "tilt_deg": 14.16620209878549,
+          "omega_dps": 2.3117379447768793
+        },
+        "t_wall": 1796507955.86655
+      }
+    }
+  ],
+  "spin_id": "e00-spin-3aaf53",
+  "spin_dock_verdict": {
+    "pass": true,
+    "why": "latched under spinning otter_k",
+    "stage": "orbit",
+    "turns_matched": 2.011,
+    "passes_missed": 1,
+    "pass_miss_m": [
+      0.701
+    ],
+    "goarounds": 1,
+    "attach_tries": 5,
+    "matched_s": 30.789999999999964,
+    "close_s": 75.8760000000002,
+    "attach_s": 95.97200000000066,
+    "attach": {
+      "range_m": 0.30759156707678065,
+      "lateral_m": 0.2638767043114219,
+      "yaw_deg": 13.795268749868656,
+      "tilt_deg": 14.16620209878549,
+      "omega_dps": 2.3117379447768793
+    },
+    "z_trim_m": 0.049,
+    "est_off_max_m": 0.274,
+    "radius_m": 1.2,
+    "below_entry_m": 1.0,
+    "below_end_m": 0.3,
+    "slide_turns": 0.6,
+    "guidance": "vision",
+    "qp": {
+      "solves": 2082,
+      "fails": 200,
+      "ms_max": 20.041670999489725,
+      "slack_max": 0.5596041471193728
+    },
+    "attach_truth": {
+      "range_m": 0.177,
+      "lateral_m": 0.081,
+      "yaw_deg": 24.9,
+      "tilt_deg": 25.2,
+      "weld": true
+    },
+    "vision": {
+      "kinds": {
+        "frames": 900,
+        "A": 1,
+        "tag_T": 42,
+        "P": 601
+      },
+      "acquired": 1,
+      "track_frac": {
+        "approach": 0.142,
+        "match": 1.0,
+        "close": 1.0,
+        "orbit": 1.0
+      },
+      "err_pos_m": {
+        "median": 0.135,
+        "p90": 0.36,
+        "n": 2082
+      },
+      "err_yaw_deg": {
+        "median": 56.957,
+        "p90": 89.558,
+        "n": 2082
+      },
+      "err_omega_dps": {
+        "median": 1.703,
+        "p90": 6.691,
+        "n": 2082
+      }
+    }
+  },
+  "chain_complete": true,
+  "latched": true,
+  "mission_s": 147.0,
+  "latched_through_spin": true,
+  "turns_latched": 0.175,
+  "spin_done": {
+    "type": "spin_done",
+    "id": "e00-spin-3aaf53",
+    "failed": null,
+    "held": true,
+    "turns": 3.0712352984521916,
+    "turns_cmd": 40.0,
+    "direction": "ccw",
+    "yaw_rate_cmd_dps": 10.0,
+    "mean_yaw_rate_dps": 9.93088101965968,
+    "drift_m": 0.0037006742596136775,
+    "elapsed_s": 112.41600000000017,
+    "t_wall": 1796507963.991696
+  },
+  "result": "complete",
+  "ended_wall": 1796507966.0688095,
+  "duration_s": 160.37,
+  "state_rows": 1598,
+  "views": {
+    "frames": 112,
+    "gz_ok": 112,
+    "hud_ok": 112,
+    "gz_window": "0x180000a",
+    "dir": "/root/log/campaigns/interstellar_vision_20261205/episode_00/views"
+  },
+  "runs": [
+    "20261205_215706_spin_dock_1466779",
+    "20261205_215653_swim_1466025",
+    "20261205_215703_hold_1466362"
+  ],
+  "final": {
+    "sim_t": 5398.252,
+    "latch": "attached",
+    "boat_xyz": [
+      -0.1173,
+      -0.5377,
+      -0.1397
+    ],
+    "auv_xyz": [
+      -0.1171,
+      -0.5376,
+      -0.1396
+    ],
+    "boat_yaw": -2.81358108733559,
+    "status": {
+      "busy": false,
+      "phase": "idle",
+      "latch": "attached",
+      "active_id": null,
+      "boat": {
+        "x": -0.11725002596676622,
+        "y": -0.5377257157180471,
+        "z": -0.13973456450284227,
+        "yaw": -2.8311400139553538
+      },
+      "auv": {
+        "x": -0.1170774576382628,
+        "y": -0.5376246900849307,
+        "z": -0.13961520344936482,
+        "yaw": -2.8316161713896713
+      },
+      "auv_model": "xudrone_1",
+      "auv_holding": false,
+      "lanes": {
+        "otter_k": null,
+        "xudrone": null
+      },
+      "sim_t": 5397.32,
+      "last_event": "aborted",
+      "last_detection": {
+        "label": "apriltag 0",
+        "id": 0,
+        "n": -2.47,
+        "e": 8.42,
+        "alt_m": -12.8,
+        "conf": 1.0,
+        "samples": 8,
+        "source": "tracks"
+      }
+    }
+  },
+  "boat_turns": 3.097,
+  "boat_drift_m": 0.004
+}

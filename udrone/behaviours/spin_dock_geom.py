@@ -27,7 +27,11 @@ circle is sway drag: it flies the circle with its nose turned inward (about
 hull's place on the circle is put that angle behind the beam so that the nose
 still lies along the boat, which is what the latch needs.
 
-The boat pose and yaw rate come from the simulator, not from a camera.
+The boat pose and yaw rate are whatever the caller passes: Gazebo's, or the
+up camera's track (spin_vision) with vision_required, which then also keeps
+the hull out of the matched stages while the camera has no track. With qp set
+(spin_dock_qp), the matched stages fly a receding-horizon plan onto the
+reference instead of the reference itself.
 """
 from __future__ import annotations
 
@@ -108,6 +112,18 @@ FAR_MPS = 0.15              # reference speed toward a far station (plus the pos
 CARROT_M = 1.0
 LOST_M = 1.8                        # this far off the reference: go around
 BIAS_MAX_M = 0.6
+QP_CEIL_ABOVE_M = 0.25      # the plan may rise this far above the reference depth...
+QP_CEIL_MIN_M = 0.15        # ...but never closer than this below the nest
+QP_VIEW_Z_M = 0.14          # height above the nest kept in the up camera's view (pontoon axes)
+# Slide over which the view term fades out: the end of the close comes up the
+# keel line under the boat, where the camera sees it anyway.
+QP_VIEW_FADE = (0.5, 0.8)
+# The QP plans from where its own last plan put the hull now (tube MPC), not
+# from the measured hull: the controller's position loop and the depth trim
+# then see, and take out, the steady pulls (buoyancy, drag) the plan's model
+# lacks. Planned from the measured hull, each plan point sits a lead step
+# from the hull, and those pulls carried it 1-2 m off the circle in Gazebo.
+QP_NOMINAL_RESET_M = 0.4    # hull this far off its nominal: plan from the hull again
 
 
 class YawRate:
@@ -240,6 +256,8 @@ class SpinDockGuide:
     goarounds: int = 0
     passes: int = 0
     failed: str = ""
+    qp: object = None              # spin_dock_qp.SpinDockQP, or None for the plain reference
+    vision_required: bool = False   # boat pose is the camera's: no matched stage without it
 
     def __post_init__(self):
         self.yaw_rate = YawRate()
@@ -259,6 +277,9 @@ class SpinDockGuide:
         self._bias = (0.0, 0.0)
         self._z_trim = 0.0          # m, commanded depth above the reference (learned)
         self._lap = None            # closest point of the current lap
+        self._seen_wait_tm = None
+        self._nominal = None        # (tm, plan positions, plan velocities) of the last QP plan
+        self.nominal_resets = 0
         self._pass_turn = None      # boat's unwrapped yaw at the next pass under the nest
         self.matched_turn0 = None   # boat's unwrapped yaw when the spin was matched
         self.stats = {"matched_s": None, "close_s": None, "attach_s": None, "pass_miss_m": []}
@@ -275,6 +296,24 @@ class SpinDockGuide:
         self._lap = self._pass_turn = None
         self._bias = (0.0, 0.0)
         self._yaw_out = None
+        self._nominal = None
+
+    def _plan_start(self, tm, auv_pos, auv_vel):
+        """Where the last plan has the hull now, or the hull itself if it is too far off that."""
+        nom = self._nominal
+        if nom is not None:
+            t0, ps, vs = nom
+            f = (tm - t0) / self.qp.dt
+            if 0.0 <= f < len(ps) - 1:
+                i = int(f)
+                a = f - i
+                p = tuple(ps[i][j] + a * (ps[i + 1][j] - ps[i][j]) for j in range(3))
+                v = tuple(vs[i][j] + a * (vs[i + 1][j] - vs[i][j]) for j in range(3))
+                if math.dist(p, auv_pos) <= QP_NOMINAL_RESET_M:
+                    return p, v
+        if nom is not None:
+            self.nominal_resets += 1
+        return tuple(auv_pos), tuple(auv_vel)
 
     def turns_matched(self) -> float:
         """Turns the boat has made since the hull matched its spin."""
@@ -291,8 +330,49 @@ class SpinDockGuide:
         return s, ds * abs(self.omega) / span
 
     # ---- one tick --------------------------------------------------------
-    def step(self, tm, auv_pos, auv_q, auv_vel, boat_pos, boat_q, boat_vel=(0.0, 0.0, 0.0)):
+    def _slide_at(self, sign, dturn):
+        """Slide value the boat's turn will have given after turning another dturn rad."""
+        if self._slide_turn0 is None:
+            return 0.0
+        span = 2.0 * math.pi * self.p.slide_turns
+        return smoothstep(sign * (self.yaw_rate.turned + dturn - self._slide_turn0) / span)[0]
+
+    def _plan(self, tm, auv_pos, auv_vel, boat_pos, boat_vel, yaw_st, omega_ff, sign, aft_dot, sliding):
+        """Run the QP over the reference carried forward at the boat's yaw rate."""
+        p, qp = self.p, self.qp
+        refs, heads, ceils = [], [], []
+        nest_z = float(boat_pos[2])
+        for k in range(qp.n + 1):
+            tau = k * qp.dt
+            dturn = omega_ff * tau
+            s = self._slide_at(sign, dturn) if sliding else 0.0
+            s2 = self._slide_at(sign, dturn + omega_ff * 0.05) if sliding else 0.0
+            s_dot = (s2 - s) / 0.05
+            below = p.below_entry_m + (p.below_end_m - p.below_entry_m) * s
+            below_dot = (p.below_end_m - p.below_entry_m) * s_dot
+            pt, vl, _acc = reference(
+                boat_pos, boat_vel, yaw_st + dturn, omega_ff, sign, self._aft, aft_dot, p.radius_m,
+                s, s_dot, self._theta_end, below, below_dot, self._bias,
+            )
+            refs.append(((pt[0], pt[1], pt[2] + self._z_trim), vl))
+            heads.append(yaw_st + dturn)
+            ceils.append(nest_z - max(QP_CEIL_MIN_M, below - QP_CEIL_ABOVE_M) + self._z_trim)
+        s_now = self._slide_at(sign, 0.0) if sliding else 0.0
+        a, b = QP_VIEW_FADE
+        view_w = 1.0 - max(0.0, min(1.0, (s_now - a) / (b - a)))
+        p0, v0 = self._plan_start(tm, auv_pos, auv_vel)
+        plan = qp.solve(p0, v0, refs, (float(boat_pos[0]), float(boat_pos[1])),
+                        nest_z + QP_VIEW_Z_M, heads, ceils, view_weight=view_w)
+        self._nominal = None if plan is None else (tm, plan["plan"], plan["vplan"])
+        return plan
+
+    def step(self, tm, auv_pos, auv_q, auv_vel, boat_pos, boat_q, boat_vel=(0.0, 0.0, 0.0),
+             omega=None, vision=True):
         """Reference for this tick.
+
+        omega: the boat's yaw rate if the caller measures it (the camera's
+        tracker); otherwise it is differenced from boat_q. vision: whether
+        boat_pos/boat_q are a live camera track (see vision_required).
 
         Returns a dict: point, vel, acc (world), yaw_hold (None = nose free),
         pitch_limit, stage, attach (send ATTACH now), events (lines to print),
@@ -304,6 +384,9 @@ class SpinDockGuide:
         self._last_tm = tm
         yaw_b = boat_yaw(boat_q)
         self.omega = self.yaw_rate.update(tm, yaw_b)
+        if omega is not None:
+            self.omega = float(omega)
+        seen = bool(vision) or not self.vision_required
         spinning = abs(self.omega) >= p.omega_min
         if spinning:
             self._sign = side_sign(self.omega, p.omega_min, p.direction)
@@ -357,7 +440,10 @@ class SpinDockGuide:
         attach = False
 
         if self.stage == "approach":
-            if e3 <= p.join_m:
+            if e3 <= p.join_m and not seen and spinning and self._seen_wait_tm is None:
+                self._seen_wait_tm = tm
+                events.append("SPINDOCK_WAIT_CAMERA at the station; no camera track of otter_k yet")
+            if e3 <= p.join_m and seen:
                 if spinning:
                     self.stage = "match"
                     self._match_tm = None
@@ -396,7 +482,9 @@ class SpinDockGuide:
             self._yaw_out = slew(carried, target, dt, YAW_SLEW)
             yaw_hold = self._yaw_out
             pitch_limit = PITCH_MATCH if self.stage == "match" else PITCH_CLOSE
-            if not spinning and tm - self._still_tm > 6.0:
+            if not seen:
+                self._go_around(events, "lost otter_k in the up camera")
+            elif not spinning and tm - self._still_tm > 6.0:
                 self._go_around(events, "otter_k stopped spinning")
             elif e_h > LOST_M:
                 self._go_around(events, f"lost the reference ({e_h:.1f} m)")
@@ -482,6 +570,13 @@ class SpinDockGuide:
                 self._z_trim = clamp(self._z_trim + Z_TRIM_GAIN * dz * dt, Z_TRIM_MAX_M)
             point = (point[0], point[1], point[2] + self._z_trim)
 
+        plan = None
+        if self.qp is not None and self.stage in ("match", "close", "orbit"):
+            plan = self._plan(tm, auv_pos, auv_vel, boat_pos, boat_vel, yaw_st, omega_ff, sign, aft_dot,
+                              self.stage in ("close", "orbit"))
+            if plan is not None:
+                point, vel, acc = plan["point"], plan["vel"], plan["acc"]
+
         self.out = {
             "point": point, "vel": vel, "acc": acc,
             "yaw_hold": yaw_hold, "pitch_limit": pitch_limit,
@@ -490,6 +585,9 @@ class SpinDockGuide:
             "omega": self.omega, "sign": sign, "aft": self._aft, "crab": crab_now,
             "err": e3, "err_h": e_h, "yaw_rel": wrap_pi(hull_yaw - yaw_b),
             "bias": self._bias, "theta_end": self._theta_end, "z_trim": self._z_trim,
+            "qp": None if plan is None else {"slack": plan["slack"], "ms": plan["ms"]},
+            "qp_plan": None if plan is None else plan["plan"],
+            "vision": bool(vision),
         }
         return self.out
 

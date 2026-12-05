@@ -98,9 +98,19 @@ def hull_dir(s, force, fwd, fn):
     return (hx * ce, hy * ce, math.sin(elev))
 
 
+def in_view(cam, hull_pos, hull_q, boat_pos, boat_yaw_):
+    """Boat (pontoon axes centre) inside the up camera's image, as spin_vision projects it."""
+    from spin_vision import PONTOON_Z, quat_matrix
+    c = (boat_pos[0], boat_pos[1], boat_pos[2] + PONTOON_Z)
+    px, ok = cam.project([c], hull_pos, quat_matrix(hull_q))
+    u, v = px[0]
+    return bool(ok[0]) and 0.0 <= u < cam.width and 0.0 <= v < cam.height
+
+
 def simulate(omega_boat, start=(-7.0, 0.5, -1.8), start_yaw=0.0, params=None,
              duration_s=300.0, dt=0.05, boat_z=0.0, spin_from_s=0.0, spin_until_s=None,
-             z_off=0.0, vz_bias=0.0):
+             z_off=0.0, vz_bias=0.0, qp=None, vision=False, seed=0,
+             vis_pos_m=0.04, vis_yaw=math.radians(2.5), vis_hz=9.0):
     """Fly one spin dock. Returns (latched, guide, rows).
 
     z_off and vz_bias are the estimator's errors (PX4 minus Gazebo, m and
@@ -108,11 +118,24 @@ def simulate(omega_boat, start=(-7.0, 0.5, -1.8), start_yaw=0.0, params=None,
     true pose, and the reference is handed over in the estimator's frame, as
     run_spin_dock does.
 
-    rows: (t, x, y, z, yaw, elev, boat_yaw, stage, range, lateral, yaw_rel, tilt, slide).
+    rows: (t, x, y, z, yaw, elev, boat_yaw, stage, range, lateral, yaw_rel, tilt, slide,
+           boat in the up camera's view, guide had a camera track).
+
+    qp: a spin_dock_qp.SpinDockQP for the matched stages. vision: the guide gets
+    the boat from spin_vision.BoatTracker fed only while the boat is in the
+    up camera's view (noise vis_pos_m, vis_yaw, heading up to a half turn
+    like the pontoon fit), and Gazebo's pose only to start the track.
     The latch closes on the first ATTACH request, as the LinkAttacher does when
     the hull is inside its gate.
     """
-    guide = SpinDockGuide(params or SpinDockParams())
+    import random
+    guide = SpinDockGuide(params or SpinDockParams(), qp=qp, vision_required=bool(vision))
+    rnd = random.Random(seed)
+    cam = trk = None
+    next_frame = 0.0
+    if vision:
+        from spin_vision import BoatTracker, UpCamera, heading_quat
+        cam, trk = UpCamera(), BoatTracker()
     pos = list(start)
     vel = [0.0, 0.0, 0.0]
     yaw, elev = float(start_yaw), 0.0
@@ -132,13 +155,38 @@ def simulate(omega_boat, start=(-7.0, 0.5, -1.8), start_yaw=0.0, params=None,
         fwd, left, up = axes_from(yaw, elev)
         vel_c = (vel[0], vel[1], vel[2] + vz_bias)
         pos_c = (pos[0], pos[1], pos[2] + z_off)
-        g = guide.step(t, tuple(pos), q, vel_c, boat_pos, boat_q)
-        c = g["cone"]
+        seen = in_view(cam or __import__("spin_vision").UpCamera(), pos, q, boat_pos, yaw_b)
+        tracked = True
+        if vision:
+            if seen and t >= next_frame:
+                next_frame = t + 1.0 / vis_hz
+                zx = boat_pos[0] + rnd.gauss(0.0, vis_pos_m)
+                zy = boat_pos[1] + rnd.gauss(0.0, vis_pos_m)
+                zpsi = wrap_pi(yaw_b + rnd.gauss(0.0, vis_yaw))
+                if not trk.ready or trk.age(t) > 12.0:
+                    trk.init(t, zx, zy, zpsi, 0.0, sig_pos=0.15, sig_psi=0.14, sig_omega=0.14)
+                    trk.last_fix = t
+                else:
+                    import numpy as np
+                    info = np.diag([1 / vis_pos_m ** 2, 1 / vis_pos_m ** 2, 1 / vis_yaw ** 2])
+                    trk._update(t, (zx, zy, zpsi), info, "pontoons")
+            tracked = trk.ready and trk.age(t) is not None and trk.age(t) <= 12.0
+            if tracked:
+                bx, by, bpsi, bom = trk.state_at(t)
+                g = guide.step(t, tuple(pos), q, vel_c, (bx, by, boat_z), heading_quat(bpsi),
+                               omega=bom, vision=True)
+            else:
+                g = guide.step(t, tuple(pos), q, vel_c, boat_pos, boat_q, vision=False)
+        else:
+            g = guide.step(t, tuple(pos), q, vel_c, boat_pos, boat_q)
+        c = __import__("rendezvous_geom").cone_state(tuple(pos), q, boat_pos, boat_q)
         rows.append((t, pos[0], pos[1], pos[2], yaw, elev, yaw_b, g["stage"], c["range"],
-                     c["lateral"], g["yaw_rel"], c["tilt"], g["slide"]))
+                     c["lateral"], g["yaw_rel"], c["tilt"], g["slide"], seen, tracked))
         if g["attach"]:
-            latched = True
-            break
+            # The LinkAttacher welds only inside its gate; a camera error can ask early.
+            latched = bool(c["weld"])
+            if latched:
+                break
         if guide.failed:
             break
         # Force law (UdroneHelixController._control).
@@ -205,7 +253,13 @@ def summary(rows, guide, latched):
         "range": round(last[8], 2), "lateral": round(last[9], 2),
         "yaw_rel_deg": round(math.degrees(last[10]), 1), "tilt_deg": round(math.degrees(last[11]), 1),
         "z": round(last[3], 2),
+        "view_frac_matched": round(view_frac(rows), 3),
     }
+
+
+def view_frac(rows, stages=("match", "close", "orbit")):
+    sel = [r for r in rows if r[7] in stages]
+    return sum(1 for r in sel if r[13]) / len(sel) if sel else 0.0
 
 
 if __name__ == "__main__":

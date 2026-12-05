@@ -1,0 +1,10 @@
+SPINDOCK_GUIDANCE vision qp=on
+SPINDOCK_WAIT_CAMERA at the station; no camera track of otter_k yet
+SPINDOCK_VISION LOCK stage=approach frames=111 acquired=1 sig_pos=0.15 sig_yaw=8.0deg
+SPINDOCK_WAIT otter_k is not spinning; circling 1.00 m under it at r=1.20
+SPINDOCK_MATCH circle r=1.20 below=1.00 side=starboard omega=+4.7 deg/s crab=11 deg
+SPINDOCK_MATCHED err=0.18 m yaw=+8 deg omega=+10.9 deg/s -> closing over 0.6 turn
+SPINDOCK_WELD gate range=0.54 lateral=0.43 yaw=+19 deg tilt=25 deg
+SPINDOCK_ATTACH try=1 truth_weld=True range=0.42 lateral=0.34 yaw=+16deg tilt=17deg omega=+9.3deg/s
+SPINDOCK_LANDED after 1 ATTACH, 0.58 boat turns since the spin was matched
+SPIN_DOCK_BEHAVIOUR PASS latched under spinning otter_k

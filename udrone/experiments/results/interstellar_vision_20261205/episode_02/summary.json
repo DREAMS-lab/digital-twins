@@ -1,0 +1,132 @@
+{
+  "id": "episode-02",
+  "episode": 2,
+  "sentence": "otter_k spin in place at 10 deg/s and xudrone undock, swim 7 m ahead and down to 1.8 m, match the spin under otter_k, and dock while losing depth slowly",
+  "spin": {
+    "yaw_rate_dps": 10.0,
+    "direction": "cw",
+    "turns": 40.0
+  },
+  "registry": {
+    "skills_sha256": "70de98cf49c9f904c77308e5c7d430f394ee570c285ef16ed3c98cbbbc76f0f9",
+    "theta_space_sha256": "050ddd4e5276ba0af7e91a50b92e2da885d0de2088c22a1553e79732c5a9d7fc",
+    "incumbent_version": 2,
+    "incumbent_theta_sha256": "b684c7580eaf52152e5e93302bd03f0ba7c378c026e599ba1252dc5992d49e27",
+    "mission_id": "interstellar_docking",
+    "mission_sha256": "8586b2c771c1da80de20577d1ed6c30130169ec221d9d454a0a77a80977e583f"
+  },
+  "started_wall": 1796508259.0828598,
+  "ic": {
+    "ok": false,
+    "reason": "initial condition did not settle",
+    "sim_t": 5804.038,
+    "latch": "detached",
+    "status": {
+      "busy": false,
+      "phase": "idle",
+      "latch": "detached",
+      "active_id": null,
+      "boat": {
+        "x": -0.11728195591000266,
+        "y": -0.5376839886725416,
+        "z": -0.13987889422619726,
+        "yaw": 2.4845421492649025
+      },
+      "auv": {
+        "x": 2.7533588327487952,
+        "y": 0.39292229967258013,
+        "z": -0.11124075583600171,
+        "yaw": 1.6273871820434493
+      },
+      "auv_model": "xudrone_1",
+      "auv_holding": false,
+      "lanes": {
+        "otter_k": null,
+        "xudrone": null
+      },
+      "sim_t": 5803.824,
+      "last_event": "aborted",
+      "last_detection": {
+        "label": "apriltag 0",
+        "id": 0,
+        "n": 0.4,
+        "e": 2.8,
+        "conf": 0.9,
+        "alt_m": null,
+        "source": "apriltag_raw"
+      }
+    },
+    "boat_xyz": [
+      -0.1173,
+      -0.5377,
+      -0.1399
+    ],
+    "auv_xyz": [
+      2.7534,
+      0.3929,
+      -0.1111
+    ]
+  },
+  "result": "ic_timeout",
+  "ended_wall": 1796508441.1705697,
+  "duration_s": 182.09,
+  "state_rows": 1816,
+  "views": {
+    "frames": 128,
+    "gz_ok": 128,
+    "hud_ok": 128,
+    "gz_window": "0x180000a",
+    "dir": "/root/log/campaigns/interstellar_vision_20261205/episode_02/views"
+  },
+  "runs": [],
+  "final": {
+    "sim_t": 5806.306,
+    "latch": "detached",
+    "boat_xyz": [
+      -0.1173,
+      -0.5377,
+      -0.1399
+    ],
+    "auv_xyz": [
+      2.7534,
+      0.3929,
+      -0.1111
+    ],
+    "boat_yaw": 2.484542149248232,
+    "status": {
+      "busy": false,
+      "phase": "idle",
+      "latch": "detached",
+      "active_id": null,
+      "boat": {
+        "x": -0.11728188840678745,
+        "y": -0.5376840086624981,
+        "z": -0.13988162410674962,
+        "yaw": 2.4845421492991293
+      },
+      "auv": {
+        "x": 2.7533576826322688,
+        "y": 0.3929418946123983,
+        "z": -0.11108208513543065,
+        "yaw": 1.6272620845970514
+      },
+      "auv_model": "xudrone_1",
+      "auv_holding": false,
+      "lanes": {
+        "otter_k": null,
+        "xudrone": null
+      },
+      "sim_t": 5805.452,
+      "last_event": "aborted",
+      "last_detection": {
+        "label": "apriltag 0",
+        "id": 0,
+        "n": 0.4,
+        "e": 2.8,
+        "conf": 0.9,
+        "alt_m": null,
+        "source": "apriltag_raw"
+      }
+    }
+  }
+}

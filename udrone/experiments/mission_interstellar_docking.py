@@ -7,8 +7,8 @@ Mission spec: registry/missions/interstellar_docking.yaml.
     pontoons, held a few seconds after the AUV lane ends so the latched pair
     is seen turning together.
 
-This driver publishes typed /coral/command steps (there is no language phrase
-for this mission).
+This driver publishes typed /coral/command steps directly (the language door,
+dreams_llm_ros2 coral_bridge, runs the same lanes as a fleet plan).
 
 Logs under --out/episode_NN/:
   states.csv, events.jsonl, summary.json, spin_dock_verdict.json, runs/,

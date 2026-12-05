@@ -1,10 +1,12 @@
 # Interstellar docking: otter_k turns in place while xudrone matches the turn
 # under it, rises, and latches into the nest with both still rotating.
 #
-# Read by experiments/mission_interstellar_docking.py (episode driver). There
-# is no dreams_llm_ros2 phrase for this mission yet: `sentence` describes it,
-# and the steps are typed /coral/command messages. Step `skill` names are keys
-# of ../skills.yaml.
+# Read by experiments/mission_interstellar_docking.py (episode driver).
+# `sentence` must equal dreams_llm_ros2 CANONICAL_INTERSTELLAR_DOCKING, and the
+# lanes and constraints must match INTERSTELLAR_DOCKING_STEPS and
+# spin_dock_rules there (the plan the robot LLM is told to give for "do the
+# interstellar docking mission"); test_coral_registry.py checks both. Step
+# `skill` names are keys of ../skills.yaml.
 
 id: interstellar_docking
 version: 1

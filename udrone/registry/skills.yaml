@@ -67,7 +67,7 @@ skills:
 
   spin:
     vehicle: otter_k
-    language: []                 # typed command only; no dreams_llm_ros2 action yet
+    language: [spin]
     params:
       yaw_rate_dps: {default: 10.0, unit: deg/s, note: "turn in place; 1 to 30"}
       turns:        {default: 3.0}
@@ -209,7 +209,7 @@ skills:
 
   spin_dock:
     vehicle: xudrone
-    language: []                 # typed command only; no dreams_llm_ros2 action yet
+    language: [spin_dock]
     params:
       radius_m:     {default: 1.2, env: UDRONE_SPINDOCK_RADIUS, unit: m, note: "circle flown under the boat; speed = boat yaw rate x radius"}
       below_m:      {default: 1.0, env: UDRONE_SPINDOCK_BELOW, unit: m, note: "below the nest while matching the spin"}

@@ -65,6 +65,15 @@ skills:
       direction: {default: ccw, choices: [ccw, cw]}
     fields: [diameter_m, radius_m, center_east_m, center_north_m, through_pose, timeout_s]
 
+  spin:
+    vehicle: otter_k
+    language: []                 # typed command only; no dreams_llm_ros2 action yet
+    params:
+      yaw_rate_dps: {default: 10.0, unit: deg/s, note: "turn in place; 1 to 30"}
+      turns:        {default: 3.0}
+      direction:    {default: ccw, choices: [ccw, cw]}
+      timeout_s:    {default: null, unit: s, note: "max(120, 1.6 x turns x 360 / yaw_rate_dps + 30)"}
+
   hold:
     vehicle: otter_k
     language: [hold]
@@ -197,6 +206,21 @@ skills:
       aft_m:       {default: 6.0, env: UDRONE_RDV_AFT, unit: m, theta: {block: rendezvous, bounds: [4.0, 8.0]}}
       kappa:       {default: 0.0, env: UDRONE_RDV_KAPPA, theta: {block: rendezvous, bounds: [0.0, 1.0]}, note: turn feedforward}
     fields: [power_pct, climb_mps, close_rate, blend]
+
+  spin_dock:
+    vehicle: xudrone
+    language: []                 # typed command only; no dreams_llm_ros2 action yet
+    params:
+      radius_m:     {default: 1.2, env: UDRONE_SPINDOCK_RADIUS, unit: m, note: "circle flown under the boat; speed = boat yaw rate x radius"}
+      below_m:      {default: 1.0, env: UDRONE_SPINDOCK_BELOW, unit: m, note: "below the nest while matching the spin"}
+      pass_below_m: {default: 0.30, env: UDRONE_SPINDOCK_PASS_BELOW, unit: m, note: "below the nest on the pass; the weld gate is 0.55 m"}
+      slide_turns:  {default: 0.6, env: UDRONE_SPINDOCK_SLIDE_TURNS, note: "boat turns over which the circle slides under the nest and the hull rises"}
+      match_s:      {default: 6.0, env: UDRONE_SPINDOCK_MATCH_S, unit: s, note: "matched spin held this long before closing"}
+      direction:    {default: ccw, env: UDRONE_SPINDOCK_DIRECTION, choices: [ccw, cw], note: "side to wait on before the boat's spin is measured"}
+      wait_spin_s:  {default: 90.0, env: UDRONE_SPINDOCK_WAIT_SPIN, unit: s}
+      max_passes:   {default: 5, env: UDRONE_SPINDOCK_MAX_PASSES}
+      budget_s:     {default: 300.0, env: UDRONE_SPINDOCK_BUDGET, unit: s, note: sim time}
+    fields: [power_pct]
 
   # ---------------------------------------------------------- either / twin
   abort:

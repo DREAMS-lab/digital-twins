@@ -1,0 +1,39 @@
+views recording gz_wid=0x180000a hz=2.0
+IC {"ok": true, "sim_t": 949.87, "latch": "attached", "boat_xyz": [0.0337, -0.0004, -0.1397], "auv_xyz": [0.0341, -0.0002, -0.1396], "boat_yaw": 0.6572508003543158, "auv_yaw": 0.6570390020192535, "phase": "idle"}
+SEND {"type": "dock", "id": "e03-dock-b7b584", "action": "detach"}
+STEP dock ok=True why= sim_s=1.05
+SEND {"type": "swim", "id": "e03-swim-ad5995", "along_heading_m": 7.0, "relative_to": "heading", "depth_m": 1.8}
+STEP swim ok=True why= sim_s=9.18
+SEND {"type": "spin", "id": "e03-spin-f84bf4", "yaw_rate_dps": 10.0, "direction": "cw", "turns": 40.0}
+SEND {"type": "spin_dock", "id": "e03-spin-0475ee", "direction": "cw"}
+Traceback (most recent call last):
+  File "/root/udrone_boat/experiments/mission_interstellar_docking.py", line 176, in main
+    ev, side, cursor = send_and_wait(
+  File "/root/udrone_boat/experiments/mission_kiwanis_circle.py", line 395, in send_and_wait
+    rclpy.spin_once(node, timeout_sec=0.1)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 206, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 739, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 728, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 711, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 608, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+KeyboardInterrupt
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/root/udrone_boat/experiments/mission_interstellar_docking.py", line 301, in <module>
+    sys.exit(main() or 0)
+  File "/root/udrone_boat/experiments/mission_interstellar_docking.py", line 247, in main
+    abort_all(node, f"{args.prefix}{args.episode:02d}-end")
+  File "/root/udrone_boat/experiments/mission_kiwanis_circle.py", line 480, in abort_all
+    node.send({"type": "abort", "id": f"{tag}-abort", "reason": "episode end"})
+  File "/root/udrone_boat/experiments/mission_kiwanis_circle.py", line 239, in send
+    self.pub.publish(String(data=json.dumps(cmd)))
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/publisher.py", line 70, in publish
+    self.__publisher.publish(msg)
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:389

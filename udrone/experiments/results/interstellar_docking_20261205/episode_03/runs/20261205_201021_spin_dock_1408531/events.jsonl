@@ -1,0 +1,6 @@
+{"wall": 1796501421.497, "kind": "start", "skill": "spin_dock", "pid": 1408531, "model": "xudrone_1", "how": "BATON_TAKEN", "anchor": [4.8384, 3.9815, -0.5682], "power": 1.0}
+{"wall": 1796501422.391, "kind": "odom_reject", "t": 0.694, "dist": 0.5248, "rejects": 1}
+{"wall": 1796501424.341, "kind": "odom_reject", "t": 2.406, "dist": 0.7034, "rejects": 40}
+{"wall": 1796501439.891, "kind": "odom_reject", "t": 15.0, "dist": 0.5003, "rejects": 80}
+{"wall": 1796501669.142, "kind": "fail", "t": 208.846, "why": "vehicle disarmed at t=208.9 s of thrust"}
+{"wall": 1796501669.282, "kind": "end", "outcome": "fail"}

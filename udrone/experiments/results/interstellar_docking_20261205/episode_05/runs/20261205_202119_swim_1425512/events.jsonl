@@ -1,0 +1,10 @@
+{"wall": 1796502079.012, "kind": "start", "skill": "swim", "pid": 1425512, "model": "xudrone_1", "how": "ARMED", "anchor": [0.0654, 0.0131, 2.792], "power": 1.0, "guidance": "los", "rel": "heading", "north": 0.0, "east": 0.0, "along": 7.0, "depth": -1.8, "speed": 6.1906, "arrive": 0.35}
+{"wall": 1796502079.012, "kind": "path", "t": null, "guidance": "los", "length": 7.2001, "eta": 9.9282, "start": [0.0654, 0.0131, -0.1145], "end": [-6.5111, 2.4108, -1.8], "yaw0": 2.792, "cruise": 6.1906}
+{"wall": 1796502080.207, "kind": "odom_reject", "t": 0.968, "dist": 0.5104, "rejects": 1}
+{"wall": 1796502082.157, "kind": "odom_reject", "t": 2.568, "dist": 0.5394, "rejects": 40}
+{"wall": 1796502085.457, "kind": "odom_reject", "t": 5.168, "dist": 0.8092, "rejects": 80}
+{"wall": 1796502086.158, "kind": "arrive", "t": 5.808, "miss": 0.3477, "settled": false}
+{"wall": 1796502086.158, "kind": "done", "t": 5.808, "pos": [-6.2533, 2.2652, -1.9823], "failed": null}
+{"wall": 1796502086.158, "kind": "handoff", "t": 5.808, "hold": [-6.2533, 2.2652, -1.9823], "yaw": 2.7754}
+{"wall": 1796502087.457, "kind": "odom_reject", "t": 6.668, "dist": 0.6023, "rejects": 120}
+{"wall": 1796502088.357, "kind": "end", "outcome": "pass"}

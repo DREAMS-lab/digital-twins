@@ -41,7 +41,7 @@ CAMERAS = {
         "info": "/xudrone/camera_up/camera_info",
         "det": "/xudrone/detections_up",
         "offset": (0.0, 0.0, 0.13),
-        "hfov": 1.2,
+        "hfov": 2.0,
     },
     "down": {
         "image": "/xudrone/camera_down/image",

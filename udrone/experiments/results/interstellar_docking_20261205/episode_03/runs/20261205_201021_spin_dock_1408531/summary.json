@@ -1,0 +1,21 @@
+{
+ "run_id": "20261205_201021_spin_dock_1408531",
+ "skill": "spin_dock",
+ "outcome": "fail",
+ "wall_start": 1796501421.492,
+ "wall_s": 247.79,
+ "rows": 4953,
+ "ticks": 4953,
+ "thrust_s": 208.85,
+ "err_mean": 0.573,
+ "err_max": 1.0,
+ "zerr_max": 0.942,
+ "thrust_max": 0.183,
+ "sat_frac": 0.0,
+ "nose_down_max_deg": 32.3,
+ "nose_up_max_deg": 40.3,
+ "speed_max": 3.99,
+ "travel_m": 63.76,
+ "odom_frac": 0.983,
+ "failed": "vehicle disarmed at t=208.9 s of thrust"
+}

@@ -1,0 +1,12 @@
+views recording gz_wid=0x180000a hz=2.0
+IC {"ok": true, "sim_t": 546.888, "latch": "attached", "boat_xyz": [0.0287, 0.004, -0.1397], "auv_xyz": [0.0291, 0.004, -0.1396], "boat_yaw": 0.2322775522583255, "auv_yaw": 0.2321435624436508, "phase": "idle"}
+SEND {"type": "dock", "id": "e07-dock-3b0267", "action": "detach"}
+STEP dock ok=True why= sim_s=0.95
+SEND {"type": "swim", "id": "e07-swim-f2f662", "along_heading_m": 7.0, "relative_to": "heading", "depth_m": 1.8}
+STEP swim ok=True why= sim_s=11.58
+SEND {"type": "spin", "id": "e07-spin-452387", "yaw_rate_dps": 10.0, "direction": "cw", "turns": 40.0}
+SEND {"type": "spin_dock", "id": "e07-spin-257d39", "direction": "cw"}
+STEP spin_dock ok=True why= sim_s=43.0
+SEND {"type": "hold", "id": "e07-spin-452387-hold"}
+SPIN_DONE {"type": "spin_done", "id": "e07-spin-452387", "failed": null, "held": true, "turns": 1.3406947757995356, "turns_cmd": 40.0, "direction": "cw", "yaw_rate_cmd_dps": 10.0, "mean_yaw_rate_dps": 9.831142691323427, "drift_m": 0.002052141712693377, "elapsed_s": 50.22000000000003, "t_wall": 1796502491.5822182}
+EPISODE_DONE 7 complete latched=True rows=828

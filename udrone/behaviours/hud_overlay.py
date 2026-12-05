@@ -785,7 +785,9 @@ class TaskHud:
             ty = at[1] + 8 + th if below else at[1] - 8
             tx = max(x0 + 2, min(x0 + px - tw - 2, tx))
             ty = max(y0 + 22, min(y0 + px - 30, ty))
-            cv2.putText(img, text, (tx, ty), font, scale, (0, 0, 0), 3, cv2.LINE_AA)
+            # OpenCV 5 widens glyphs with thickness, so a thick black pass would not sit under the text
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                cv2.putText(img, text, (tx + dx, ty + dy), font, scale, (0, 0, 0), 1, cv2.LINE_AA)
             cv2.putText(img, text, (tx, ty), font, scale, color, 1, cv2.LINE_AA)
 
         c = mp(center)

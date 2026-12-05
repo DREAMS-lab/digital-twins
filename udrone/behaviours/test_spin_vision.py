@@ -105,9 +105,46 @@ def main():
     pos, q, _om = vb.pose(0.05)
     assert abs(sv.wrap_pi(2.0 * math.atan2(q[3], q[0]) - psi)) < math.radians(4.0)
     assert vb.frame(0.11, img, hull, hull_R) == "P"
+    assert vb.last_fit["used"] == "P" and len(vb.last_fit["xy"]) <= sv.HUD_POINTS
+    assert vb.tags(0.12, dets, hull_t, hull_R) in ("T", "")
+    assert vb.last_tag["meas"]["model_px"].shape == (4, 2)
     print("spin_vision ok")
 
-    qp_checks()
+    qp = qp_checks()
+    hud_checks(cam, img, hull, hull_R, vb, qp)
+
+
+def hud_checks(cam, img, hull, hull_R, vb, qp):
+    """spin_dock_hud draws on every camera, with and without the QP and the camera."""
+    import spin_dock_hud as hud
+    from spin_dock_qp import TUBE_P_XY, TUBE_R_XY, tube_use, view_tangents
+
+    # The tube's widest point in position is its radius, reached with e_dot = -P01/P11 e;
+    # the view bound use is 1 on the bound.
+    r = TUBE_R_XY
+    xy, z = tube_use((r, 0.0, 0.0), (-TUBE_P_XY[0][1] / TUBE_P_XY[1][1] * r, 0.0, 0.0))
+    assert abs(xy - 1.0) < 0.01 and z == 0.0, xy
+    ax, _ay = view_tangents()
+    u = hud.view_use([(0.0, 0.0, -1.13)], [0.0], (0.0, ax * 1.14), 0.14)
+    assert abs(u[0] - 1.0) < 1e-6, u
+    g = {"stage": "match", "point": tuple(hull), "vel": (0.0, 0.0, 0.0),
+         "cone": {"range": 1.2, "lateral": 1.0, "yaw": 0.1, "tilt": 0.2, "weld": False}, "qp": None}
+    if qp is not None:
+        n = qp.n
+        out = qp.solve(tuple(hull), (0.0, 0.0, 0.0), [(tuple(hull), (0.0, 0.0, 0.0))] * (n + 1), (0.0, 0.0),
+                       0.0, [0.3] * (n + 1), [-0.4] * (n + 1))
+        out["nominal"], out["ref"] = (tuple(hull), (0.0, 0.0, 0.0)), [tuple(hull)] * (n + 1)
+        g["qp"] = out
+    base = {"cam": cam, "nav": tuple(hull), "R": hull_R, "t": 0.12, "truth_boat": (0.0, 0.0, 0.7),
+            "tube": hud.tube_of(hull, (0.05, 0.0, 0.0), g), "g": g, "cam_err": (0.03, 1.0, 0.2),
+            "qp_stats": {"solves": 1, "fails": 0}, "nominal_resets": 0}
+    for camera, vision in (("up", vb), ("up", None), ("front", vb)):
+        frame = img.copy()
+        hud.draw(frame, dict(base, camera=camera, vision=vision))
+        assert (frame != img).any()
+    rows, _bars = hud.build_rows(dict(base, camera="up", vision=vb))
+    assert any(r[0].startswith("CAMERA TRACK") for r in rows) and any("SDP TUBE" in r[0] for r in rows)
+    print("spin_dock_hud ok")
 
 
 def qp_checks():
@@ -115,7 +152,7 @@ def qp_checks():
         from spin_dock_qp import UZ_MAX, SpinDockQP
     except ImportError:
         print("spin_dock_qp: osqp not importable here; QP not checked")
-        return
+        return None
     from spin_dock_geom import SpinDockGuide, SpinDockParams
 
     qp = SpinDockQP()
@@ -152,7 +189,9 @@ def qp_checks():
         bq = (math.cos(yb / 2), 0.0, 0.0, math.sin(yb / 2))
         g = guide.step(t, (0.0, -1.2, -1.0), q0, (0.2, 0.0, 0.0), (0.0, 0.0, 0.0), bq, vision=False)
     assert g["stage"] == "approach", g["stage"]
+    assert out["iter"] > 0 and len(out["view_slack"]) == n + 1 and out["active"] <= out["n_bounds"]
     print("spin_dock_qp ok")
+    return qp
 
 
 if __name__ == "__main__":

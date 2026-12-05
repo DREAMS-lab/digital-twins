@@ -364,6 +364,9 @@ class SpinDockGuide:
         plan = qp.solve(p0, v0, refs, (float(boat_pos[0]), float(boat_pos[1])),
                         nest_z + QP_VIEW_Z_M, heads, ceils, view_weight=view_w)
         self._nominal = None if plan is None else (tm, plan["plan"], plan["vplan"])
+        if plan is not None:
+            plan["nominal"] = (p0, v0)
+            plan["ref"] = [r[0] for r in refs]
         return plan
 
     def step(self, tm, auv_pos, auv_q, auv_vel, boat_pos, boat_q, boat_vel=(0.0, 0.0, 0.0),
@@ -585,7 +588,7 @@ class SpinDockGuide:
             "omega": self.omega, "sign": sign, "aft": self._aft, "crab": crab_now,
             "err": e3, "err_h": e_h, "yaw_rel": wrap_pi(hull_yaw - yaw_b),
             "bias": self._bias, "theta_end": self._theta_end, "z_trim": self._z_trim,
-            "qp": None if plan is None else {"slack": plan["slack"], "ms": plan["ms"]},
+            "qp": plan,
             "qp_plan": None if plan is None else plan["plan"],
             "vision": bool(vision),
         }

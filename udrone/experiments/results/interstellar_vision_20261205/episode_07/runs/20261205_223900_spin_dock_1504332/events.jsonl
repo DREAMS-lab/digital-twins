@@ -1,0 +1,3 @@
+{"wall": 1796510340.58, "kind": "start", "skill": "spin_dock", "pid": 1504332, "model": "xudrone_1", "how": "BATON_TAKEN", "anchor": [6.8646, 0.5884, -2.5674], "power": 1.0}
+{"wall": 1796510393.862, "kind": "done", "t": 41.3, "pos": [0.4315, 0.1912, -0.2098], "failed": null}
+{"wall": 1796510393.948, "kind": "end", "outcome": "ended"}

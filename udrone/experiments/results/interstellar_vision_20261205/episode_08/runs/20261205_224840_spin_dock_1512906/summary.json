@@ -1,0 +1,21 @@
+{
+ "run_id": "20261205_224840_spin_dock_1512906",
+ "skill": "spin_dock",
+ "outcome": "ended",
+ "wall_start": 1796510920.131,
+ "wall_s": 199.92,
+ "rows": 3996,
+ "ticks": 3996,
+ "thrust_s": 157.99,
+ "err_mean": 0.371,
+ "err_max": 2.389,
+ "zerr_max": 0.429,
+ "thrust_max": 0.831,
+ "sat_frac": 0.0,
+ "nose_down_max_deg": 37.0,
+ "nose_up_max_deg": 53.1,
+ "speed_max": 7.15,
+ "travel_m": 94.81,
+ "odom_frac": 0.962,
+ "failed": null
+}

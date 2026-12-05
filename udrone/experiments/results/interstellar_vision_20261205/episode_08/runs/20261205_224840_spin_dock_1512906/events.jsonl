@@ -1,0 +1,7 @@
+{"wall": 1796510920.139, "kind": "start", "skill": "spin_dock", "pid": 1512906, "model": "xudrone_1", "how": "BATON_TAKEN", "anchor": [-4.3696, -6.5657, 2.2494], "power": 1.0}
+{"wall": 1796510921.383, "kind": "odom_reject", "t": 1.06, "dist": 0.5079, "rejects": 1}
+{"wall": 1796510944.431, "kind": "odom_reject", "t": 19.576, "dist": 0.5264, "rejects": 40}
+{"wall": 1796510958.281, "kind": "odom_reject", "t": 31.594, "dist": 0.5993, "rejects": 80}
+{"wall": 1796510979.831, "kind": "odom_reject", "t": 48.642, "dist": 0.5011, "rejects": 120}
+{"wall": 1796511119.932, "kind": "done", "t": 157.994, "pos": [-0.2215, -0.0194, -0.1706], "failed": null}
+{"wall": 1796511120.05, "kind": "end", "outcome": "ended"}

@@ -53,6 +53,27 @@ CAM_UP_M = 0.13
 FOV_MARGIN = 0.75         # fraction of the half-angle tangent the boat must stay inside
 HFOV = 2.0
 ASPECT = 480.0 / 640.0
+ACTIVE_TOL = 1e-3         # m/s: a command this close to its limit counts as an active bound
+
+# Tube around the plan: the invariant ellipsoid x' P x <= 1 of the controller's
+# tracking error x = (e, e_dot) per axis group, for |w| <= TUBE_W (m/s^2,
+# the 95th percentile of the unmodelled acceleration in flight). An offline
+# SDP (experiments/spin_dock_tube_sdp.py, episodes 4-5 of
+# interstellar_vision_20261205); recompute it if KP_POS / KV change. Holds
+# only while the velocity correction is unsaturated (|e| <= 0.57 m).
+TUBE_P_XY = ((1.84201, 0.63646), (0.63646, 2.33277))    # on (e, e_dot), the same for x and y
+TUBE_P_Z = ((4.28900, 1.48195), (1.48195, 5.43169))
+TUBE_R_XY, TUBE_R_Z = 0.774, 0.507                       # m: the tube's radius in position
+TUBE_W_XY, TUBE_W_Z = 0.668, 0.438
+TUBE_ALPHA = 0.546
+
+
+def tube_use(e, e_dot):
+    """x' P x of the tracking error (1 is the tube's wall) for (horizontal, vertical)."""
+    def q(P, a, b):
+        return P[0][0] * a * a + 2.0 * P[0][1] * a * b + P[1][1] * b * b
+    xy = q(TUBE_P_XY, e[0], e_dot[0]) + q(TUBE_P_XY, e[1], e_dot[1])
+    return xy, q(TUBE_P_Z, e[2], e_dot[2])
 
 
 def view_tangents(hfov=HFOV, aspect=ASPECT, margin=FOV_MARGIN):
@@ -205,5 +226,17 @@ class SpinDockQP:
         self.stats["slack_max"] = max(self.stats["slack_max"], slack)
         plan = [tuple(float(x[self.ip(j, i)]) for i in range(3)) for j in range(n + 1)]
         vplan = [tuple(float(x[self.iv(j, i)]) for i in range(3)) for j in range(n + 1)]
+        active = 0
+        for j in range(n):
+            vl_j = refs[j][1]
+            for i in range(2):
+                active += abs(abs(x[self.iu(j, i)] - vl_j[i]) - DU_XY) < ACTIVE_TOL
+            active += abs(abs(x[self.iu(j, 2)]) - UZ_MAX) < ACTIVE_TOL
         return {"point": pt, "vel": vl, "acc": acc, "slack": slack, "ms": ms, "plan": plan,
-                "vplan": vplan, "status": res.info.status}
+                "vplan": vplan, "status": res.info.status,
+                "view_slack": [float(x[self.is_(j)]) for j in range(n + 1)],
+                "ceil_slack": [float(x[self.ic(j)]) for j in range(n + 1)],
+                "iter": int(res.info.iter), "obj": float(res.info.obj_val),
+                "active": int(active), "n_bounds": 3 * n, "view_weight": float(view_weight),
+                "view_on": bool(view), "headings": list(headings), "ceilings": list(ceilings),
+                "boat_xy": tuple(boat_xy), "target_z": float(target_z)}

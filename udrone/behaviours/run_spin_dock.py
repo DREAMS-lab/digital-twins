@@ -42,7 +42,10 @@ from sensor_msgs.msg import CameraInfo, Image
 from patterns import world_offset_to_path
 from rendezvous_geom import boat_yaw, cone_state
 from spin_dock_geom import SpinDockGuide, SpinDockParams, YawRate, preview, wrap_pi
-from spin_vision import VisionBoat, quat_matrix
+from spin_dock_hud import draw as draw_spin_dock_hud
+from spin_dock_hud import tube_of
+from spin_dock_qp import TUBE_R_XY
+from spin_vision import UpCamera, VisionBoat, quat_matrix
 from track_geom import BaselineVelocity
 from udrone_sinusoidal_controller import UdroneHelixController, spin_until_done
 
@@ -124,6 +127,11 @@ class UdroneSpinDock(UdroneHelixController):
         self._locked_prev = False
         self._attach_truth = None
         self._attach_truths = []
+        self._hud_state = None
+        self._hud_cam = UpCamera()
+        self._tube_n = self._tube_out = 0
+        self._tube_in = False
+        self._tube_max = (0.0, 0.0)
         p = self.guide.p
         self.hud_task = "interstellar dock"
         kwargs.setdefault("duration_s", p.budget_s + 30.0)
@@ -240,6 +248,40 @@ class UdroneSpinDock(UdroneHelixController):
             flush=True,
         )
 
+    def _keep_hud_state(self, sim_t, nav, R, g, gz_auv, gz_boat):
+        """Hull pose the guide used this tick, the tube use, and Gazebo's boat in the guide's frame."""
+        truth = None
+        if gz_auv is not None and gz_boat is not None:
+            truth = (float(nav[0]) + gz_boat[0][0] - gz_auv[0][0], float(nav[1]) + gz_boat[0][1] - gz_auv[0][1],
+                     boat_yaw(gz_boat[1]))
+        tube = tube_of(nav, self.vel, g)
+        # invariance only claims "stays in once in": score from first entry per match, not the run-in
+        if self.guide.stage not in ("match", "close"):
+            self._tube_in = False
+        elif tube is not None and not self._tube_in:
+            self._tube_in = tube[0] <= 1.0 and tube[1] <= 1.0
+        if tube is not None and self._tube_in:
+            self._tube_n += 1
+            self._tube_out += tube[0] > 1.0 or tube[1] > 1.0
+            self._tube_max = (max(self._tube_max[0], tube[0]), max(self._tube_max[1], tube[1]))
+        self._hud_state = {"t": sim_t, "nav": tuple(float(v) for v in nav), "R": R, "truth_boat": truth,
+                           "tube": tube}
+
+    def _hud_data(self):
+        s = self._hud_state or {}
+        cam = self.vision.cam if self.vision is not None else self._hud_cam
+        cam_err = None
+        if self._vis_err["pos"]:
+            cam_err = (self._vis_err["pos"][-1], self._vis_err["yaw"][-1], self._vis_err["omega"][-1])
+        return {
+            "camera": "up" if self.guide.stage != "approach" else "front",
+            "cam": cam, "nav": s.get("nav"), "R": s.get("R"), "t": s.get("t"),
+            "truth_boat": s.get("truth_boat"), "tube": s.get("tube"),
+            "g": self.guide.out, "vision": self.vision, "cam_err": cam_err,
+            "qp_stats": None if self.guide.qp is None else self.guide.qp.stats,
+            "nominal_resets": self.guide.nominal_resets,
+        }
+
     def _control(self, tm, auv, boat):
         if self.latch.state == "attached":
             if not self._landed:
@@ -267,6 +309,7 @@ class UdroneSpinDock(UdroneHelixController):
                 print(line, flush=True)
             self._des = tuple(g["point"][i] + self._est_off[i] for i in range(3))
             self._vel, self._acc = g["vel"], g["acc"]
+            self._keep_hud_state(_sim_t, true_pos, quat_matrix(auv[1]), g, None, None)
             self.yaw_hold = g["yaw_hold"]
             self.pitch_limit = g["pitch_limit"]
             if g["stage"] in ("close", "orbit"):
@@ -339,6 +382,7 @@ class UdroneSpinDock(UdroneHelixController):
             print(line, flush=True)
         self._des = tuple(g["point"][i] + self._est_off[i] for i in range(3))
         self._vel, self._acc = g["vel"], g["acc"]
+        self._keep_hud_state(sim_t, nav, quat_matrix(auv[1]), g, gz_auv, gz_boat)
         self.yaw_hold = g["yaw_hold"]
         self.pitch_limit = g["pitch_limit"]
         if stage in ("close", "orbit"):
@@ -352,6 +396,7 @@ class UdroneSpinDock(UdroneHelixController):
             c = g["cone"]
             age = self.vision.trk.age(sim_t)
             qp = g.get("qp") or {}
+            tube = (self._hud_state or {}).get("tube")
             err = ""
             if self._vis_err["pos"]:
                 err = (f" cam_err=({self._vis_err['pos'][-1]:.2f}m,{self._vis_err['yaw'][-1]:.1f}deg,"
@@ -364,7 +409,8 @@ class UdroneSpinDock(UdroneHelixController):
                 f"z_trim={g['z_trim']:+.2f} est_off_z={self._est_off[2]:+.2f} "
                 f"cam={'track' if vp else 'none'} age={'-' if age is None else f'{age:.1f}'}s "
                 f"kinds={dict(self._vis_kinds)}"
-                + (f" qp_slack={qp['slack']:.2f} qp_ms={qp['ms']:.1f}" if qp else "") + err,
+                + (f" qp_slack={qp['slack']:.2f} qp_ms={qp['ms']:.1f} qp_it={qp['iter']}" if qp else "")
+                + (f" tube=({tube[0]:.2f},{tube[1]:.2f})" if tube else "") + err,
                 flush=True,
             )
 
@@ -415,6 +461,14 @@ class UdroneSpinDock(UdroneHelixController):
                 + (f"  qp slack {g['qp']['slack']:.2f}" if g.get("qp") else ""))
         if g.get("qp_plan"):
             out["paths"].append({"pts": g["qp_plan"], "color": (255, 160, 0), "width": 2, "label": "plan"})
+            # The SDP tube around the point the controller is given (map inset).
+            pz = g["point"]
+            ring = [(pz[0] + TUBE_R_XY * math.cos(a), pz[1] + TUBE_R_XY * math.sin(a), pz[2])
+                    for a in (2.0 * math.pi * k / 24 for k in range(24))]
+            out["paths"].append({"pts": ring, "color": (255, 150, 60), "width": 1, "closed": True,
+                                 "fill": True, "fill_alpha": 0.15})
+        data = self._hud_data()
+        out["draw"] = lambda img, _proj, _clip: draw_spin_dock_hud(img, data)
         if self._des is not None:
             out["markers"].append({"pos": self._des, "label": "goal", "color": (0, 200, 255)})
         return out
@@ -436,6 +490,8 @@ class UdroneSpinDock(UdroneHelixController):
             "below_end_m": g.p.below_end_m, "slide_turns": g.p.slide_turns,
             "guidance": "vision" if self.vision is not None else "gazebo",
             "qp": None if g.qp is None else dict(g.qp.stats, nominal_resets=g.nominal_resets),
+            "tube": {"ticks": self._tube_n, "outside": self._tube_out,
+                     "max_xy": round(self._tube_max[0], 3), "max_z": round(self._tube_max[1], 3)},
             "attach_truth": self._attach_truth, "attach_truths": self._attach_truths,
             "vision": None if self.vision is None else {
                 "kinds": dict(self._vis_kinds), "acquired": self.vision.acquired,

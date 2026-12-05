@@ -330,10 +330,10 @@ def measure_tags(dets, cam, hull_pos, hull_R, order=None):
             tilt = math.degrees(math.acos(max(-1.0, min(1.0, R_wb[2, 2]))))
             score = e + (TAG_TILT_PENALTY_PX if tilt > TAG_MAX_TILT_DEG else 0.0)
             if best is None or score < best[0]:
-                best = (score, e, tilt, R_wb, tv)
+                best = (score, e, tilt, R_wb, tv, proj.reshape(-1, 2))
     if best is None:
         return None
-    _score, err, tilt, R_wb, tvec = best
+    _score, err, tilt, R_wb, tvec, proj_px = best
     t_hb = M.T @ tvec.ravel() + cam.mount   # boat origin in hull body
     pos = np.asarray(hull_pos, float) + hull_R @ t_hb
     if not (np.all(np.isfinite(R_wb)) and np.all(np.isfinite(pos))):
@@ -346,7 +346,8 @@ def measure_tags(dets, cam, hull_pos, hull_R, order=None):
     sig_psi = math.radians(3.0) * max(1.0, rng)
     info = np.diag([1.0 / sig_p ** 2, 1.0 / sig_p ** 2, 1.0 / sig_psi ** 2])
     return {"x": float(pos[0]), "y": float(pos[1]), "z": float(pos[2]), "psi": psi,
-            "ids": ids, "info": info, "range": rng, "reproj_px": err, "tilt_deg": tilt}
+            "ids": ids, "info": info, "range": rng, "reproj_px": err, "tilt_deg": tilt,
+            "corners_px": img, "model_px": proj_px}
 
 
 # ---- tracker -----------------------------------------------------------------
@@ -470,6 +471,7 @@ REANCHOR_AGREE = math.radians(10.0)
 LOST_SIGMA_YAW = math.radians(25.0)
 ACQUIRE_MAX_RMS_M = 0.12       # a global fit good enough to start a track on (0.24 m wide pontoons)
 ACQUIRE_MIN_POINTS = 150
+HUD_POINTS = 90                # plane points kept from the last fit for the HUD
 
 
 class VisionBoat:
@@ -491,6 +493,14 @@ class VisionBoat:
         self.fits = 0
         self.near = 0
         self._tag_rejects = []          # (t, x, y, psi) the track would not take
+        # Last measurements, for the HUD: {t, xy (plane points, thinned), fit, used}
+        # and {t, meas, used}; used is the update's outcome ('P', 'T', 'A', 'gated', 'rejected').
+        self.last_fit = None
+        self.last_tag = None
+
+    def _keep_fit(self, t, xy, fit, used):
+        self.last_fit = {"t": float(t), "xy": _thin(xy, HUD_POINTS) if xy is not None else None,
+                         "fit": fit, "used": used}
 
     def hint(self, t, x, y, psi):
         self._hint = (float(t), float(x), float(y), float(psi))
@@ -511,9 +521,11 @@ class VisionBoat:
         meas = measure_tags(dets, self.cam, hull_pos, hull_R) if dets else None
         if meas is None:
             return ""
+        self.last_tag = {"t": float(t), "meas": meas, "used": "rejected"}
         if self.locked(t):
             if self.trk.update_tags(t, meas):
                 self._tag_rejects = []
+                self.last_tag["used"] = "T"
                 return "T"
             # Tags are the absolute measurement: several in a row that agree with
             # each other and not with the track mean the track has drifted.
@@ -533,6 +545,7 @@ class VisionBoat:
         self.trk.branch_known = True
         self.trk.last_fix = float(t)
         self.acquired += 1
+        self.last_tag["used"] = "A"
         return "A"
 
     def frame(self, t, img_bgr, hull_pos, hull_R):
@@ -557,18 +570,24 @@ class VisionBoat:
                 self.trk.last_fix = float(t)
                 self.acquired += 1
                 self.fits += 1
+                self._keep_fit(t, xy, fit, "A")
                 return "A"
+            if fit is not None:
+                self._keep_fit(t, xy, fit, "rejected")
             return ""
-        fit = measure_pontoons(img_bgr, self.cam, hull_pos, hull_R, self.boat_z,
-                               seed=self.trk.state_at(t)[:3])
+        xy = plane_points(img_bgr, self.cam, hull_pos, hull_R, self.boat_z)
+        fit = fit_pontoons(xy, self.trk.state_at(t)[:3]) if xy is not None else None
         if fit is None:
             return ""
         self.fits += 1
         if abs(wrap_pi(fit["psi"] - self.trk.state_at(t)[2])) > PONTOON_GATE_YAW and \
                 abs(wrap_pi(fit["psi"] + math.pi - self.trk.state_at(t)[2])) > PONTOON_GATE_YAW:
             self.trk.counts["rejected"] += 1
+            self._keep_fit(t, xy, fit, "gated")
             return ""
-        return "P" if self.trk.update_pontoons(t, fit) else ""
+        used = "P" if self.trk.update_pontoons(t, fit) else ""
+        self._keep_fit(t, xy, fit, used or "rejected")
+        return used
 
     def pose(self, t):
         """((x, y, z), quaternion, yaw rate) predicted to t, or None without a track."""

@@ -30,6 +30,8 @@ HUD: /dreams/hud/debug_image (sensor_msgs/Image, 10 Hz), see moonfall_hud.
 usage: moonfall_dock.py [--spin DEG_S] [--vision] [--hud-only] [--log FILE]
 """
 import argparse
+import collections
+import array
 import json
 import threading
 import time
@@ -50,6 +52,10 @@ CLOSE_SPEED = 0.04
 GATE_POS = 0.04
 GATE_ANG = np.radians(5.0)
 SETTLE_S = 5.0
+# Spin-rate match gate, deg/s; on vision the station's rate is a filtered camera derivative.
+RATE_GATE = {False: 1.0, True: 2.0}
+# Share of the last SETTLE_S that must pass the gates (camera noise trips single ticks).
+SETTLE_SHARE = {False: 1.0, True: 0.9}
 SPINUP_S = 15.0
 TIMEOUT_S = 300.0
 KP_POS, KD_POS = 0.6, 1.4
@@ -169,7 +175,7 @@ class Mission(Node):
         self.vision = vision
         self.hud_only = hud_only
         from moonfall_vision import TagCamera
-        self.cam = TagCamera(self.truth.node)
+        self.cam = TagCamera()
         self.hud_pub = self.create_publisher(RosImage, "/dreams/hud/debug_image", 2)
         self.hud = {"mode": "hud only" if hud_only else ("vision" if vision else "truth"), "spin": spin_deg}
         self.create_timer(0.1, self.publish_hud)
@@ -179,7 +185,8 @@ class Mission(Node):
             self.last_fix_t = None
         self.omega = np.radians(spin_deg)
         self.stage = "wait"
-        self.t_stage = self.t0 = self.t_prev = self.settled_since = None
+        self.t_stage = self.t0 = self.t_prev = None
+        self.window = collections.deque()
         self.psi0 = self.psi_c0 = None
         self.psi_s = 0.0
         self.turns = 0.0
@@ -194,7 +201,8 @@ class Mission(Node):
 
     def go(self, stage, t):
         self.get_logger().info(f"t={t - self.t0:6.1f}s  {self.stage} -> {stage}  dock='{self.dock.state[:60]}'")
-        self.stage, self.t_stage, self.settled_since = stage, t, None
+        self.stage, self.t_stage = stage, t
+        self.window.clear()
 
     def every(self, key, t, period):
         if t - self.stamps.get(key, -1e9) >= period:
@@ -287,10 +295,14 @@ class Mission(Node):
         self.e = (e_pos, e_yaw, e_ang, rate_err)
 
         if self.stage in ("hold", "match"):
-            ok = e_pos < 0.05 and (self.stage == "hold" or (abs(e_yaw) < 3.0 and rate_err < 1.0))
+            ok = e_pos < 0.05 and (self.stage == "hold" or (abs(e_yaw) < 3.0 and rate_err < RATE_GATE[self.vision]))
             ok = ok and (self.stage == "hold" or t - self.t_stage > SPINUP_S)
-            self.settled_since = (self.settled_since or t) if ok else None
-            if self.settled_since and t - self.settled_since > SETTLE_S:
+            self.window.append((t, ok))
+            while self.window and t - self.window[0][0] > SETTLE_S:
+                self.window.popleft()
+            full = t - self.t_stage > SETTLE_S
+            share = sum(v for _, v in self.window) / max(1, len(self.window))
+            if full and share >= SETTLE_SHARE[self.vision]:
                 if self.stage == "hold":
                     # Whole turns between the station's unwrapped yaw and the chaser's,
                     # so the blend takes the short way round.
@@ -363,7 +375,9 @@ class Mission(Node):
         msg.header.frame_id = "moonfall_dreams_1/up_camera"
         msg.height, msg.width = img.shape[:2]
         msg.encoding, msg.step = "bgr8", img.shape[1] * 3
-        msg.data = img.tobytes()
+        # array('B') is stored as is; bytes would be copied element by element
+        # (~0.3 s per frame here, holding the GIL and starving the control loop).
+        msg.data = array.array("B", img.tobytes())
         self.hud_pub.publish(msg)
 
     def write_log(self, t, ss, cs, e_truth, ang_truth, e):

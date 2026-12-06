@@ -24,7 +24,7 @@ def qmat(q):
 
 def main():
     truth = Truth(["moonfall_station_0", "moonfall_dreams_1"])
-    cam = TagCamera(truth.node)
+    cam = TagCamera()
     t0 = time.time()
     while (cam.last_gray is None or truth.get("moonfall_dreams_1") is None) and time.time() - t0 < 20:
         time.sleep(0.1)

@@ -111,28 +111,48 @@ def solve(dets):
 
 
 class TagCamera:
-    """Subscribes to the up camera and keeps the latest relative-pose fix."""
+    """Subscribes to the up camera and keeps the latest relative-pose fix.
 
-    def __init__(self, gz_node, model="moonfall_dreams_1"):
+    The callback only parks the newest frame; a worker thread decodes and
+    detects, dropping frames it cannot keep up with. The camera has its own
+    transport node so that other subscribers (truth) never queue behind it."""
+
+    def __init__(self, model="moonfall_dreams_1"):
+        from gz.transport13 import Node as GzNode
         self.detector = make_detector()
         self.lock = threading.Lock()
         self.fix = None
         self.frames = 0
         self.last_gray = None
-        gz_node.subscribe(Image, topic(model), self._cb)
+        self.last_dets = {}
+        self.pending = None
+        self.wake = threading.Event()
+        self.node = GzNode()
+        self.node.subscribe(Image, topic(model), self._cb)
+        threading.Thread(target=self._work, daemon=True).start()
 
     def _cb(self, msg):
-        gray = to_gray(msg)
-        t = msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9
-        dets = detect(self.detector, gray)
-        sol = solve(dets)
-        with self.lock:
-            self.frames += 1
-            self.last_gray = gray
-            self.last_dets = dets
-            if sol is not None:
-                R, p, err, ids = sol
-                self.fix = {"t": t, "R": R, "p": p, "err": err, "ids": ids}
+        self.pending = msg
+        self.wake.set()
+
+    def _work(self):
+        while True:
+            self.wake.wait()
+            self.wake.clear()
+            msg, self.pending = self.pending, None
+            if msg is None:
+                continue
+            gray = to_gray(msg)
+            t = msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9
+            dets = detect(self.detector, gray)
+            sol = solve(dets)
+            with self.lock:
+                self.frames += 1
+                self.last_gray = gray
+                self.last_dets = dets
+                if sol is not None:
+                    R, p, err, ids = sol
+                    self.fix = {"t": t, "R": R, "p": p, "err": err, "ids": ids}
 
     def latest(self):
         with self.lock:

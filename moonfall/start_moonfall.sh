@@ -67,4 +67,5 @@ if [ -z "${HEADLESS:-}" ]; then
   gz service -s /gui/follow/offset --reqtype gz.msgs.Vector3d --reptype gz.msgs.Boolean --timeout 3000 \
     --req 'x: -2.2, y: -2.2, z: -0.6' > /dev/null
 fi
+command -v moonfall_supervisor.sh > /dev/null && moonfall_supervisor.sh
 echo "moonfall started: station_0 at origin, dreams_1 at $CHASER_POSE (domain 63, partition moonfall)"

@@ -40,8 +40,8 @@ DOCK_SH = "/root/moonfall/dock.sh"
 RUNS = "/root/moonfall/runs"
 NEST = np.array([0.0, 0.0, -0.17])
 RESET_CMD = "stop_moonfall.sh; start_moonfall.sh --gui && sleep 35"
-HUD_CMD = ("cd /root/moonfall/behaviours && pkill -f '[m]oonfall_dock.py --hud-only'; "
-           "setsid nohup python3 moonfall_dock.py --hud-only > /root/log/hud_only.log 2>&1 < /dev/null &")
+HUD_CMD = "moonfall_hud.sh"
+DOCK_PATTERN = "[m]oonfall_dock.py --spin"
 MISSION_TIMEOUT_S = 480.0
 
 
@@ -79,6 +79,9 @@ class Supervisor(Node):
         ack = {"id": cmd.get("id"), "type": kind, "source": cmd.get("source"), "t": time.time(),
                "accepted": None, "result": "planning"}
         self._set_last(ack)
+        self.get_logger().info(f"{kind} {ack['id']} from {cmd.get('source')}: "
+                               f"{str(cmd.get('text') or cmd.get('reason') or '')[:160]!r}"
+                               + (" (dry run)" if cmd.get("dry_run") else ""))
         try:
             if kind == "instruction":
                 self._instruction(ack, str(cmd.get("text") or cmd.get("reason") or ""), bool(cmd.get("dry_run")))
@@ -158,7 +161,7 @@ class Supervisor(Node):
                 os.killpg(proc.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-        subprocess.run(["pkill", "-f", "[m]oonfall_dock.py --spin"], check=False)
+        kill_dock_runs()
         return True
 
     def _reset(self, ack):
@@ -260,6 +263,17 @@ class Supervisor(Node):
                 f"relative yaw {np.degrees(yaw_of(ch['q']) - yaw_of(q_s)) % 360:.0f} deg. "
                 f"Station at ({st['p'][0]:+.3f}, {st['p'][1]:+.3f}, {st['p'][2]:+.3f}) m in LVLH. "
                 f"Supervisor {doing}.{last}")
+
+
+def kill_dock_runs(grace_s=5.0):
+    """TERM every flying moonfall_dock.py (it disarms both craft and exits), KILL what is left."""
+    subprocess.run(["pkill", "-TERM", "-f", DOCK_PATTERN], check=False)
+    deadline = time.time() + grace_s
+    while time.time() < deadline:
+        if subprocess.run(["pgrep", "-f", DOCK_PATTERN], capture_output=True).returncode != 0:
+            return
+        time.sleep(0.25)
+    subprocess.run(["pkill", "-KILL", "-f", DOCK_PATTERN], check=False)
 
 
 def last_row(path):

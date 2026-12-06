@@ -33,11 +33,13 @@ import argparse
 import collections
 import array
 import json
+import signal
 import threading
 import time
 
 import numpy as np
 import rclpy
+from rclpy.signals import SignalHandlerOptions
 from rclpy.node import Node
 from px4_msgs.msg import VehicleOdometry
 from sensor_msgs.msg import Image as RosImage
@@ -428,10 +430,21 @@ def main():
     ap.add_argument("--hud-only", action="store_true", help="publish the HUD image, fly nothing")
     ap.add_argument("--log", default="")
     args = ap.parse_args()
-    rclpy.init()
+    # rclpy's own SIGTERM handler shuts the context down and leaves this thread waiting
+    # forever, so a killed run (abort, timeout) kept its process; stop through done instead.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     m = Mission(args.spin, args.vision, args.log, hud_only=args.hud_only)
+
+    def stop(signum, _frame):
+        if not m.done.is_set():
+            m.verdict = f"stopped-{signal.Signals(signum).name}"
+            m.done.set()
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
     threading.Thread(target=rclpy.spin, args=(m,), daemon=True).start()
-    m.done.wait()
+    while not m.done.wait(0.5):
+        pass
     for c in (m.st, m.ch):
         c.disarm()
     time.sleep(0.5)

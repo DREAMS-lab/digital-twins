@@ -37,6 +37,7 @@ install -m 755 "$SRC/moonfall/start_moonfall.sh" /usr/local/bin/start_moonfall.s
 install -m 755 "$SRC/moonfall/stop_moonfall.sh" /usr/local/bin/stop_moonfall.sh
 install -m 755 "$SRC/moonfall/moonfall_supervisor.sh" /usr/local/bin/moonfall_supervisor.sh
 install -m 755 "$SRC/moonfall/supervisor_loop.sh" /usr/local/bin/moonfall_supervisor_loop.sh
+install -m 755 "$SRC/moonfall/hud_restart.sh" /usr/local/bin/moonfall_hud.sh
 rm -rf "$GEN"
 # The image's cv2 was built for NumPy 1 and does not import under its pip NumPy 2.
 python3 -c "import cv2; cv2.aruco.ArucoDetector" 2>/dev/null ||

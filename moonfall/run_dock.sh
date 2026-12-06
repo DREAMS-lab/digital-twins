@@ -14,7 +14,7 @@ start_moonfall.sh --gui
 sleep 35
 mkdir -p /root/moonfall/runs
 cd /root/moonfall/behaviours
-timeout 400 python3 moonfall_dock.py --spin "$SPIN" ${VISION:+--vision} --log /root/moonfall/runs/$TAG.jsonl 2>&1 | grep -v -E "WARN|terminate" | sed 's/^\[INFO\] \[[0-9.]*\] //'
+timeout -k 10 400 python3 moonfall_dock.py --spin "$SPIN" ${VISION:+--vision} --log /root/moonfall/runs/$TAG.jsonl 2>&1 | grep -v -E "WARN|terminate" | sed 's/^\[INFO\] \[[0-9.]*\] //'
 python3 - /root/moonfall/runs/$TAG.jsonl <<'PY'
 import json, sys
 rows = [json.loads(l) for l in open(sys.argv[1])]
@@ -23,5 +23,4 @@ for r in rows[::50] + rows[-3:]:
           "rate", r.get("rate_err"), "C", r["chaser_p"], "wz", r["station_wz"], r["chaser_wz"],
           "tags", r.get("tags"), "age", r.get("fix_age"), r["dock"])
 PY
-cd /root/moonfall/behaviours
-setsid nohup python3 moonfall_dock.py --hud-only > /root/log/hud_only.log 2>&1 < /dev/null &
+moonfall_hud.sh

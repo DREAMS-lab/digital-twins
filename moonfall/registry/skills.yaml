@@ -50,7 +50,9 @@ skills:
         unit: deg/s
         bounds: [-15.0, 15.0]
         min_abs: 5.0
-        note: station spin; + = counter-clockwise about world +Z (radial), - = clockwise
+        note: >-
+          station spin, 5 to 15 deg/s either way (the flown envelope; refused outside it);
+          + = counter-clockwise about world +Z (radial), - = clockwise
       guidance:
         default: vision
         choices: [vision, truth]

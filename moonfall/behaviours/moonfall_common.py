@@ -29,6 +29,9 @@ GAIN_F = np.array([4.93, 4.95, 3.92])
 GAIN_T = np.array([0.478, 0.481, 0.96])
 LIMIT_F = 0.5
 LIMIT_T = 0.5
+# Smallest normalized setpoint per FRD axis (force x, y, z, torque x, y, z) that PX4's
+# 6-DOF allocator does not zero (it stops any motor below 2%; deadzone.py measures these).
+FLOOR = np.array([0.016, 0.016, 0.021, 0.021, 0.021, 0.021])
 
 CRAFT = {
     "station": {"model": "moonfall_station_0", "ns": "station", "sysid": 1},
@@ -131,12 +134,35 @@ class Dock:
         self.detach_pub.publish(Empty())
 
 
+class SigmaDelta:
+    """First-order sigma-delta per axis: a command below its axis floor becomes pulses of
+    exactly the floor, so the mean over a few ticks equals the command; larger commands
+    pass through and clear the residue."""
+
+    def __init__(self, floor):
+        self.floor = np.asarray(floor, dtype=float)
+        self.acc = np.zeros_like(self.floor)
+
+    def __call__(self, u):
+        u = np.asarray(u, dtype=float)
+        out = u.copy()
+        small = np.abs(u) < self.floor
+        self.acc[~small] = 0.0
+        self.acc[small] += u[small]
+        fire = small & (np.abs(self.acc) >= self.floor / 2)
+        out[small] = 0.0
+        out[fire] = np.sign(self.acc[fire]) * self.floor[fire]
+        self.acc[fire] -= out[fire]
+        return out
+
+
 class Px4Offboard:
     """Offboard thrust_and_torque interface to one PX4 instance."""
 
-    def __init__(self, node, ns, sysid):
+    def __init__(self, node, ns, sysid, dither=False):
         p = f"/{ns}/fmu/in/"
         self.sysid = sysid
+        self.dither = SigmaDelta(FLOOR) if dither else None
         self.mode = node.create_publisher(OffboardControlMode, p + "offboard_control_mode", QOS_IN)
         self.thr = node.create_publisher(VehicleThrustSetpoint, p + "vehicle_thrust_setpoint", QOS_IN)
         self.tq = node.create_publisher(VehicleTorqueSetpoint, p + "vehicle_torque_setpoint", QOS_IN)
@@ -160,8 +186,12 @@ class Px4Offboard:
         """Body FLU force (N) and torque (N m) -> normalized FRD setpoints."""
         f = np.clip(np.asarray(force_body) / GAIN_F, -LIMIT_F, LIMIT_F)
         t = np.clip(np.asarray(torque_body) / GAIN_T, -LIMIT_T, LIMIT_T)
-        self.raw(f * [1, -1, -1], t * [1, -1, -1])
         self.last = (f * GAIN_F, t * GAIN_T)
+        if self.dither is not None:
+            u = self.dither(np.r_[f * [1, -1, -1], t * [1, -1, -1]])
+            self.raw(u[:3], u[3:])
+        else:
+            self.raw(f * [1, -1, -1], t * [1, -1, -1])
 
     def raw(self, f_frd, t_frd):
         m = OffboardControlMode()

@@ -210,14 +210,16 @@ class StationFilter:
 
 
 class Mission(Node):
-    def __init__(self, spin_deg, vision, log_path, hud_only=False, approach=True, seed=None):
+    def __init__(self, spin_deg, vision, log_path, hud_only=False, approach=True, seed=None,
+                 dither=False, gate_pos=GATE_POS, latch_blind=LATCH_BLIND_S):
         super().__init__("moonfall_dock")
         self.truth = Truth([CRAFT[k]["model"] for k in CRAFT])
         self.dock = Dock(self.truth.node)
         self.st = Px4Offboard(self, CRAFT["station"]["ns"], CRAFT["station"]["sysid"])
-        self.ch = Px4Offboard(self, CRAFT["dreams"]["ns"], CRAFT["dreams"]["sysid"])
+        self.ch = Px4Offboard(self, CRAFT["dreams"]["ns"], CRAFT["dreams"]["sysid"], dither=dither)
         self.vision = vision
         self.hud_only = hud_only
+        self.dither, self.gate_pos, self.latch_blind = dither, gate_pos, latch_blind
         from moonfall_vision import FWD, UP, TagCamera
         self.cam = TagCamera(UP)
         self.fwd = TagCamera(FWD)
@@ -405,13 +407,13 @@ class Mission(Node):
             if self.d <= NEST_D:
                 self.go("latch", t)
         elif self.stage == "latch":
-            if self.vision and self.filt.age(t) > LATCH_BLIND_S and self.dock.state != "attached":
+            if self.vision and self.filt.age(t) > self.latch_blind and self.dock.state != "attached":
                 self.get_logger().info(f"blind {self.filt.age(t):.1f} s in the latch; backing out to "
                                        f"{LATCH_BACKOFF_D:.2f} m to re-acquire the tags")
                 self.d = LATCH_BACKOFF_D
                 self.backoffs = getattr(self, "backoffs", 0) + 1
                 self.go("close", t)
-            elif e_pos < GATE_POS and e_ang < GATE_ANG and self.every("attach", t, 0.2):
+            elif e_pos < self.gate_pos and e_ang < GATE_ANG and self.every("attach", t, 0.2):
                 if self.attach_truth is None:
                     self.attach_truth = (round(e_truth, 4), round(float(np.degrees(ang_truth)), 2))
                     self.get_logger().info(f"ATTACH request: estimate {e_pos:.3f} m {np.degrees(e_ang):.1f} deg, "
@@ -643,12 +645,16 @@ def main():
     ap.add_argument("--seed", type=int, default=None, help="seed for the prior's error")
     ap.add_argument("--hud-only", action="store_true", help="publish the HUD image, fly nothing")
     ap.add_argument("--log", default="")
+    ap.add_argument("--dither", action="store_true", help="sigma-delta small commands under PX4's motor floor")
+    ap.add_argument("--gate-pos", type=float, default=GATE_POS, help="latch gate on the estimated error, m")
+    ap.add_argument("--latch-blind", type=float, default=LATCH_BLIND_S,
+                    help="back out of the latch after this long without a fix, s")
     args = ap.parse_args()
     # rclpy's own SIGTERM handler shuts the context down and leaves this thread waiting
     # forever, so a killed run (abort, timeout) kept its process; stop through done instead.
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     m = Mission(args.spin, args.vision, args.log, hud_only=args.hud_only, approach=not args.no_approach,
-                seed=args.seed)
+                seed=args.seed, dither=args.dither, gate_pos=args.gate_pos, latch_blind=args.latch_blind)
 
     def stop(signum, _frame):
         if not m.done.is_set():

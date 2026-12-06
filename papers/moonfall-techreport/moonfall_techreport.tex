@@ -68,7 +68,10 @@ The closed-form models predict the stand-offs at which the tags leave the image 
 measured split between well-observed spin phase and poorly observed tilt. The runs also
 expose an actuation effect in PX4 itself: its 6-DOF allocator stops any motor commanded
 below 2\%, a 20\,mN floor per nozzle pair that sets the twin's centimetre-level tracking
-bands. With the approach, seven of eight runs from 10\,m (six on vision, two on truth)
+bands. An offline semidefinite program bounds the tracking tube from flown logs and
+turns the latch gate and blind back-out time into certified values; dithering small
+commands below the floor cuts the vertical disturbance by 62\%, removes a 1.5\,cm axial
+trail and halves the lateral error. With the approach, seven of eight runs from 10\,m (six on vision, two on truth)
 welded inside the envelope, at 1.5--4.0\,cm; the eighth latched blind at 14.5\,cm, which
 led to a guard. The
 chaser advances only on fresh sightings, for a fixed fraction of each turn, so the approach
@@ -137,7 +140,9 @@ open-loop perception grading, and the identification of PX4's 2\% motor stop as 
 dominant tracking-error source (Section~\ref{sec:results}). (vii) A V-bar approach on a
 single side tag of the spinning station, with lock, gating and an inter-camera handover,
 and the finding that tilting the chaser corrupts PX4's yaw estimate
-(Section~\ref{sec:approach}). (viii) A non-rotating station marker and a language door: a
+(Section~\ref{sec:approach}). (viii) An offline SDP tube that certifies the latch
+thresholds, and sub-floor dithering, compared with the unoptimized system
+(Section~\ref{sec:opt}). (ix) A non-rotating station marker and a language door: a
 skill vocabulary, a deterministic parser and a mission supervisor that put the whole
 mission behind the lab's chat agent (Section~\ref{sec:ops}).
 
@@ -146,7 +151,8 @@ twin: its components, frames, relative-orbit dynamics and actuation.
 Sections~\ref{sec:percep}--\ref{sec:loop} describe the axial dock from the hold point:
 perception, estimation, guidance, control, and the loop that ties them together.
 Section~\ref{sec:results} reports the docking campaign, Section~\ref{sec:approach} adds
-the approach from 10\,m and its runs, and Section~\ref{sec:ops} the interfaces through
+the approach from 10\,m and its runs, Section~\ref{sec:opt} compares the system with and
+without optimization, and Section~\ref{sec:ops} the interfaces through
 which the twin is observed and operated. Limitations and reproduction close the report.
 
 %=====================================================================
@@ -950,6 +956,8 @@ grade perception \emph{open loop}: the fix is logged but never flown.
 
 \input{approach_body.tex}
 
+\input{optimization_body.tex}
+
 \input{operations_body.tex}
 
 %=====================================================================
@@ -974,7 +982,8 @@ grade perception \emph{open loop}: the fix is logged but never flown.
   camera, or a camera on the probe axis would keep a fix to contact.
 \item \textbf{Motor-stop floor.} PX4 stops motors commanded below 2\%
   (Section~\ref{sec:deadzone}). The twin inherits a 20\,mN minimum per nozzle pair by
-  accident, not by design.
+  accident, not by design. Sigma--delta dithering (Section~\ref{sec:opt}) recovers the
+  mean force, but it is off by default and was compared on one run per arm.
 \item \textbf{Range bias and phase lead.} The fix reads 1.5\% long at 1.4\,m, for a
   reason not yet identified, and the estimated phase leads by 0.1--0.4$^\circ$ from
   composing a stale fix with the current attitude (Section~\ref{sec:percres}).
@@ -1016,6 +1025,12 @@ ros2 topic pub --once /moonfall/mission_supervisor/operator_command std_msgs/msg
 # figures:
 python3 papers/moonfall-techreport/make_figures.py LOGS FRAMES papers/moonfall-techreport/figs
 python3 papers/moonfall-techreport/approach_figures.py APPROACH_LOGS papers/moonfall-techreport/figs HUD_GRID.png
+# Section 13: with/without optimization (tube_sdp.py needs cvxpy and clarabel)
+DOCK_ARGS="--dither --gate-pos 0.029 --latch-blind 3" SPIN=10 VISION=1 APPROACH=0 SEED=7 \
+  TAG=o /root/moonfall/dock.sh
+python3 moonfall/experiments/tube_sdp.py o.jsonl --stages close   # tube, gate, blind limit
+python3 moonfall/experiments/compare_runs.py base=B.jsonl dither=D.jsonl opt=O.jsonl
+python3 papers/moonfall-techreport/compare_figures.py CMP_LOGS papers/moonfall-techreport/figs
 \end{lstlisting}
 
 %=====================================================================

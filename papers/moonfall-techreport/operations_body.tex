@@ -14,9 +14,9 @@ robots.
 
 The station's body frame $\mathcal S$ spins at up to $15^\circ$/s, so neither its pose nor
 any point fixed on it is a convenient handle for tracking the station's \emph{translation}
-from outside. The world model \code{station\_marker} is a small sphere with an RGB axis
-triad and no collision geometry. A gz-sim system (\code{MoonfallMarker}) places it at every
-physics step $k$:
+from outside. The world model \code{station\_marker} is a frame with neither visual nor
+collision geometry, so it appears in no camera, the HUD or recorded footage. A gz-sim
+system (\code{MoonfallMarker}) places it at every physics step $k$:
 \begin{equation}
 \vec p_m(t_k) = \vec p_s(t_{k-1}) + \vec o, \qquad R_{\mathcal W m}(t_k) = I_3,
 \label{eq:marker}
@@ -46,6 +46,11 @@ $\vec o$ within 2\,mm. That residual is sampling skew between two separately ech
 A spinning station at the origin feels no CW force ($\vec f_{\text{CW}}(\vec 0, \vec 0) =
 \vec 0$), so in a nominal run the marker mainly shows thruster-imbalance drift and the
 momentum exchanged at the weld.
+
+\paragraph{Thruster plumes.} For an observer the dynamics plugin also draws each firing
+nozzle as a translucent cone along its exhaust, of length $0.05+0.25\sqrt{f/F_{\max}}$\,m,
+refreshed at 20\,Hz with a 0.15\,s lifetime. The cones are GUI markers: the onboard cameras
+do not render them, and they are requested only while a GUI is running.
 
 \subsection{From a sentence to a docking}
 \label{sec:lang}

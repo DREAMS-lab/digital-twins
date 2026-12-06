@@ -1,0 +1,161 @@
+%=====================================================================
+\FloatBarrier
+\section{With and without optimization: a certified tube and sub-floor dithering}
+\label{sec:opt}
+
+The controller in Appendix~\ref{sec:ctrl} is a fixed-gain PD law, and the latch gate and
+blind back-out time of Section~\ref{sec:appguid} were set by hand. Nothing online is
+optimized, and for this problem nothing needs to be. An online QP or MPC earns its cost
+when constraints bind: thrust saturation, a keep-out or approach cone that the nominal
+trajectory would cross, or a target whose motion has to be predicted and intercepted. In
+moonfall the guidance is posed in the station's rotating frame, where the dock is
+stationary, and the spin enters only as a yaw-rate feed-forward. The normalized commands in hold
+and close peak at 0.03, 6\% of the 0.5 limit, and the reference never leaves the
+station's axis. No constraint is active, so a constrained optimizer would return the PD
+command.
+
+What remains open is not \emph{how} to command, but \emph{which thresholds are safe}.
+How large must the latch gate be for the loop to reach it? For how long may the latch
+coast on a stale estimate? This section answers both offline with a semidefinite
+program. It then removes the largest disturbance the program identifies, the motor-stop
+floor of Section~\ref{sec:deadzone}, and compares one run with and without these changes.
+
+\subsection{An invariant tube from flown logs}
+Per world axis, the true error $e=p-p^\star$ of the chaser under~\eqref{eq:fpd} obeys
+\begin{equation}
+\ddot e = -K_pe - K_d\dot e + w,\qquad |w|\le\bar w,
+\label{eq:edyn}
+\end{equation}
+where $w$ collects everything the law does not model: the dead band, estimate error
+through the gains, latency and the uncompensated CW force. With $x=(e,\dot e)$,
+$\dot x = Ax + Bw$, the smallest ellipsoid $\{x : x\T Q^{-1}x\le1\}$ that $x$ cannot leave
+follows from the S-procedure. For fixed $\alpha>0$,
+\begin{equation}
+\min_{Q\succ0}\ Q_{11}\quad\text{s.t.}\quad
+\begin{bmatrix} AQ+QA\T+\alpha Q & B\\ B\T & -\alpha\bar w^{-2}I\end{bmatrix}\preceq0,
+\label{eq:lmi}
+\end{equation}
+with a line search over $\alpha$. The tube radius is $r=\sqrt{Q_{11}}$. The two horizontal axes share
+one norm bound ($A,B$ are block-diagonal over two axes), and the vertical axis is solved
+alone. \code{experiments/tube\_sdp.py} recovers $w = \ddot e+K_d\dot e+K_pe$ from the logged
+truth (five-sample smoothing) over the close, takes $\bar w$ as the 95th percentile, and
+solves~\eqref{eq:lmi} with CVXPY and Clarabel in about one second. The optimal $\alpha$ is
+0.42 for every run, since $r$ scales linearly with $\bar w$: $r\approx1.87\,\bar w$
+s$^2$, 12\% larger than the static band $\bar w/K_p$.
+
+Two thresholds follow. A gate tighter than the tube stalls the weld, because the loop
+cannot be expected to bring the error inside it; the smallest admissible gate is
+$g=\sqrt{r_h^2+r_z^2}$. During the blind coast the estimate drifts from truth at a
+rate $v$ (the 90th percentile of the measured growth of $\|\hat{\vec r}-\vec r\|$ after
+the last fix, from an offset $d_0$ at the fix). Requiring the true error at the weld to
+stay inside half of the 10\,cm envelope $E$ gives the longest coast that can be certified:
+\begin{equation}
+T_{\text{blind}} = \frac{E/2 - g - d_0}{v}.
+\label{eq:tblind}
+\end{equation}
+
+\subsection{Dithering below the floor}
+Section~\ref{sec:deadzone} showed that PX4 stops any nozzle commanded below 2\%. A step
+probe on each axis (\code{deadzone.py}) located the floor on the normalized setpoint:
+\begin{center}
+\small
+\begin{tabular}{lcccc}
+\toprule
+axis & $F_x$ & $F_y$ & $F_z$ & $\tau_z$\\
+\midrule
+last zero setpoint & 0.010 & 0.010 & 0.015 & 0.015\\
+first passed setpoint & 0.015 & 0.015 & 0.020 & 0.020\\
+force at first passed & 75\,mN & 75\,mN & 79\,mN & 19.5\,mN\,m\\
+\bottomrule
+\end{tabular}
+\end{center}
+Above the floor PX4 passes $F_z$ and $\tau_z$ within 2\% of the prediction. The lateral axes
+deliver 10--25\% less than predicted between 0.02 and 0.04, which is the tangent pairs'
+allocation. In the experiment node, a first-order sigma--delta modulator replaces each
+normalized setpoint $u$ with $|u|<p$, where $p$ is just above that axis's floor
+($p=0.016$ laterally, $0.021$ otherwise):
+\begin{equation}
+a_k \leftarrow a_{k-1}+u_k,\qquad
+\tilde u_k = \begin{cases} p\,\operatorname{sgn}(a_k) & |a_k|\ge p/2\\ 0 & \text{otherwise}\end{cases},
+\qquad a_k\leftarrow a_k-\tilde u_k .
+\label{eq:sd}
+\end{equation}
+Commands at or above $p$ pass unchanged and clear $a$. The mean of $\tilde u$ equals $u$
+to within $p/(2N)$ over $N$ ticks, so at 50\,Hz a 10\,mN command becomes an 80\,mN pulse
+about one tick in eight. This is the pulse-width option of Section~\ref{sec:deadzone};
+it needs no change in PX4 and is the natural form for thrusters with a minimum impulse bit.
+It is enabled with \code{--dither}.
+
+\subsection{Comparison}
+Three runs used the same conditions: vision, $+10^\circ$/s, from the hold point, seed 7.
+The \emph{baseline} is the system as described so far. \emph{Dither} adds~\eqref{eq:sd}
+with the hand-set thresholds (gate 4\,cm, back-out 4\,s). \emph{Dither + SDP} also sets
+the gate and back-out from~\eqref{eq:lmi}--\eqref{eq:tblind}, solved on the dither run:
+$g=2.9$\,cm and $T_{\text{blind}}=3.0$\,s. Table~\ref{tab:opt} lists the outcome and
+Figure~\ref{fig:opt} the close.
+
+\begin{table}[t]
+\centering
+\small
+\caption{One run each, $+10^\circ$/s, vision, from the hold point, seed 7. Disturbance and
+tube over the close (\code{tube\_sdp.py}); tracking metrics on truth for $d<0.6$\,m
+(\code{compare\_runs.py}). The impulse is the commanded $\sum\|\vec f\|_1\Delta t$
+over the close. $T_{\text{blind}}$ is the certified coast~\eqref{eq:tblind}: negative means none.}
+\label{tab:opt}
+\begin{tabular}{lrrr}
+\toprule
+ & baseline & dither & dither + SDP\\
+\midrule
+$\bar w$ horizontal / vertical [mm/s$^2$] & 17.5 / 23.9 & 12.5 / 9.1 & 12.2 / 12.8\\
+tube $r_h$ / $r_z$ [cm] & 3.3 / 4.5 & 2.3 / 1.7 & 2.3 / 2.4\\
+admissible gate $g$ [cm] & 5.5 & 2.9 & 3.3\\
+certified $T_{\text{blind}}$ [s] & $-1.7$ & 3.0 & 2.2\\
+gate / back-out flown & 4\,cm / 4\,s & 4\,cm / 4\,s & 2.9\,cm / 3\,s\\
+\midrule
+lateral error, RMS / max [cm] & 1.21 / 1.99 & 0.61 / 0.93 & 0.51 / 1.27\\
+mean axial error [cm] & $-1.52$ & 0.14 & 0.00\\
+rate error, RMS [$^\circ$/s] & 0.63 & 0.53 & 0.50\\
+longest blind coast [s] & 2.05 & 2.06 & 2.25\\
+commanded impulse [N\,s] & 1.98 & 0.81 & 0.90\\
+close duration [s] & 33.3 & 33.4 & 33.4\\
+attach error, truth [cm / $^\circ$] & 0.92 / 1.46 & 0.71 / 0.71 & 1.15 / 0.96\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/compare_close.pdf}
+\caption{True lateral (left) and axial (right) error through the close, against the
+reference stand-off, for the three runs of Table~\ref{tab:opt}. Without dither the
+chaser trails the closing reference by up to 3.4\,cm, because the PD loop needs that much
+error to push its command through the floor. With dither the trail disappears.}
+\label{fig:opt}
+\end{figure}
+
+\paragraph{The floor is the dominant disturbance.} Dithering cut the vertical bound $\bar w_z$
+by 62\%, from 23.9 to 9.1\,mm/s$^2$. The baseline's value is close to the floor itself
+(79\,mN on 2\,kg is 39\,mm/s$^2$, of which the PD loop sees part as offset). The horizontal
+bound fell by 29\%: the lateral commands peak at 0.006--0.011, below the 0.015 floor, so
+without dither the chaser has almost no lateral thrust at all. The vertical tube shrank from 4.5 to 1.7\,cm. The mean axial trail went
+from $-1.5$\,cm to zero, and the lateral RMS error halved. The commanded impulse also
+halved: without dither the error grows inside the dead band until the command
+crosses the floor, and the loop then pays for it with larger corrections.
+
+\paragraph{The SDP turns hand-set thresholds into certified ones.} On the baseline the
+admissible gate (5.5\,cm) plus the blind drift already exceeds half the envelope, so no
+blind coast can be certified. The hand-set 4\,cm gate is in fact tighter than the loop's
+tube, which is how the stall in Section~\ref{sec:blind} arises. With dither the same
+computation certifies a 2.9\,cm gate and a 3.0\,s coast. Flown with those values, the close
+took the same 33.4\,s, so the tighter gate did not delay the weld.
+
+\paragraph{What did not change.} The weld itself is about 1\,cm and 1$^\circ$ in all three
+runs. At that point it is set by the vision estimate and the final coast, not by the
+tracking band, and one run per arm does not resolve a difference. The certificate is
+also only as good as $\bar w$. Recomputed on the third run, $\bar w_z$ came out at
+12.8\,mm/s$^2$ and $T_{\text{blind}}$ at 2.2\,s, which is less than the 3\,s flown, and that
+run coasted for 2.25\,s. A 95th percentile from one run is a sample, not a bound. A
+certificate meant for flight would take $\bar w$ from a campaign over spin rates and seeds,
+with margin. Both changes are cheap: the SDP runs offline in a second, and the modulator is
+a few lines in the node. Neither is on by default, so the campaigns of
+Sections~\ref{sec:results}--\ref{sec:approach} stay reproducible.

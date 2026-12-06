@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Check tag navigation against ground truth on one up-camera frame.
+
+Projects each tag's corners from the true relative pose under every corner
+orderings, reports which ordering matches OpenCV's detections (CORNER_SIGNS in
+moonfall_vision must be that one), then compares the PnP fix with truth.
+Optionally saves the frame: check_tags.py [out.png]
+"""
+import itertools
+import sys
+import time
+
+import cv2
+import numpy as np
+
+from moonfall_common import Truth, qrot
+from moonfall_vision import (CAM_POS, CORNER_SIGNS, DIST, K, R_BODY_OPT, TagCamera,
+                             tag_corners)
+
+
+def qmat(q):
+    return np.column_stack([qrot(q, e) for e in np.eye(3)])
+
+
+def main():
+    truth = Truth(["moonfall_station_0", "moonfall_dreams_1"])
+    cam = TagCamera(truth.node)
+    t0 = time.time()
+    while (cam.last_gray is None or truth.get("moonfall_dreams_1") is None) and time.time() - t0 < 20:
+        time.sleep(0.1)
+    time.sleep(0.5)
+    ss, cs = truth.get("moonfall_station_0"), truth.get("moonfall_dreams_1")
+    gray, dets = cam.last_gray, cam.last_dets
+    R_wb, R_ws = qmat(cs["q"]), qmat(ss["q"])
+    R_bs = R_wb.T @ R_ws
+    t_bs = R_wb.T @ (ss["p"] - cs["p"])
+    R_os = R_BODY_OPT.T @ R_bs
+    t_os = R_BODY_OPT.T @ (t_bs - CAM_POS)
+    rv, _ = cv2.Rodrigues(R_os)
+    print("detected ids:", sorted(dets))
+    orders = [np.array(p) for p in itertools.permutations(CORNER_SIGNS.tolist())]
+    for tid, img in dets.items():
+        best = None
+        for o in orders:
+            proj, _ = cv2.projectPoints(tag_corners(tid, o), rv, t_os, K, DIST)
+            e = float(np.sqrt(np.mean(np.sum((proj.reshape(-1, 2) - img) ** 2, axis=1))))
+            if best is None or e < best[0]:
+                best = (e, o)
+        cur, _ = cv2.projectPoints(tag_corners(tid), rv, t_os, K, DIST)
+        e_cur = float(np.sqrt(np.mean(np.sum((cur.reshape(-1, 2) - img) ** 2, axis=1))))
+        print(f"tag {tid}: best order {best[1].tolist()} err {best[0]:.2f} px; current order err {e_cur:.2f} px")
+    fix = cam.latest()
+    if fix:
+        yaw_t = np.degrees(np.arctan2(R_bs[1, 0], R_bs[0, 0]))
+        yaw_v = np.degrees(np.arctan2(fix["R"][1, 0], fix["R"][0, 0]))
+        print("truth  t_body_station", np.round(t_bs, 4), "yaw", round(yaw_t, 2))
+        print("vision t_body_station", np.round(fix["p"], 4), "yaw", round(yaw_v, 2),
+              "reproj", round(fix["err"], 2), "ids", fix["ids"])
+    if len(sys.argv) > 1:
+        cv2.imwrite(sys.argv[1], gray)
+
+
+if __name__ == "__main__":
+    main()

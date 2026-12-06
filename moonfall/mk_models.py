@@ -44,7 +44,28 @@ def x500_body(path):
     body = re.sub(r"<inertial>.*?</inertial>", "", body, flags=re.S)
     body = re.sub(r"<collision.*?</collision>", "", body, flags=re.S)
     body = re.sub(r"<gravity>true</gravity>", "", body)
+    # The frame mesh includes landing gear that hangs below the station's docking
+    # port and hides its tags; draw the arms and hub instead.
+    body = re.sub(r'<visual name="base_link_visual">.*?</visual>', frame_visuals(), body, flags=re.S)
     return body
+
+
+def frame_visuals():
+    carbon = "<material><ambient>0.08 0.08 0.09 1</ambient><diffuse>0.1 0.1 0.11 1</diffuse></material>"
+    out = [f"""
+      <visual name="hub">
+        <pose>0 0 0.03 0 0 0</pose>
+        <geometry><box><size>0.13 0.13 0.03</size></box></geometry>
+        {carbon}
+      </visual>"""]
+    for i, (sx, sy) in enumerate(TIPS):
+        out.append(f"""
+      <visual name="arm_{i}">
+        <pose>{sx * ARM / 2:.4f} {sy * ARM / 2:.4f} 0.03 0 0 {math.atan2(sy, sx):.5f}</pose>
+        <geometry><box><size>{ARM * math.sqrt(2):.4f} 0.022 0.014</size></box></geometry>
+        {carbon}
+      </visual>""")
+    return "".join(out)
 
 
 def _pose_toward(axis):
@@ -200,7 +221,8 @@ def station(body):
       <visual name="dock_plate">
         <pose>0 0 {plate_z} 0 0 0</pose>
         <geometry><box><size>0.30 0.30 0.01</size></box></geometry>
-        <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse>
+          <emissive>0.9 0.9 0.9 1</emissive></material>
       </visual>
       <visual name="dome">
         <pose>0 0 0.07 0 0 0</pose>

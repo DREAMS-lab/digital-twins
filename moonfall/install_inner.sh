@@ -33,6 +33,9 @@ g++ -O2 -std=c++17 -shared -fPIC -o "$LIB/libgz-sim-link-attacher-system.so" \
 install -m 755 "$SRC/moonfall/start_moonfall.sh" /usr/local/bin/start_moonfall.sh
 install -m 755 "$SRC/moonfall/stop_moonfall.sh" /usr/local/bin/stop_moonfall.sh
 rm -rf "$GEN"
+# The image's cv2 was built for NumPy 1 and does not import under its pip NumPy 2.
+python3 -c "import cv2; cv2.aruco.ArucoDetector" 2>/dev/null ||
+  pip3 install -q "opencv-contrib-python-headless==4.10.0.84"
 mkdir -p /root/moonfall
 rm -rf /root/moonfall/behaviours && cp -r "$SRC/moonfall/behaviours" /root/moonfall/
 echo "moonfall installed: $(ls $LIB)"

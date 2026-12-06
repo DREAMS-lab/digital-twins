@@ -5,6 +5,9 @@
 //   out  /model/<model>/thrusters       gz.msgs.Actuators, 16 nozzle forces in N (20 Hz)
 //        /model/<model>/truth           gz.msgs.Odometry, world pose and world-frame
 //                                       linear and angular velocity (50 Hz)
+//        /marker_array (request)        a translucent cone per firing nozzle, length growing
+//                                       with thrust (20 Hz, <plumes>, default on). Only the
+//                                       GUI draws these; the camera sensors never see them.
 //
 // Nozzles: an Apollo-style block at each of the four arm tips, a +/- tangent pair
 // (channels 0-3) and a +/- body-z pair (channels 4-7). A positive command fires the
@@ -19,12 +22,17 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <functional>
 #include <mutex>
 #include <string>
+#include <vector>
 
+#include <gz/math/Color.hh>
 #include <gz/math/Pose3.hh>
 #include <gz/math/Vector3.hh>
 #include <gz/msgs/actuators.pb.h>
+#include <gz/msgs/boolean.pb.h>
+#include <gz/msgs/marker_v.pb.h>
 #include <gz/msgs/odometry.pb.h>
 #include <gz/msgs/Utility.hh>
 #include <gz/plugin/Register.hh>
@@ -76,6 +84,8 @@ public:
     this->node.Subscribe(cmd, &MoonfallDynamics::OnCommand, this);
     this->pub = this->node.Advertise<msgs::Actuators>("/model/" + name + "/thrusters");
     this->truthPub = this->node.Advertise<msgs::Odometry>("/model/" + name + "/truth");
+    this->plumes = _sdf->Get<bool>("plumes", true).first;
+    this->plumeNs = name + "/plume";
   }
 
   void PreUpdate(const UpdateInfo &_info, EntityComponentManager &_ecm) override
@@ -139,9 +149,61 @@ public:
         out.add_velocity(f);
       this->pub.Publish(out);
     }
+
+    if (this->plumes && _info.simTime - this->lastPlume > std::chrono::milliseconds(50))
+    {
+      this->lastPlume = _info.simTime;
+      this->PublishPlumes(*pose, nozzle);
+    }
   }
 
 private:
+  void PublishPlumes(const math::Pose3d &_pose, const std::array<double, kNozzles> &_nozzle)
+  {
+    // An async request with no responder waits forever, so only ask while a GUI serves it.
+    const auto now = std::chrono::steady_clock::now();
+    if (now - this->lastGuiCheck > std::chrono::seconds(2))
+    {
+      this->lastGuiCheck = now;
+      std::vector<transport::ServicePublisher> providers;
+      this->guiUp = this->node.ServiceInfo("/marker_array", providers) && !providers.empty();
+    }
+    if (!this->guiUp)
+      return;
+    msgs::Marker_V req;
+    for (int j = 0; j < kNozzles; ++j)
+    {
+      const double f = _nozzle[j];
+      if (f < 0.004)
+        continue;
+      const int k = j / 2;
+      // Nozzle 2k pushes along +axis, so its gas leaves along -axis; 2k+1 the reverse.
+      const math::Vector3d exhaust = _pose.Rot().RotateVector(this->axis[k] * (j % 2 == 0 ? -1.0 : 1.0));
+      const double len = 0.05 + 0.25 * std::sqrt(std::min(f / this->maxThrust, 1.0));
+      const math::Vector3d base = _pose.Pos() + _pose.Rot().RotateVector(this->pos[k]) + exhaust * 0.02;
+      // gz-rendering's unit cone has its apex at +Z: point +Z back at the nozzle.
+      math::Quaterniond rot;
+      rot.SetFrom2Axes(math::Vector3d::UnitZ, -exhaust);
+      auto *m = req.add_marker();
+      m->set_ns(this->plumeNs);
+      m->set_id(j);
+      m->set_action(msgs::Marker::ADD_MODIFY);
+      m->set_type(msgs::Marker::CONE);
+      m->set_visibility(msgs::Marker::GUI);
+      m->mutable_lifetime()->set_nsec(150000000);
+      msgs::Set(m->mutable_pose(), math::Pose3d(base + exhaust * (len / 2), rot));
+      msgs::Set(m->mutable_scale(), math::Vector3d(0.4 * len, 0.4 * len, len));
+      auto *mat = m->mutable_material();
+      msgs::Set(mat->mutable_ambient(), math::Color(0.75, 0.85, 1.0, 0.35));
+      msgs::Set(mat->mutable_diffuse(), math::Color(0.75, 0.85, 1.0, 0.35));
+      msgs::Set(mat->mutable_emissive(), math::Color(0.55, 0.65, 0.9, 0.35));
+    }
+    if (req.marker_size() == 0)
+      return;
+    std::function<void(const msgs::Boolean &, const bool)> done = [](const msgs::Boolean &, const bool) {};
+    this->node.Request("/marker_array", req, done);
+  }
+
   void OnCommand(const msgs::Actuators &_msg)
   {
     std::array<double, kChannels> u{};
@@ -164,7 +226,10 @@ private:
   std::mutex mutex;
   std::array<double, kChannels> command{};
   std::chrono::steady_clock::time_point stamp{};
-  std::chrono::steady_clock::duration lastPub{0};
+  std::chrono::steady_clock::duration lastPub{0}, lastPlume{0};
+  std::chrono::steady_clock::time_point lastGuiCheck{};
+  bool plumes{true}, guiUp{false};
+  std::string plumeNs;
   std::array<math::Vector3d, kChannels> pos, axis;
   double maxThrust{1.0}, arm{0.174}, armZ{0.032}, meanMotion{8.892e-4}, timeout{0.5};
 };

@@ -78,9 +78,10 @@
     </light>
 
     <!-- Non-rotating marker 0.25 m above the station's centre along world +Z. It
-         translates with the station but keeps the world orientation (axes: X red,
-         Y green, Z blue), so the station's drift can be tracked from the LVLH frame
-         while it spins. No collision. Odometry on /moonfall/station_marker/odom. -->
+         translates with the station but keeps the world orientation, so the station's
+         drift can be tracked from the LVLH frame while it spins. No collision and no
+         visual (it is invisible in the GUI and to the cameras); odometry on
+         /moonfall/station_marker/odom. -->
     <model name="station_marker">
       <pose>0 0 0.25 0 0 0</pose>
       <link name="link">
@@ -89,26 +90,6 @@
           <mass>0.01</mass>
           <inertia><ixx>1e-6</ixx><iyy>1e-6</iyy><izz>1e-6</izz></inertia>
         </inertial>
-        <visual name="point">
-          <geometry><sphere><radius>0.02</radius></sphere></geometry>
-          <material><ambient>1 0.85 0 1</ambient><diffuse>1 0.85 0 1</diffuse>
-            <emissive>1 0.75 0 1</emissive></material>
-        </visual>
-        <visual name="axis_x">
-          <pose>0.075 0 0 0 1.5708 0</pose>
-          <geometry><cylinder><radius>0.004</radius><length>0.15</length></cylinder></geometry>
-          <material><ambient>1 0 0 1</ambient><diffuse>1 0 0 1</diffuse><emissive>0.8 0 0 1</emissive></material>
-        </visual>
-        <visual name="axis_y">
-          <pose>0 0.075 0 -1.5708 0 0</pose>
-          <geometry><cylinder><radius>0.004</radius><length>0.15</length></cylinder></geometry>
-          <material><ambient>0 1 0 1</ambient><diffuse>0 1 0 1</diffuse><emissive>0 0.8 0 1</emissive></material>
-        </visual>
-        <visual name="axis_z">
-          <pose>0 0 0.075 0 0 0</pose>
-          <geometry><cylinder><radius>0.004</radius><length>0.15</length></cylinder></geometry>
-          <material><ambient>0 0 1 1</ambient><diffuse>0 0 1 1</diffuse><emissive>0 0 0.8 1</emissive></material>
-        </visual>
       </link>
       <plugin filename="moonfall-marker-system" name="moonfall::MoonfallMarker">
         <target_model>moonfall_station_0</target_model>

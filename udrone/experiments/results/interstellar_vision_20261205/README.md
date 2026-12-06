@@ -64,7 +64,10 @@ not.
 
 `papers/coral-preprint/interstellar_vision_hud_cw.gif` (episode 8, the final
 match and close) and `..._hud_ccw.gif` (episode 9) are the recorded
-`/xudrone/hud/image` frames. On the up camera:
+`/xudrone/hud/image` frames. `..._hud_ccw_ep6.gif` is episode 6 on the first HUD
+build (amber/red strip without the on-bound colour, doubled outlined labels),
+with tag 10 decoded and reprojected through the close to the latch. On the up
+camera:
 
 - **view box**: the QP's soft camera-view constraint, as the dashed box the
   boat's centre must stay in (cyan while the constraint is on, red with slack);

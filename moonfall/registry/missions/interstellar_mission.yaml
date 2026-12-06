@@ -9,19 +9,21 @@ world: lunar-orbit
 models: {station: moonfall_station_0, chaser: moonfall_dreams_1, gz_world: lunar_orbit}
 
 sentence: >-
-  reset the twin, spin the station at 10 deg/s, and have moonfall match the
-  spin and dock to the belly port on its up camera
+  reset the twin, spin the station at 10 deg/s, and have moonfall approach from
+  10 m on the V-bar on its forward camera, then match the spin and dock to the
+  belly port on its up camera
 
 lanes:
   moonfall:
     - skill: interstellar_mission
-      args: {spin_dps: 10.0, guidance: vision}
+      args: {spin_dps: 10.0, guidance: vision, approach: true}
       terminal: docked
-      timeout_s: 480.0
+      timeout_s: 800.0
 
 variants:
   clockwise: {moonfall: [interstellar_mission]}
   truth: {moonfall: [interstellar_mission]}
+  from_hold: {moonfall: [interstellar_mission]}
 
 constraints:
   - spin_within_flown_envelope

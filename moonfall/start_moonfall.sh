@@ -1,6 +1,7 @@
 #!/bin/bash
 # Start the moonfall-dreams lunar-orbit twin: the station (PX4 instance 0, which
-# also starts Gazebo) and the chaser (instance 1) on the docking axis below it.
+# also starts Gazebo) and the chaser (instance 1) 10 m behind it on the V-bar at the
+# hold depth (MOONFALL_CHASER_POSE=0,0,-1.5 puts it on the docking axis instead).
 #   start_moonfall.sh [--gui]
 # Logs: /root/log/moonfall_{station,dreams}.log
 set -euo pipefail
@@ -8,7 +9,7 @@ export ROS_DOMAIN_ID=63
 export GZ_PARTITION=moonfall
 export GZ_SIM_SYSTEM_PLUGIN_PATH=/usr/local/lib/moonfall${GZ_SIM_SYSTEM_PLUGIN_PATH:+:$GZ_SIM_SYSTEM_PLUGIN_PATH}
 WORLD=lunar_orbit
-CHASER_POSE=${MOONFALL_CHASER_POSE:-0,0,-1.5}
+CHASER_POSE=${MOONFALL_CHASER_POSE:--10,0,-1.5}
 [ "${1:-}" = "--gui" ] || export HEADLESS=1
 # Camera sensors need a GL context: VirtualGL onto the host GPU, windows on the
 # container's VNC desktop (as start_twin.sh does for Locutus).

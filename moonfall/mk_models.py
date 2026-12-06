@@ -7,8 +7,10 @@ PX4 drives them as 8 reversible "rotors" (CA_AIRFRAME 7, 6-DOF motors), one per
 nozzle pair, so the nozzle table below is written into both the Gazebo models
 (visuals, MoonfallDynamics) and the airframe (CA_ROTORn_*), in their own frames.
 
-    moonfall_dreams   chaser: up-looking camera and docking probe on top
-    moonfall_station  target: tag plate (the docking port) on the belly, solar wings
+    moonfall_dreams   chaser: up-looking camera and docking probe on top, and a
+                      forward camera pitched up 25 deg for the approach
+    moonfall_station  target: tag plate (the docking port) on the belly, solar wings,
+                      and one side tag (13) on the -x face, tilted 35 deg down
 
 usage: mk_models.py X500_BASE_SDF OUT_DIR
 """
@@ -24,6 +26,11 @@ MAX_THRUST = 1.0
 TIPS = [(1, 1), (-1, 1), (1, -1), (-1, -1)]
 # Chaser body origin in the station frame while docked (LinkAttacher nest_pose).
 NEST_Z = -0.17
+# Side tag (approach beacon): centre and pitch in the station frame; the face
+# looks along -x and 35 deg down, toward a chaser coming in below the station.
+SIDE_TAG = {"id": 13, "x": -0.26, "z": 0.03, "pitch": -2.18166, "edge": 0.25}
+# Forward camera: position in the chaser body and pitch above the horizon.
+FWD_CAM = {"x": 0.09, "z": 0.03, "pitch_up": 0.43633, "hfov": 1.0}
 
 
 def nozzle_channels():
@@ -103,10 +110,10 @@ def nozzle_visuals():
     return "".join(out)
 
 
-def tag_visual(name, tag_id, x, y, z, scale, model):
+def tag_visual(name, tag_id, x, y, z, scale, model, rpy="3.14159265359 0 0"):
     return f"""
       <visual name="{name}">
-        <pose>{x} {y} {z} 3.14159265359 0 0</pose>
+        <pose>{x} {y} {z} {rpy}</pose>
         <cast_shadows>false</cast_shadows>
         <geometry><mesh><uri>model://{model}/meshes/tag_plane.obj</uri>
           <scale>{scale} {scale} 1</scale></mesh></geometry>
@@ -193,6 +200,31 @@ def chaser(body):
     <joint name="camera_joint" type="fixed">
       <parent>base_link</parent>
       <child>camera_link</child>
+    </joint>
+    <link name="fwd_camera_link">
+      <pose>{FWD_CAM["x"]} 0 {FWD_CAM["z"]} 0 {-FWD_CAM["pitch_up"]:.5f} 0</pose>
+      <gravity>false</gravity>
+      <inertial><mass>0.01</mass>
+        <inertia><ixx>1e-5</ixx><ixy>0</ixy><ixz>0</ixz><iyy>1e-5</iyy><iyz>0</iyz><izz>1e-5</izz></inertia>
+      </inertial>
+      <visual name="lens">
+        <pose>0 0 0 0 1.5707963 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>0.02</length></cylinder></geometry>
+        <material><ambient>0.05 0.05 0.05 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse></material>
+      </visual>
+      <sensor name="fwd_camera" type="camera">
+        <always_on>1</always_on>
+        <update_rate>15</update_rate>
+        <camera>
+          <horizontal_fov>{FWD_CAM["hfov"]}</horizontal_fov>
+          <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          <clip><near>0.03</near><far>5000</far></clip>
+        </camera>
+      </sensor>
+    </link>
+    <joint name="fwd_camera_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>fwd_camera_link</child>
     </joint>{dynamics_plugin()}
   </model>
 </sdf>
@@ -204,6 +236,19 @@ def station(body):
     tags = (tag_visual("apriltag_10", 10, 0, 0, plate_z - 0.006, 0.35, "moonfall_station")
             + tag_visual("apriltag_11", 11, 0.11, 0.11, plate_z - 0.006, 0.125, "moonfall_station")
             + tag_visual("apriltag_12", 12, -0.11, -0.11, plate_z - 0.006, 0.125, "moonfall_station"))
+    st = SIDE_TAG
+    # The backing board sits 6 mm behind the tag face (the face normal is
+    # (sin p, 0, cos p) for pitch p) and gives the tag its white quiet zone.
+    nx, nz = math.sin(st["pitch"]), math.cos(st["pitch"])
+    tags += f"""
+      <visual name="side_board">
+        <pose>{st["x"] - 0.006 * nx:.4f} 0 {st["z"] - 0.006 * nz:.4f} 0 {st["pitch"]} 0</pose>
+        <geometry><box><size>0.31 0.31 0.006</size></box></geometry>
+        <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse>
+          <emissive>0.9 0.9 0.9 1</emissive></material>
+      </visual>"""
+    tags += tag_visual("apriltag_13", st["id"], st["x"], 0, st["z"], st["edge"] / 0.4, "moonfall_station",
+                       rpy=f"0 {st['pitch']} 0")
     wings = "".join(f"""
       <visual name="wing_{n}">
         <pose>0 {s * 0.52} 0.04 0 0 0</pose>
@@ -335,6 +380,8 @@ def main():
     for t in (10, 11, 12):
         shutil.copy(os.path.join(tags, "materials", "textures", f"apriltag36h11_{t}.png"),
                     os.path.join(st, "materials", "textures"))
+    shutil.copy(os.path.join(here, "model", "textures", f"apriltag36h11_{SIDE_TAG['id']}.png"),
+                os.path.join(st, "materials", "textures"))
     os.makedirs(os.path.join(out, "airframe"), exist_ok=True)
     open(os.path.join(out, "airframe", "4090_gz_moonfall_dreams"), "w").write(airframe())
     print("nest_pose 0 0", NEST_Z)

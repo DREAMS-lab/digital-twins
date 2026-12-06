@@ -38,12 +38,14 @@ skills:
       - '\bspin\b.*\bdock'
       - '^(please )?(execute |run |do |start |fly )?(a |the )?dock(ing)?\b'
     note: >-
-      The chaser docks to the spinning station's belly port: the twin is reset,
-      the station spins up about the docking axis, the chaser arms and holds 1.5 m
-      below, matches the spin, closes along the axis, and latches inside 10 cm /
-      30 deg. About 100 s after the 40 s reset; flown 13/13 in the campaign
-      (median 2.6 cm / 1.4 deg on vision).
-    stages: [reset, arm, hold, match, close, latch, docked]
+      The chaser docks to the spinning station's belly port: the twin is reset
+      with the chaser 10 m behind the station on the V-bar; the station spins up
+      about the docking axis; the chaser approaches on its forward camera's
+      sightings of side tag 13 (once per spin turn), hands over to the up camera
+      under the station, holds 1.5 m below the port, matches the spin, closes
+      along the axis, and latches inside 10 cm / 30 deg. About 3 min after the
+      40 s reset (about 100 s from the hold, approach false).
+    stages: [reset, arm, seek, approach, handover, transfer, hold, match, close, latch, docked]
     params:
       spin_dps:
         default: 10.0
@@ -56,7 +58,15 @@ skills:
       guidance:
         default: vision
         choices: [vision, truth]
-        note: vision = up camera on the station's AprilTags 10/11/12; truth = Gazebo poses
+        note: >-
+          vision = forward camera on side tag 13 for the approach, up camera on the
+          belly tags 10/11/12 (and 13) from the hand-over; truth = Gazebo poses
+      approach:
+        default: true
+        choices: [true, false]
+        note: >-
+          true = start 10 m out on the V-bar and fly in; false ("from the hold",
+          "skip the approach") = start on the docking axis 1.5 m below the port
 
   reset:
     vehicle: moonfall
@@ -65,6 +75,6 @@ skills:
     language: [reset]
     phrases: ['\b(reset|restart|respawn)\b']
     note: >-
-      Restarts Gazebo and both PX4s: station at the origin, chaser 1.5 m below
-      it on the docking axis, unlatched. About 40 s.
+      Restarts Gazebo and both PX4s: station at the origin, chaser 10 m behind
+      it on the V-bar at the hold depth, unlatched. About 40 s.
     params: {}

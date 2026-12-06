@@ -42,7 +42,7 @@ NEST = np.array([0.0, 0.0, -0.17])
 RESET_CMD = "stop_moonfall.sh; start_moonfall.sh --gui && sleep 35"
 HUD_CMD = "moonfall_hud.sh"
 DOCK_PATTERN = "[m]oonfall_dock.py --spin"
-MISSION_TIMEOUT_S = 480.0
+MISSION_TIMEOUT_S = 800.0
 
 
 class Supervisor(Node):
@@ -137,15 +137,17 @@ class Supervisor(Node):
             env.pop("VISION", None)
             if args["guidance"] == "vision":
                 env["VISION"] = "1"
+            env["APPROACH"] = "1" if args.get("approach", True) else "0"
             out = open(f"/root/log/moonfall_mission_{tag}.out", "w")
             self.proc = subprocess.Popen(["bash", DOCK_SH], env=env, stdout=out, stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL, start_new_session=True)
             self.phase = "running"
             self.mission = {"skill": skill, "args": args, "tag": tag, "ack": ack, "t0": time.time(),
                             "log": f"{RUNS}/{tag}.jsonl", "out": out.name, "stage": "reset"}
+            start = "from 10 m on the V-bar" if args.get("approach", True) else "from the hold"
             ack.update(accepted=True, result="in_progress",
                        message=f"interstellar mission started: spin {args['spin_dps']:+g} deg/s on "
-                               f"{args['guidance']}; resetting the twin first (run {tag})")
+                               f"{args['guidance']}, {start}; resetting the twin first (run {tag})")
             threading.Thread(target=self._follow, args=(self.proc, self.mission), daemon=True).start()
 
     def _stop_run(self, why):
@@ -170,7 +172,7 @@ class Supervisor(Node):
         with self.lock:
             ok = r.returncode == 0
             ack.update(result="completed" if ok else "failed",
-                       message="twin restarted: moonfall 1.5 m below the station, unlatched" if ok
+                       message="twin restarted: moonfall 10 m behind the station on the V-bar, unlatched" if ok
                        else f"restart failed: {(r.stdout + r.stderr)[-200:]}")
             self.phase, self.mission = "idle", None
             self._update(ack)
@@ -184,9 +186,14 @@ class Supervisor(Node):
                 mission["row"] = row
                 closing = row.get("stage") in ("close", "latch")
                 err = 100 * float(row.get("e_truth") or 0)
-                ack["message"] = (f"{row.get('stage')}: {row.get('d', 0):.2f} m stand-off, "
-                                  + (f"{err:.0f} cm to the port" if closing else f"true error {err:.1f} cm")
-                                  + f", latch {row.get('dock') or '?'}")
+                if row.get("stage") in ("seek", "approach", "handover", "transfer"):
+                    ack["message"] = (f"{row.get('stage')}: {err / 100:.2f} m from the hold point"
+                                      + (f", side tag seen {row['fwd_fix_age_s']:.0f} s ago"
+                                         if row.get("fwd_fix_age_s") is not None else ", no sighting yet"))
+                else:
+                    ack["message"] = (f"{row.get('stage')}: {row.get('d', 0):.2f} m stand-off, "
+                                      + (f"{err:.0f} cm to the port" if closing else f"true error {err:.1f} cm")
+                                      + f", latch {row.get('dock') or '?'}")
                 self._update(ack)
             if time.time() - mission["t0"] > MISSION_TIMEOUT_S:
                 with self.lock:

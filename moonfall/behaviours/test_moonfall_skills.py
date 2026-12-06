@@ -20,8 +20,8 @@ def test_mission_defaults(text):
     plan, why = parse(text, SKILLS)
     assert why is None
     assert plan["skill"] == "interstellar_mission"
-    assert plan["args"] == {"spin_dps": 10.0, "guidance": "vision"}
-    assert plan["end"] == "docked" and len(plan["steps"]) == 6
+    assert plan["args"] == {"spin_dps": 10.0, "guidance": "vision", "approach": True}
+    assert plan["end"] == "docked" and len(plan["steps"]) == 8
 
 
 @pytest.mark.parametrize("text,spin,guidance", [
@@ -38,7 +38,22 @@ def test_mission_defaults(text):
 def test_mission_args(text, spin, guidance):
     plan, why = parse(text, SKILLS)
     assert why is None
-    assert plan["args"] == {"spin_dps": spin, "guidance": guidance}
+    assert plan["args"] == {"spin_dps": spin, "guidance": guidance, "approach": True}
+
+
+@pytest.mark.parametrize("text,approach", [
+    ("interstellar mission from the hold", False),
+    ("execute interstellar mission, skip the approach", False),
+    ("interstellar docking without approach at 15 deg/s", False),
+    ("interstellar_mission approach false", False),
+    ("interstellar mission with approach", True),
+    ("interstellar_mission approach true guidance truth", True),
+])
+def test_mission_approach(text, approach):
+    plan, why = parse(text, SKILLS)
+    assert why is None and plan["skill"] == "interstellar_mission"
+    assert plan["args"]["approach"] is approach
+    assert len(plan["steps"]) == (8 if approach else 6)
 
 
 @pytest.mark.parametrize("text", ["interstellar mission at 20 deg/s", "interstellar mission at 2 deg/s",

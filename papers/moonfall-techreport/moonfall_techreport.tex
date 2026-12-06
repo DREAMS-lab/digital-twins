@@ -1010,6 +1010,11 @@ grade perception \emph{open loop}: the fix is logged but never flown.
 \label{sec:repro}
 The code is on branch \code{interstellar-docking} of
 \url{https://github.com/Earth-Innovation-Hub/digital-twins}, under \code{moonfall/}.
+A 35\,s reel of one complete mission (vision, $+10^\circ$/s, seed 1, dither on; welded at
+0.6\,cm and 0.8$^\circ$) shows the Gazebo view beside the HUD, at $8\times$ during the
+approach and $4\times$ after it:
+\code{moonfall/media/moonfall\_reel.mp4} (and a GIF). \code{moonfall/media/make\_reel/}
+records and composes it.
 \begin{lstlisting}
 moonfall/install.sh                  # models, airframe, plugins, behaviours into the twin container
 # inside the container:

@@ -244,14 +244,15 @@ value, 0, on every channel, and at 0.02 it publishes 1508 on the four $z$ channe
 on the idle tangent ones. In the control allocator, the 6-DOF motor effectiveness
 (\code{ActuatorEffectivenessUUV}) calls \code{stopMaskedMotorsWithZeroThrust}, which
 stops any motor whose normalized setpoint is below 2\%. The source comment says the value was
-chosen for RC stick noise. With $F_{\max}=1$\,N that is a 20\,mN floor per nozzle pair. It
+chosen to ignore radio-control (RC) stick noise. With $F_{\max}=1$\,N that is a 20\,mN floor per nozzle pair. It
 gives a dead band of about 0.08\,N on $F_z$ (four pairs), about 0.075\,N laterally, and,
 through the tangent pairs' 0.246\,m lever, about 20\,mN\,m in yaw. Through the PD gains
 those are position bands of $\pm$5--7\,cm and a yaw band of about $\pm3^\circ$. They explain the
 axial lag in close on truth, the several-centimetre hold offsets on vision, and the
 latch stall in Section~\ref{sec:blind}.
 
-The effect is physical in spirit. Real cold-gas thrusters have a minimum impulse bit,
+The effect is physical in spirit. Real cold-gas thrusters have a minimum impulse bit, the
+smallest impulse a valve can deliver in one opening,
 and a 20\,mN floor is not unrealistic. But it should be modelled on purpose. Options,
 of which Section~\ref{sec:opt} applies the second:
 \begin{enumerate}

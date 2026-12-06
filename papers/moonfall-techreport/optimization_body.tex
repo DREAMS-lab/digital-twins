@@ -3,47 +3,137 @@
 \section{With and without optimization: a certified tube and sub-floor dithering}
 \label{sec:opt}
 
-The controller in Appendix~\ref{sec:ctrl} is a fixed-gain PD law, and the latch gate and
-blind back-out time of Section~\ref{sec:appguid} were set by hand. Nothing online is
-optimized, and for this problem nothing needs to be. An online QP or MPC earns its cost
-when constraints bind: thrust saturation, a keep-out or approach cone that the nominal
-trajectory would cross, or a target whose motion has to be predicted and intercepted. In
-moonfall the guidance is posed in the station's rotating frame, where the dock is
-stationary, and the spin enters only as a yaw-rate feed-forward. The normalized commands in hold
-and close peak at 0.03, 6\% of the 0.5 limit, and the reference never leaves the
-station's axis. No constraint is active, so a constrained optimizer would return the PD
-command.
+The controller of Section~\ref{sec:ctrl} is a fixed-gain PD law, and the latch gate and
+blind back-out time of Section~\ref{sec:appguid} were set by hand. This section asks what
+numerical optimization could add, and tests the answer with one run each way.
+
+\subsection{Where optimization would enter, and why it is not needed online}
+Two kinds of optimization are common in proximity operations. A \emph{quadratic program}
+(QP) minimizes a quadratic cost, such as tracking error plus control effort, subject to
+linear equality and inequality constraints, such as thrust limits. \emph{Model predictive
+control} (MPC) solves such a QP at every control tick over a short horizon of predicted
+states and applies only the first command. Both earn their cost when constraints bind:
+when thrust saturates, when the nominal path would cross a keep-out zone or leave an
+approach cone, or when the target moves so that the chaser has to predict and intercept it.
+The lab's Kiwanis twin needed one for these reasons. Its underwater drone thrusts only
+along its hull, so it cannot sit on the spin axis of the boat it docks with. It has to fly a
+circle once per turn of the boat, under limits on climb rate, a ceiling under the hull, and
+keeping the boat in its camera's view. An MPC trades these off over a 4\,s horizon at every
+tick, and an offline SDP of the kind built below sets its margins.
+
+None of these binds in moonfall. Guidance is posed in the station's rotating frame,
+where the port is stationary (Section~\ref{sec:guid}), so the spin enters only as a
+yaw-rate feed-forward. The normalized commands in hold and close peak at 0.03, 6\% of the
+0.5 limit, and the reference never leaves the station's axis. With every constraint
+inactive, a QP's solution is the unconstrained minimizer, which for a quadratic tracking
+cost is a linear feedback law of the same form as the PD law. An online optimizer would
+return the PD command.
 
 What remains open is not \emph{how} to command, but \emph{which thresholds are safe}.
-How large must the latch gate be for the loop to reach it? For how long may the latch
-coast on a stale estimate? This section answers both offline with a semidefinite
-program. It then removes the largest disturbance the program identifies, the motor-stop
-floor of Section~\ref{sec:deadzone}, and compares one run with and without these changes.
+How large must the latch gate be for the loop to be able to reach it? For how long may
+the latch coast on a stale estimate? Both are questions about the worst case of a
+disturbed linear system, and both can be answered offline with a \emph{semidefinite
+program}. The rest of this section builds that program from scratch, applies it to flown
+logs, and then removes the largest disturbance it identifies, the motor-stop floor of
+Section~\ref{sec:deadzone}.
 
-\subsection{An invariant tube from flown logs}
-Per world axis, the true error $e=p-p^\star$ of the chaser under~\eqref{eq:fpd} obeys
+\subsection{Background: linear matrix inequalities and semidefinite programs}
+A symmetric matrix $M$ is \emph{negative semidefinite}, written $M\preceq0$, if
+$\vec z\T M\vec z\le0$ for every vector $\vec z$; equivalently, all its eigenvalues are
+$\le0$. A \emph{linear matrix inequality} (LMI) is a constraint
+\begin{equation}
+F(\vec y) = F_0 + y_1F_1 + \dots + y_kF_k \preceq 0
+\end{equation}
+on a vector of unknowns $\vec y$, with fixed symmetric matrices $F_i$. The set of $\vec y$
+that satisfies it is convex: if $F(\vec y_1)\preceq0$ and $F(\vec y_2)\preceq0$, then every
+convex combination also satisfies it, because $F$ is affine and the semidefinite matrices
+form a convex cone. A \emph{semidefinite program} (SDP) minimizes a linear function of
+$\vec y$ subject to LMIs. Linear and convex quadratic programs are special cases. Because the
+problem is convex, any local minimum is global, and interior-point solvers find it reliably
+in polynomial time \cite{boyd1994,boyd2004}. In practice one writes the matrices directly,
+with the unknown a symmetric matrix $Q$, and a modelling tool such as CVXPY assembles the
+$F_i$. Many questions about linear systems with bounded disturbances (stability margins,
+reachable sets, worst-case gains) reduce to SDPs this way \cite{boyd1994}.
+
+\subsection{An invariant ellipsoid from flown logs}
+\paragraph{The disturbed error dynamics.} Per world axis, the true error $e=p-p^\star$ of
+the chaser under~\eqref{eq:fpd} obeys
 \begin{equation}
 \ddot e = -K_pe - K_d\dot e + w,\qquad |w|\le\bar w,
 \label{eq:edyn}
 \end{equation}
-where $w$ collects everything the law does not model: the dead band, estimate error
-through the gains, latency and the uncompensated CW force. With $x=(e,\dot e)$,
-$\dot x = Ax + Bw$, the smallest ellipsoid $\{x : x\T Q^{-1}x\le1\}$ that $x$ cannot leave
-follows from the S-procedure. For fixed $\alpha>0$,
+where $w$ collects everything the PD law does not model: the dead band, estimate error
+fed through the gains, latency and the uncompensated CW force. With the state
+$x=(e,\dot e)$ this is $\dot x = Ax + Bw$, with
+$A=\left[\begin{smallmatrix}0&1\\-K_p&-K_d\end{smallmatrix}\right]$ and
+$B=\left[\begin{smallmatrix}0\\1\end{smallmatrix}\right]$. We do not know $w(t)$, only a
+bound on it. The question is: what is the smallest region of the $(e,\dot e)$ plane that the
+error can never leave, whatever $w$ does within its bound? In robust MPC such a region
+around the nominal trajectory is called a \emph{tube}, and we borrow the word.
+
+\paragraph{An ellipsoid that traps the state.} Take a quadratic function
+$V(x)=x\T Px$ with $P\succ0$ and its level set $\mathcal E=\{x : V(x)\le1\}$, an ellipse.
+If $V$ cannot increase whenever the state is on or outside the boundary of $\mathcal E$, then a
+state that starts in $\mathcal E$ stays there, and one that starts outside moves toward it.
+So we need
 \begin{equation}
-\min_{Q\succ0}\ Q_{11}\quad\text{s.t.}\quad
+\dot V \le 0\quad\text{whenever}\quad V(x)\ge1\ \text{and}\ w^2\le\bar w^2.
+\label{eq:invcond}
+\end{equation}
+A condition that holds only on a region is awkward to impose. The \emph{S-procedure}
+replaces it by one that holds everywhere: it suffices that, for some multiplier $\alpha>0$,
+\begin{equation}
+\dot V + \alpha\Big(V(x) - \frac{w^2}{\bar w^2}\Big) \le 0\qquad\text{for all } x,\ w.
+\label{eq:sproc}
+\end{equation}
+Indeed, where $V\ge1$ and $w^2\le\bar w^2$ the bracket is $\ge0$, so \eqref{eq:sproc}
+forces $\dot V\le0$. Along the dynamics, $\dot V = x\T(A\T P+PA)x + 2x\T PBw$, so
+\eqref{eq:sproc} is a quadratic form in $(x,w)$ that must be $\le0$ everywhere:
+\begin{equation}
+\begin{bmatrix}x\\w\end{bmatrix}\T
+\begin{bmatrix} A\T P+PA+\alpha P & PB\\ B\T P & -\alpha\bar w^{-2}I\end{bmatrix}
+\begin{bmatrix}x\\w\end{bmatrix}\le0
+\quad\Longleftrightarrow\quad
+\begin{bmatrix} A\T P+PA+\alpha P & PB\\ B\T P & -\alpha\bar w^{-2}I\end{bmatrix}\preceq0 .
+\end{equation}
+Multiplying on both sides by $\operatorname{diag}(Q,I)$ with $Q=P^{-1}$, which preserves
+semidefiniteness, gives a form that is linear in $Q$:
+\begin{equation}
 \begin{bmatrix} AQ+QA\T+\alpha Q & B\\ B\T & -\alpha\bar w^{-2}I\end{bmatrix}\preceq0,
+\qquad Q\succ0 .
+\label{eq:lmicon}
+\end{equation}
+For a fixed $\alpha$ this is an LMI in the entries of $Q$. The product $\alpha Q$ makes it
+non-convex if $\alpha$ is also free, so $\alpha$ is found by a one-dimensional search, solving
+one SDP per candidate value.
+
+\paragraph{The smallest tube.} The ellipse $\{x\T Q^{-1}x\le1\}$ reaches out to
+$|e|=\sqrt{Q_{11}}$ along the position axis. (The largest value of $e=\hat{\vec e}_1\T x$ on
+the ellipse is $\sqrt{\hat{\vec e}_1\T Q\hat{\vec e}_1}$.) The tightest bound on the position
+error is therefore the SDP
+\begin{equation}
+r = \min_{\alpha>0}\ \sqrt{\,\min_{Q}\ Q_{11}\ \ \text{s.t.}\ \eqref{eq:lmicon}\,}.
 \label{eq:lmi}
 \end{equation}
-with a line search over $\alpha$. The tube radius is $r=\sqrt{Q_{11}}$. The two horizontal axes share
-one norm bound ($A,B$ are block-diagonal over two axes), and the vertical axis is solved
-alone. \code{experiments/tube\_sdp.py} recovers $w = \ddot e+K_d\dot e+K_pe$ from the logged
-truth (five-sample smoothing) over the close, takes $\bar w$ as the 95th percentile, and
-solves~\eqref{eq:lmi} with CVXPY and Clarabel in about one second. The optimal $\alpha$ is
-0.42 for every run, since $r$ scales linearly with $\bar w$: $r\approx1.87\,\bar w$
-s$^2$, 12\% larger than the static band $\bar w/K_p$.
+The tube radius is $r$. For the two horizontal axes, $x$ stacks both axes and $w$ is a
+2-vector with one norm bound, so $A$ and $B$ are block-diagonal and the objective is the
+mean of the two position entries of $Q$. The vertical axis is solved alone.
 
-Two thresholds follow. A gate tighter than the tube stalls the weld, because the loop
+\paragraph{The disturbance bound from data.} The program needs $\bar w$, which is not
+known a priori. \code{experiments/tube\_sdp.py} recovers it from a flown log by rearranging
+\eqref{eq:edyn}: $w = \ddot e+K_d\dot e+K_pe$, with $e$ from the logged truth (five-sample
+smoothing, finite differences) over the close. It takes $\bar w$ as the 95th percentile of
+$|w|$, rather than the maximum, so that a few differentiation spikes do not dominate, and
+solves~\eqref{eq:lmi} with CVXPY and the Clarabel interior-point solver over 40 values of
+$\alpha$, in about one second. Two properties check the result. First, scaling $\bar w$
+scales the feasible $Q$ by $\bar w^2$, so the best $\alpha$ does not depend on the data:
+it is 0.42 for every run, and $r\approx1.87\,\bar w$\,s$^2$. Second, that is only 12\%
+more than the static band $\bar w/K_p$, the offset a \emph{constant} disturbance would
+cause. A worst-case $w$ that varies in time costs little extra, because the loop is well
+damped ($\zeta=0.9$).
+
+\paragraph{From the tube to the latch thresholds.} Two thresholds follow. A gate tighter
+than the tube stalls the weld, because the loop
 cannot be expected to bring the error inside it; the smallest admissible gate is
 $g=\sqrt{r_h^2+r_z^2}$. During the blind coast the estimate drifts from truth at a
 rate $v$ (the 90th percentile of the measured growth of $\|\hat{\vec r}-\vec r\|$ after
@@ -71,7 +161,10 @@ force at first passed & 75\,mN & 75\,mN & 79\,mN & 19.5\,mN\,m\\
 \end{center}
 Above the floor PX4 passes $F_z$ and $\tau_z$ within 2\% of the prediction. The lateral axes
 deliver 10--25\% less than predicted between 0.02 and 0.04, which is the tangent pairs'
-allocation. In the experiment node, a first-order sigma--delta modulator replaces each
+allocation. The remedy borrowed here is the one audio converters use to produce fine output levels
+from coarse ones: a first-order sigma--delta modulator, which keeps a running sum of the
+part of the command it has not yet delivered and fires a full pulse whenever that sum
+reaches half a pulse. In the experiment node it replaces each
 normalized setpoint $u$ with $|u|<p$, where $p$ is just above that axis's floor
 ($p=0.016$ laterally, $0.021$ otherwise):
 \begin{equation}

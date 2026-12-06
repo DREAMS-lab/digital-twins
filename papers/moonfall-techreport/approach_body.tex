@@ -5,7 +5,7 @@
 
 The runs of Section~\ref{sec:results} start the chaser at the hold point, already on the
 docking axis and 1.5\,m under the port. A real rendezvous ends somewhere behind the target. In the lab's
-Kiwanis world, a surface vessel closes on a moored boat by locking onto a tag and
+Kiwanis world (a lake twin in the same repository), a surface vessel closes on a moored boat by locking onto a tag and
 advancing only while it keeps seeing it. Here we add the same kind of approach in
 front of the axial dock. The chaser starts 10\,m behind the station on the V-bar,
 $\vec p_c(0) = (-10, 0, -1.5)$\,m in $\mathcal W$. It knows the station's position only to
@@ -71,7 +71,8 @@ sightings, the filter coasts on PX4's velocity, as in Section~\ref{sec:est}.
 \subsection{Guidance along the line}
 \label{sec:appguid}
 
-The approach is flown with a carrot on a horizontal line through the hold point. Let
+The approach is flown with a \emph{carrot}: a reference point that slides along a horizontal
+line through the hold point, a little ahead of the chaser, and that the PD law chases. Let
 $\hat{\vec r}_h$ be the horizontal part of the estimated station position at lock,
 $\rho_0 = \|\hat{\vec r}_h\|$ and $\hat{\vec u} = \hat{\vec r}_h/\rho_0$. The position
 reference is $\rho\,\hat{\vec u}$ short of the hold point, with $\rho$ decreasing:

@@ -1,0 +1,238 @@
+%=====================================================================
+\FloatBarrier
+\section{Operating the twin: an external reference and a language door}
+\label{sec:ops}
+
+Two additions make the twin usable by someone who is not reading its logs. A marker gives
+an external observer a point that moves with the station but does not turn with it. A
+language interface lets an operator start, stop and reset the mission from the lab's chat
+panel, through the same mission-supervisor contract as the lab's aerial, ground and aquatic
+robots.
+
+\subsection{A non-rotating station marker}
+\label{sec:marker}
+
+The station's body frame $\mathcal S$ spins at up to $15^\circ$/s, so neither its pose nor
+any point fixed on it is a convenient handle for tracking the station's \emph{translation}
+from outside. The world model \code{station\_marker} is a small sphere with an RGB axis
+triad and no collision geometry. A gz-sim system (\code{MoonfallMarker}) places it at every
+physics step $k$:
+\begin{equation}
+\vec p_m(t_k) = \vec p_s(t_{k-1}) + \vec o, \qquad R_{\mathcal W m}(t_k) = I_3,
+\label{eq:marker}
+\end{equation}
+with $\vec o = (0,0,0.25)$\,m in $\mathcal W$, so the marker sits on the spin axis above the
+dome. It is moved by a pose command, not by forces, so it exerts nothing on the station and
+cannot disturb the docking dynamics. The plugin reads the station's pose before the physics
+update, so the marker lags by one step, $\Delta t = 4$\,ms:
+\begin{equation}
+\|\vec p_m(t_k) - \vec o - \vec p_s(t_k)\| \le \Delta t\,\max\|\dot{\vec p}_s\|
+\approx 0.1\,\text{mm} \quad\text{for}\quad \|\dot{\vec p}_s\| \le 2.5\,\text{cm/s}.
+\end{equation}
+Its odometry (position, the station's linear velocity, zero angular velocity) is published at
+50\,Hz on gz and, through a \code{ros\_gz\_bridge}, on ROS as
+\code{/moonfall/station\_marker/odom} (frame \code{world}).
+
+``Non-rotating'' here means fixed in $\mathcal W$, the LVLH frame. LVLH itself turns at the
+mean motion $n$ relative to an inertial frame, which is $nT = 5.1^\circ$ over a 100\,s
+mission. Gazebo integrates $\mathcal W$ as if it were inertial, and the CW forces
+(\ref{eq:cw}) carry the frame's rotation, so the marker is the right reference for the
+relative motion the twin models.
+
+In a check during a $+10^\circ$/s spin, the station's yaw went through a full turn while the
+marker's stayed at $0^\circ$. After a 2\,s push of $(0.06, -0.04, 0)$\,N on the station
+(through the \code{ApplyLinkWrench} system), the marker--station offset stayed equal to
+$\vec o$ within 2\,mm. That residual is sampling skew between two separately echoed topics.
+A spinning station at the origin feels no CW force ($\vec f_{\text{CW}}(\vec 0, \vec 0) =
+\vec 0$), so in a nominal run the marker mainly shows thruster-imbalance drift and the
+momentum exchanged at the weld.
+
+\subsection{From a sentence to a docking}
+\label{sec:lang}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \tikzset{b/.style={blk, text width=2.6cm, minimum height=12mm, font=\scriptsize}}
+  \node[b, fill=gray!10] (op)    at (0,0)    {operator, chat panel:\\ ``execute interstellar\\ mission''};
+  \node[b] (agent) at (4.2,0)  {operations agent\\ (robot LLM + tools;\\ team brief = registry)};
+  \node[b] (prop)  at (8.4,0)  {\code{propose\_flight}:\\ the instruction\\ as a dry run};
+  \node[b, fill=gray!10] (fly) at (12.6,0) {operator checks\\ the plan,\\ presses Fly};
+  \node[b] (inst)  at (16.8,0) {\code{instruct}:\\ the same text,\\ flown};
+  \node[b, text width=8.4cm, minimum height=14mm] (zen) at (8.4,-2.7)
+    {\code{/moonfall/mission\_supervisor/operator\_command} (down)\\
+     \code{status}, \code{drone\_context/summary} (up)\\
+     zenoh: lab server, domain 42 $\leftrightarrow$ twin host, domain 63};
+  \node[b] (sup)   at (0,-5.4)   {moonfall\\ supervisor:\\ ack, progress,\\ one mission at a time};
+  \node[b] (parse) at (4.2,-5.4) {\code{parse()}: registry\\ phrases, defaults,\\ bounds};
+  \node[b] (dock)  at (8.4,-5.4) {\code{dock.sh}: reset the\\ twin, then\\ \code{moonfall\_dock.py}};
+  \node[b, fill=gray!10] (twin) at (12.6,-5.4) {Gazebo + 2$\times$PX4:\\ station spins,\\ chaser docks};
+  \node[b] (log)   at (16.8,-5.4) {run log (JSONL):\\ stage, errors,\\ \code{RESULT}};
+  \tikzset{l/.style={lab}}
+  \draw[arr] (op) -- node[l, above=2pt]{question} (agent);
+  \draw[arr] (agent) -- node[l, above=2pt]{tool call} (prop);
+  \draw[arr] (prop) -- node[l, above=2pt]{proposal} (fly);
+  \draw[arr] (fly) -- node[l, above=2pt]{confirm} (inst);
+  \draw[arr] (prop.south) -- node[l, right=2pt]{dry run} (prop.south |- zen.north);
+  \draw[arr] (inst.south) |- node[l, pos=0.25, right=2pt]{flown} (zen.east);
+  \draw[arr] ([yshift=3mm]zen.west) -| node[l, pos=0.3, above=2pt]{command} ([xshift=-5mm]sup.north);
+  \draw[tru] ([xshift=5mm]sup.north) |- node[l, pos=0.7, below=2pt]{ack, plan, status} ([yshift=-3mm]zen.west);
+  \draw[arr] (sup) -- (parse);
+  \draw[arr] (parse) -- node[l, above=2pt]{skill, $\theta$} (dock);
+  \draw[arr] (dock) -- (twin);
+  \draw[arr] (twin) -- (log);
+  \draw[arr] (log.south) -- ++(0,-0.6) -| node[l, pos=0.25, above=2pt]{progress, result} (sup.south);
+\end{tikzpicture}}
+\caption{The language door. The model never commands the vehicle. It turns the operator's
+words into a call that previews a plan, and the operator flies the previewed text. In the
+twin, a deterministic parser maps the text onto the skill registry, with its defaults and
+flown bounds. The supervisor acknowledges every command and reports progress and the
+result on the same \code{status} topic the lab's other robots use. Dashed: the reply path.}
+\label{fig:lang}
+\end{figure}
+
+Figure~\ref{fig:lang} shows the path. The lab's chat panel talks to a Model Context Protocol
+(MCP) server \cite{mcp2024} on the lab's GPU host. That server's operations agent runs the robot LLM with a set of tools, and
+its system prompt carries a ``team brief'' read from a skill registry. When the operator asks for an action, the agent calls
+\code{propose\_flight}, which sends the instruction to the robot's supervisor as a
+\emph{dry run}. The returned plan is shown with a Fly button, and Fly sends the same text,
+flown. The design rule is the one the lab's other robots follow: the model only labels. It
+picks the words, a deterministic compiler turns them into a command, and every bound is
+enforced without the model.
+
+\paragraph{The skill vocabulary.} The registry (\code{moonfall/registry/skills.yaml}) is
+both the agent's catalogue and the parser's grammar. Each skill $s$ has a phrase set
+$\Phi_s$ (regular expressions), defaults $\bar\theta_s$ and an admissible set $\Theta_s$
+(Table~\ref{tab:vocab}). Let $\nu(\cdot)$ lower-case an instruction, drop a leading
+``moonfall:'', map underscores to spaces (so the registry names themselves parse), and
+collapse whitespace. With the skills in registry order $s_1 \prec s_2 \prec \dots$,
+\begin{equation}
+\text{parse}(u) =
+\begin{cases}
+(s^\ast, \theta) & \text{if some skill matches and } \theta \in \Theta_{s^\ast},\\
+\text{clarify(why)} & \text{otherwise,}
+\end{cases}
+\label{eq:parse}
+\end{equation}
+\begin{equation}
+s^\ast = \min\nolimits_{\prec}\bigl\{\, s : \exists\,\phi\in\Phi_s,\ \phi \text{ matches } \nu(u) \,\bigr\},
+\qquad \theta = \bar\theta_{s^\ast} \oplus x(u),
+\end{equation}
+where $x(u)$ holds the values stated in $u$ and $\oplus$ overrides defaults with them. For
+the mission, $x$ extracts a rate (``15 deg/s'', ``15 degrees per second'', ``+5$^\circ$/s'',
+``spin\_dps $-15$''). Its sign comes from an explicit sign, else ``clockwise'' or ``cw''
+($-$) or ``counter-clockwise'' or ``ccw'' ($+$; tested first, because it contains
+``clockwise''), else the default. The guidance mode comes from words like ``truth'' or
+``Gazebo pose'' against ``camera'', ``tags'' or ``vision''. The admissible set is the flown
+envelope, $\Theta = \{\,5 \le |\omega_s| \le 15^\circ/\text{s}\,\} \times
+\{\text{vision}, \text{truth}\}$. A rate outside it is refused with the reason, not clipped.
+
+The order $\prec$ resolves the two overlaps the vocabulary has. Abort's phrases are anchored
+at the start (``abort \dots'', ``stop \dots'', and also ``rtl'', ``land'' and ``hold'',
+since there is no home in orbit) and come first. That way ``abort the interstellar mission''
+aborts. The mission comes before reset, so the mission's own canonical sentence, which
+begins ``reset the twin, spin the station \dots'', flies the mission rather than resetting.
+A 31-case unit test pins these cases, the envelope edges, and the unknowns (``fly 50\,m
+east'' returns the vocabulary).
+
+\begin{table}[t]
+\centering
+\small
+\caption{The moonfall skill vocabulary (\code{registry/skills.yaml}). Phrases are matched
+in this order on the normalized instruction.}
+\label{tab:vocab}
+\begin{tabular}{@{}p{2.6cm}p{5.6cm}p{6.2cm}@{}}
+\toprule
+skill & example phrases & parameters and effect \\
+\midrule
+\code{abort} & ``abort'', ``stop \dots'', ``cancel'', ``hold'', ``rtl'', ``land'' (start of the sentence) &
+  none; TERM the running dock, which disarms both craft; a latched pair stays latched \\
+\code{interstellar\_} \code{mission} & ``execute interstellar mission'', ``spin dock'', ``dock with the
+  spinning station'', ``dock'' &
+  $\omega_s$: default $+10^\circ$/s, $5 \le |\omega_s| \le 15$; guidance: vision (default) or
+  truth. Reset, spin up, hold, match, close, latch, hold docked 20\,s \\
+\code{reset} & ``reset'', ``restart'', ``respawn'' & none; restart Gazebo and both PX4s
+  ($\approx$40\,s) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The supervisor.} \code{moonfall\_supervisor.py} runs in the twin and implements
+the contract. Commands arrive as JSON on the \code{operator\_command} topic. Every one is
+answered in the status field \code{last\_operator\_command}, keyed by its id, with
+\begin{equation}
+\text{planning} \to
+\begin{cases}
+\text{dry\_run} \mid \text{needs\_clarification} \mid \text{rejected} & \text{(immediate)}\\
+\text{in\_progress} \to \text{completed} \mid \text{failed} \mid \text{stopped} & \text{(flown)}
+\end{cases}
+\end{equation}
+A flown mission starts \code{dock.sh} in its own session. The supervisor reads the run's log
+once a second and reports the stage, the stand-off and the true error, then the verdict and
+the true attach error $(\|\vec e\|, \angle)$ from the run's \code{RESULT} line. It allows one
+mission at a time: a second one is \emph{rejected} until the first ends or is aborted. A
+background update applies only while its command is still the last one, so an abort's
+acknowledgement is not overwritten by the mission it stopped. The robot summary
+(\code{drone\_context/summary}, 1\,Hz) is a paragraph built from Gazebo truth. It gives the
+chaser's distance below the station along the axis, its offset from the axis, its distance
+to the port, the latch state, both spin rates, the relative yaw and the supervisor's state.
+The agent reads it as live state.
+
+\paragraph{Results.} Table~\ref{tab:lang} lists the language-driven runs. Both missions
+flown from the chat path docked, one of them started by an operator from the panel. The
+command round trip across the overlay (a fresh subscriber, publish to acknowledgement) was
+0.2\,s, and an agent turn took 2--9\,s. Before one change to the agent's instructions, its
+answer to ``execute interstellar mission'' was to offer the mission and ask permission to
+propose it. The rule now says to propose at once, because a proposal moves nothing. After
+that change it called \code{propose\_flight} in all eleven mission requests. The parser
+refused the first two, because the agent wrote the registry name \code{interstellar\_mission}
+and the underscore defeated the phrases' word boundaries; hence $\nu$ maps underscores to
+spaces. Two previews timed out on a stale transport route (below). In three the model also
+opened with a superfluous \code{rtl} proposal; the panel uses the last proposal, so it showed
+the mission.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Language-driven commands (2026-12-05). Errors are Gazebo truth at the attach request.}
+\label{tab:lang}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+command (as typed or sent) & parsed & result & outcome \\
+\midrule
+``execute interstellar mission'' (MCP) & $+10^\circ$/s, vision & completed & docked, 3.9\,cm / 0.42$^\circ$ \\
+``execute interstellar mission'' (panel) & $+10^\circ$/s, vision & completed & docked, 2.5\,cm / 0.45$^\circ$ \\
+``\dots{} clockwise at 15 deg/s'' & $-15^\circ$/s, vision & stopped & aborted in match \\
+``abort'' & abort & completed & both disarmed, nothing left running \\
+reset (\code{reset\_simulation}) & reset & completed & twin back in $\approx$40\,s, HUD 10\,Hz \\
+``interstellar mission at 25 deg/s'' & --- & needs\_clarif. & outside the flown envelope \\
+``fly 50 m east'' & --- & needs\_clarif. & vocabulary returned \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What broke, and why.} Three faults appeared only once the twin was operated
+through this path. Each was found by checking the twin after a reset or an abort.
+\begin{enumerate}
+\item \textbf{A stopped run that never stopped.} rclpy installs its own SIGTERM handler,
+  which shuts down the ROS context but leaves the main thread waiting on the mission's
+  completion event. An aborted run, and even one killed by its 400\,s \code{timeout}, kept
+  its process. Its publishers failed from then on, so it was inert, but the HUD-only
+  instance died the same way and silently stopped publishing. \emph{Fix:} rclpy's handlers
+  are disabled, and SIGTERM/SIGINT set the completion event, so the run disarms both craft
+  and exits with \code{RESULT stopped-SIGTERM}. The supervisor still escalates to SIGKILL
+  after 5\,s.
+\item \textbf{A restart that killed itself.} The HUD restart was one inline
+  \code{bash -c} string. It first ran \code{pkill -f} on the pattern
+  \code{moonfall\_dock.py --hud-only}, then started \code{moonfall\_dock.py --hud-only}.
+  \code{pkill -f} matches full command lines, and the shell's own command line contained
+  the pattern, so the restart killed its own shell before it started the HUD.
+  \emph{Fix:} the restart is a script whose command line does not contain the pattern.
+\item \textbf{Stale transport routes.} After the MCP server was restarted on the lab host,
+  its subscriptions to moonfall went stale: the summary there was 255\,s old and every
+  acknowledgement timed out, while a fresh subscriber saw them in 0.2\,s. Restarting the
+  lab host's zenoh router, the documented step after restarting a ROS container there,
+  restored them.
+\end{enumerate}

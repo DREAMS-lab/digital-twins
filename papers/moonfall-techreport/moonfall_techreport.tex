@@ -68,7 +68,10 @@ chaser coasts on its filter for the last 9\,cm. The closed-form error model pred
 measured split between well-observed spin phase and poorly observed tilt. The runs also
 expose an actuation effect in PX4 itself: its 6-DOF allocator stops any motor commanded
 below 2\%, a 20\,mN floor per nozzle pair that sets the twin's centimetre-level tracking
-bands.
+bands. Finally, a non-rotating marker gives the station's translation to external observers,
+and a language interface lets an operator say ``execute interstellar mission'' in the lab's
+chat panel. A model proposes, the operator confirms, and a deterministic parser over a skill
+registry with the flown bounds compiles the command. Both missions flown this way docked.
 \end{abstract}
 
 \tableofcontents
@@ -122,7 +125,9 @@ stage machine with a windowed settle gate that tolerates camera noise
 perception--action loop that shares one interpreter between the camera, the HUD, and
 the 50\,Hz controller (Section~\ref{sec:loop}). (vi) A spin-rate campaign with
 open-loop perception grading, and the identification of PX4's 2\% motor stop as the
-dominant tracking-error source (Section~\ref{sec:results}).
+dominant tracking-error source (Section~\ref{sec:results}). (vii) A non-rotating station
+marker and a language door: a skill vocabulary, a deterministic parser and a mission
+supervisor that put the docking behind the lab's chat agent (Section~\ref{sec:ops}).
 
 %=====================================================================
 \section{System overview}
@@ -906,6 +911,8 @@ grade perception \emph{open loop}: the fix is logged but never flown.
 
 \input{results_body.tex}
 
+\input{operations_body.tex}
+
 %=====================================================================
 \FloatBarrier
 \section{Limitations}
@@ -938,6 +945,9 @@ grade perception \emph{open loop}: the fix is logged but never flown.
   envelope, not its distribution.
 \item \textbf{Blind latch.} A coasted estimate is allowed to gate the weld
   (Section~\ref{sec:blind}).
+\item \textbf{Language door.} One mission skill with two parameters. The agent sometimes
+  adds an unneeded \code{rtl} proposal. The supervisor is started by the install and the twin
+  start script, not by the container's entrypoint (Section~\ref{sec:ops}).
 \end{itemize}
 
 %=====================================================================
@@ -951,6 +961,10 @@ moonfall/install.sh                  # models, airframe, plugins, behaviours int
 start_moonfall.sh --gui              # station = PX4 instance 0 (+ Gazebo), chaser = instance 1
 SPIN=10 VISION=1 TAG=myrun /root/moonfall/dock.sh     # one run, log in runs/myrun.jsonl
 ros2 run rqt_image_view rqt_image_view /dreams/hud/debug_image
+ros2 topic echo /moonfall/station_marker/odom                # the non-rotating station marker
+moonfall_supervisor.sh               # the language door's executor (install starts it)
+ros2 topic pub --once /moonfall/mission_supervisor/operator_command std_msgs/msg/String \
+  '{data: "{\"type\": \"instruction\", \"id\": \"1\", \"text\": \"execute interstellar mission\"}"}'
 # figures:
 python3 papers/moonfall-techreport/make_figures.py LOGS FRAMES papers/moonfall-techreport/figs
 \end{lstlisting}
@@ -1010,6 +1024,7 @@ have similar image patterns at long range, only increases the variances, which m
 \bibitem{collins2014} T.~Collins and A.~Bartoli, ``Infinitesimal plane-based pose estimation,'' \emph{International Journal of Computer Vision}, vol.~109, no.~3, pp.~252--286, 2014.
 \bibitem{terzakis2020} G.~Terzakis and M.~Lourakis, ``A consistently fast and globally optimal solution to the perspective-n-point problem,'' in \emph{Proc.\ ECCV}, 2020, pp.~478--494.
 \bibitem{kalata1984} P.~R. Kalata, ``The tracking index: A generalized parameter for $\alpha$--$\beta$ and $\alpha$--$\beta$--$\gamma$ target trackers,'' \emph{IEEE Transactions on Aerospace and Electronic Systems}, vol.~AES-20, no.~2, pp.~174--182, 1984.
+\bibitem{mcp2024} Anthropic, ``Model Context Protocol specification,'' 2024. \url{https://modelcontextprotocol.io}
 \bibitem{lee2010} T.~Lee, M.~Leok, and N.~H. McClamroch, ``Geometric tracking control of a quadrotor UAV on SE(3),'' in \emph{Proc.\ IEEE CDC}, 2010, pp.~5420--5425.
 \end{thebibliography}
 

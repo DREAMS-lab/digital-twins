@@ -1,0 +1,158 @@
+[
+ {
+  "name": "camp_truth_15",
+  "mode": "truth",
+  "spin": 15.0,
+  "result": "docked",
+  "attach": [
+   0.0314,
+   2.49
+  ],
+  "t_dock": 70.86,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.04,
+   "match": 7.12,
+   "close": 37.5,
+   "latch": 70.76,
+   "docked": 70.86
+  },
+  "match_e_truth_med": 0.0049
+ },
+ {
+  "name": "camp_truth_m15",
+  "mode": "truth",
+  "spin": -15.0,
+  "result": "docked",
+  "attach": [
+   0.0262,
+   1.2
+  ],
+  "t_dock": 65.16,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.02,
+   "match": 7.12,
+   "close": 31.78,
+   "latch": 65.04,
+   "docked": 65.16
+  },
+  "match_e_truth_med": 0.0043
+ },
+ {
+  "name": "camp_vision_10",
+  "mode": "vision",
+  "spin": 10.0,
+  "result": "docked",
+  "attach": [
+   0.0353,
+   0.89
+  ],
+  "t_dock": 69.74,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.04,
+   "match": 11.82,
+   "close": 36.48,
+   "docked": 69.74
+  },
+  "match_e_truth_med": 0.0411
+ },
+ {
+  "name": "camp_vision_15",
+  "mode": "vision",
+  "spin": 15.0,
+  "result": "docked",
+  "attach": [
+   0.0163,
+   1.16
+  ],
+  "t_dock": 70.7,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.02,
+   "match": 12.16,
+   "close": 37.48,
+   "docked": 70.7
+  },
+  "match_e_truth_med": 0.0361
+ },
+ {
+  "name": "camp_vision_5",
+  "mode": "vision",
+  "spin": 5.0,
+  "result": "docked",
+  "attach": [
+   0.0064,
+   0.91
+  ],
+  "t_dock": 75.4,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.1,
+   "match": 12.62,
+   "close": 42.02,
+   "latch": 75.28,
+   "docked": 75.4
+  },
+  "match_e_truth_med": 0.04185
+ },
+ {
+  "name": "camp_vision_m10",
+  "mode": "vision",
+  "spin": -10.0,
+  "result": "docked",
+  "attach": [
+   0.0239,
+   1.88
+  ],
+  "t_dock": 71.06,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.08,
+   "match": 17.82,
+   "close": 37.78,
+   "docked": 71.06
+  },
+  "match_e_truth_med": 0.0495
+ },
+ {
+  "name": "camp_vision_m15",
+  "mode": "vision",
+  "spin": -15.0,
+  "result": "docked",
+  "attach": [
+   0.0769,
+   19.8
+  ],
+  "t_dock": 78.26,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.08,
+   "match": 10.06,
+   "close": 30.62,
+   "latch": 63.82,
+   "docked": 78.26
+  },
+  "match_e_truth_med": 0.0471
+ },
+ {
+  "name": "camp_vision_m5",
+  "mode": "vision",
+  "spin": -5.0,
+  "result": "docked",
+  "attach": [
+   0.031,
+   0.79
+  ],
+  "t_dock": 66.62,
+  "stages": {
+   "arm": 0.0,
+   "hold": 2.1,
+   "match": 10.94,
+   "close": 33.34,
+   "docked": 66.62
+  },
+  "match_e_truth_med": 0.0395
+ }
+]

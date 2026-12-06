@@ -383,7 +383,7 @@ class Mission(Node):
     def write_log(self, t, ss, cs, e_truth, ang_truth, e):
         if not (self.log and self.every("log", t, 0.1)):
             return
-        row = {"t": round(t - self.t0, 2), "stage": self.stage, "d": round(self.d, 3),
+        row = {"t": round(t - self.t0, 2), "sim_t": round(t, 2), "stage": self.stage, "d": round(self.d, 3),
                "e_truth": round(e_truth, 4), "ang_truth_deg": round(float(np.degrees(ang_truth)), 2),
                "station_p": np.round(ss["p"], 3).tolist(), "chaser_p": np.round(cs["p"], 3).tolist(),
                "station_wz": round(float(ss["w"][2]), 4), "chaser_wz": round(float(cs["w"][2]), 4),
@@ -392,11 +392,25 @@ class Mission(Node):
         if e is not None:
             row.update({"e_pos": round(e[0], 4), "e_yaw": round(e[1], 2), "e_ang": round(e[2], 4),
                         "rate_err": round(e[3], 2)})
+        # Raw tag fix next to truth, both as the station's pose in the chaser body (the
+        # camera runs in every mode, so truth runs grade perception open loop).
+        fix = self.cam.latest()
+        R_rel = qmat(cs["q"]).T @ qmat(ss["q"])
+        row.update({"truth_rel_p": np.round(qrot(qconj(cs["q"]), ss["p"] - cs["p"]), 4).tolist(),
+                    "truth_rel_yaw": round(float(np.degrees(np.arctan2(R_rel[1, 0], R_rel[0, 0]))), 3)})
+        if fix is not None:
+            row.update({"fix_p": np.round(fix["p"], 4).tolist(), "fix_age_s": round(t - fix["t"], 3),
+                        "fix_yaw": round(float(np.degrees(np.arctan2(fix["R"][1, 0], fix["R"][0, 0]))), 3),
+                        "fix_tilt": round(float(np.degrees(np.arccos(np.clip(fix["R"][2, 2], -1, 1)))), 3),
+                        "fix_ids": fix["ids"], "fix_err": round(fix["err"], 3)})
         if self.vision:
-            fix = self.cam.latest()
             row.update({"fix_age": round(self.filt.age(t), 2) if self.filt.r is not None else None,
                         "tags": fix["ids"] if fix else [], "reproj": round(fix["err"], 2) if fix else None,
                         "frames": self.cam.frames})
+            if self.filt.r is not None:
+                row.update({"r_est": np.round(self.filt.r, 4).tolist(),
+                            "r_truth": np.round(ss["p"] - cs["p"], 4).tolist(),
+                            "psidot_est": round(float(np.degrees(self.filt.psidot)), 3)})
         self.log.write(json.dumps(row) + "\n")
 
     def finish(self, t, verdict):

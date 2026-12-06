@@ -1,0 +1,261 @@
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/scene.png}
+\caption{Run \code{report\_cams} (vision, $+10^\circ$/s), seen by two fixed
+cameras spawned only for this figure. Top: from above the sunlit side, with the
+1:1000 Moon 100\,m below, in hold at 1.5\,m, in close, and docked (the stack keeps
+spinning). Bottom: from below the port: the tag plate during match, the probe at
+0.30\,m, and the latched chaser.}
+\label{fig:scene}
+\end{figure}
+
+\subsection{Runs}
+Thirteen runs were flown with the code described here: ten on vision and three on
+truth (Table~\ref{tab:runs}). The campaign (\code{camp\_*}) covers station spins of
+$\pm5$, $\pm10$ and $\pm15^\circ$/s on vision and $\pm15^\circ$/s on truth. Five earlier runs at
+$\pm10^\circ$/s used the same guidance, estimation and control, and differ only in their log
+fields. \textbf{All thirteen docked.} Over the ten vision runs, the true error at the
+first attach request had a median of 2.6\,cm and 1.4$^\circ$, and a worst case of
+7.7\,cm and 19.8$^\circ$ (at $-15^\circ$/s). Everything was inside the latch's 10\,cm and
+30$^\circ$, and nine of the ten were within 5.7\,cm and 4.7$^\circ$. The scene is shown in
+Figure~\ref{fig:scene}, and what the chaser saw in Figure~\ref{fig:hud}.
+
+\begin{table}[!htbp]
+\centering
+\caption{All runs. Stage durations are in simulated seconds. ``Match err.'' is the
+median true distance from the hold point during match. ``Close lat.'' is the median
+true lateral offset from the docking axis during close. ``Blind'' is the fix age at the
+attach request, i.e.\ how long the chaser had been coasting. ``--'' means not logged.}
+\label{tab:runs}
+\small
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+run & spin & hold & match & close & docked & match err. & close lat. & blind & attach error (true)\\
+ & [$^\circ$/s] & [s] & [s] & [s] & at [s] & [cm] & [cm] & [s] & [cm], [$^\circ$]\\
+\midrule
+\multicolumn{10}{l}{\emph{vision guidance}}\\
+camp\_vision\_5   & $+5$  & 10.5 & 29.4 & 33.3 & 75.4 & 4.1 & 3.2 & 1.9 & 0.6, 0.9\\
+camp\_vision\_m5  & $-5$  & 8.8  & 22.4 & 33.3 & 66.6 & 4.0 & 2.2 & 2.6 & 3.1, 0.8\\
+camp\_vision\_10  & $+10$ & 9.8  & 24.7 & 33.3 & 69.7 & 4.0 & 1.6 & 1.1 & 3.5, 0.9\\
+camp\_vision\_m10 & $-10$ & 15.7 & 20.0 & 33.3 & 71.1 & 4.5 & 3.1 & 2.3 & 2.4, 1.9\\
+camp\_vision\_15  & $+15$ & 10.1 & 25.3 & 33.2 & 70.7 & 3.5 & 2.4 & 2.3 & 1.6, 1.2\\
+camp\_vision\_m15 & $-15$ & 8.0  & 20.6 & 33.2 & 78.3$^\dagger$ & 4.7 & 2.7 & 3.6 & 7.7, 19.8\\
+vision\_cw\_05    & $+10$ & 24.0 & 20.8 & 33.2 & 80.6 & 4.9 & --  & 2.3 & 5.7, 2.5\\
+vision\_ccw\_01   & $-10$ & 17.5 & 31.5 & 33.3 & 84.5 & 5.4 & --  & 2.5 & 1.9, 4.6\\
+report\_cw        & $+10$ & 9.0  & 20.0 & 33.2 & 64.4 & 4.4 & --  & 1.9 & 2.4, 1.6\\
+report\_cams      & $+10$ & 9.8  & 20.4 & 33.2 & 65.7 & 3.9 & 4.1 & 1.4 & 2.8, 0.8\\
+\midrule
+\multicolumn{10}{l}{\emph{truth guidance (baseline)}}\\
+truth\_cw\_hud2   & $+10$ & 5.0 & 31.7 & 33.2 & 71.9 & 0.5 & --  & --  & 3.7, 1.4\\
+camp\_truth\_15   & $+15$ & 5.1 & 30.4 & 33.3 & 70.9 & 0.5 & 1.5 & --  & 3.1, 2.5\\
+camp\_truth\_m15  & $-15$ & 5.1 & 24.7 & 33.3 & 65.2 & 0.5 & 0.9 & --  & 2.6, 1.2\\
+\bottomrule
+\multicolumn{10}{l}{\footnotesize $^\dagger$ 14.4\,s in latch, blind, before the estimated error came under the 4\,cm gate (Section~\ref{sec:blind}).}
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/campaign.pdf}
+\caption{Campaign: true errors at the attach request against station spin, with the
+time of docking (label). Every run is inside the latch envelope. The outlier is
+vision at $-15^\circ$/s, explained in Section~\ref{sec:blind}.}
+\label{fig:campaign}
+\end{figure}
+
+\subsection{Anatomy of one vision run}
+Figure~\ref{fig:ts} follows \code{camp\_vision\_10}, and Figure~\ref{fig:ts_truth}
+follows a truth run for comparison.
+\begin{itemize}
+\item \textbf{Arm and hold.} The station spins up within about 2\,s of arming. The
+  chaser holds 1.5\,m below the port. On vision it settles several centimetres off the
+  true axis (Table~\ref{tab:runs}, match err.\ about 4\,cm, against 0.5\,cm on truth). The
+  estimated and true lateral offsets track each other (Figure~\ref{fig:ts}, second
+  panel), so this is not mis-estimated chaser position. The chaser goes where its
+  estimate of the \emph{axis} says the hold point is. The residual tilt of the smoothed
+  axis (about $1^\circ$, Section~\ref{sec:est}) puts that point $\sim$2.6\,cm off at a
+  1.5\,m lever. The motor-stop band of Section~\ref{sec:deadzone} lets the chaser sit
+  anywhere within a few centimetres of its reference without firing.
+\item \textbf{Match.} The yaw blend \eqref{eq:blend} drives the chaser's spin through about
+  $25^\circ$/s while it catches up the phase. The rate then settles on the station's.
+  The windowed gate releases close 20--31\,s into match.
+\item \textbf{Close.} The stand-off ramps at 4\,cm/s. All three tags decode from about
+  1.1\,m. The yaw error stays within $\pm1^\circ$, and the lateral offset shrinks with
+  the lever to 1--3\,cm. Tags drop out between 0.38 and 0.26\,m, and the chaser coasts on
+  the filter for 1.1--3.6\,s.
+\item \textbf{Latch and docked.} The weld takes on the first request in most runs. The
+  station then spins the 4\,kg stack.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/timeseries_camp_vision_10.pdf}
+\caption{Vision run \code{camp\_vision\_10} ($+10^\circ$/s). Background colour is the
+stage. Panel 2: lateral offset from the docking axis and axial tracking error
+($r_Z-d$), true (solid) and estimated (dashed). Panel 3: true spin rates; the
+chaser overshoots during the phase catch-up of \eqref{eq:blend}. Panel 4: the
+estimated yaw and rate errors that the gate \eqref{eq:gate} reads. Panel 5: the
+commanded body force and yaw torque.}
+\label{fig:ts}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/timeseries_camp_truth_15.pdf}
+\caption{Truth-guided run \code{camp\_truth\_15} ($+15^\circ$/s), for comparison. With
+exact state the hold error is millimetres. In close, the chaser trails the moving
+reference by about 4\,cm axially (panel 2, red) while commanding a steady
+$+0.045$\,N (panel 5). That is the signature of the motor-stop band of
+Section~\ref{sec:deadzone}, not of the controller.}
+\label{fig:ts_truth}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/trajectories.pdf}
+\caption{All campaign runs during close: (a) true lateral offset from the axis
+against true axial stand-off, and (b) true relative attitude error. The $-15^\circ$/s
+vision run's attitude ramp in (b) is the blind latch of Section~\ref{sec:blind}.}
+\label{fig:traj}
+\end{figure}
+
+\subsection{Perception accuracy, open loop}
+\label{sec:percres}
+Every logged fresh fix (age $<0.12$\,s) from the campaign was compared with the true
+relative pose: 4709 samples, from both vision and truth runs (in truth runs the camera
+runs but is never flown). Figure~\ref{fig:percep} and Table~\ref{tab:percep} show
+the errors against the camera-to-plate range.
+
+\begin{table}[!htbp]
+\centering
+\caption{Tag-fix errors against truth, by camera-to-plate range $z$ (all campaign runs,
+fresh fixes). Range bias is the mean of $\hat z-z$ (positive means the fix reads long).}
+\label{tab:percep}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+$z$ [m] & $n$ & range bias & range s.d. & lateral rms & yaw s.d. & tilt median / p90 & reproj.\ median\\
+\midrule
+0.1--0.3 & 297  & $+0.23$\,cm & 0.12\,cm & 0.7\,mm & $0.13^\circ$ & $1.4^\circ$ / $2.9^\circ$ & 0.38\,px\\
+0.3--0.6 & 511  & $+0.27$\,cm & 0.10\,cm & 1.6\,mm & $0.11^\circ$ & $1.4^\circ$ / $2.8^\circ$ & 0.53\,px\\
+0.6--1.0 & 695  & $+0.48$\,cm & 0.20\,cm & 5.1\,mm & $0.18^\circ$ & $4.0^\circ$ / $7.9^\circ$ & 0.55\,px\\
+1.0--1.4 & 3206 & $+1.99$\,cm & 1.02\,cm & 8.3\,mm & $0.81^\circ$ & $8.3^\circ$ / $13.1^\circ$ & 0.20\,px\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Spin phase} is the best-observed quantity, as \eqref{eq:eyaw} predicts:
+  $0.1$--$0.2^\circ$ inside 1\,m, and $0.8^\circ$ at the hold point, where only the
+  single 14\,cm tag decodes.
+\item \textbf{Tilt} is the worst, as \eqref{eq:etilt} predicts. At the hold point the
+  median is $8^\circ$, against $7^\circ$ predicted for the measured 0.2\,px
+  reprojection residual. It falls to $1.4^\circ$ once the three tags span the image.
+\item \textbf{Lateral} error is about ten times the centroid-only term \eqref{eq:elat},
+  for a geometric reason. The station's origin lies $|z_{\text{plate}}|=5.1$\,cm behind
+  the tag plane, so a tilt error $\delta\beta$ moves the inferred origin sideways by
+  $0.051\,\delta\beta$: $8^\circ$ of tilt gives 7\,mm, as measured.
+\item \textbf{Range} reads long. Inside 0.6\,m the bias of 2--3\,mm equals the fix age
+  (48\,ms median) times the 4\,cm/s closing speed, so it is latency, not geometry. At the
+  hold point the bias grows to 2\,cm (1.5\%), with the chaser at rest. A scale error that
+  small is consistent with a fraction of a pixel of edge bias on a 30\,px tag (the
+  rendered texture edge, or the sub-pixel corner refinement). It is not yet resolved,
+  and it does not matter here: the axial channel is the one that ramps down to the nest
+  anyway.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/perception.pdf}
+\caption{Tag-fix error against camera-to-plate range, coloured by the number of tags
+in the fix. Dotted lines are the single-tag (tag 10) one-sigma model
+\eqref{eq:erange}, \eqref{eq:eyaw}, \eqref{eq:etilt} for 0.1 and 0.3\,px of corner
+noise. The vertical band at 1.37\,m is the hold point. Below 0.35\,m only tag 12
+remains, which is small and off-centre, and the tilt error rises again.}
+\label{fig:percep}
+\end{figure}
+
+\paragraph{Latency phase lead.} Section~\ref{sec:loop} predicted that the estimated
+station phase leads the truth by about $\omega\tau$. In close, the true relative yaw of the
+chaser over the station averaged $+0.36^\circ$ and $+0.41^\circ$ at $+10$ and $+15^\circ$/s, and
+$-0.17^\circ$ and $-0.12^\circ$ at $-10$ and $-15^\circ$/s. That is the predicted sign, at about
+half the first-order magnitude of 0.5--0.7$^\circ$. At $\pm5^\circ$/s it is lost in the noise. In
+every case it is small against the 5$^\circ$ latch gate.
+
+\subsection{Coasting blind: the $-15^\circ$/s outlier}
+\label{sec:blind}
+Figure~\ref{fig:filt} shows the filter in run \code{camp\_vision\_m15}. While tags are
+in view, the relative-position estimate agrees with truth to a few millimetres, and the
+filtered spin rate tracks truth to a fraction of a degree per second. Once the last tag
+leaves the frame, at 62\,s, the filter coasts on what it last knew. Two things then
+went wrong together.
+\begin{enumerate}
+\item \textbf{The rate froze at a poor value.} The last fixes came from tag 12 alone,
+  small and off-centre, and left $\hat{\dot\psi}_s=-14.1^\circ$/s against a true
+  $-14.8^\circ$/s. A constant rate error of $0.7^\circ$/s accumulates phase error linearly.
+\item \textbf{The latch waited.} The chaser arrived at the nest with an estimated
+  error of 4.3--6\,cm, just outside the 4\,cm request gate. The cause is mostly axial: it
+  had run about 3.5\,cm \emph{ahead} of the closing reference (Table~\ref{tab:runs}),
+  inside the motor-stop band of Section~\ref{sec:deadzone}, which a $-0.07$\,N command
+  is too weak to escape. Meanwhile the coasting estimate drifted (by 8\,cm in $Z$
+  after 14\,s), and the chaser followed it.
+\end{enumerate}
+After 14.4\,s blind, the estimated error crossed the gate and the weld was accepted,
+with the true error at 7.7\,cm and $19.8^\circ$, still inside 10\,cm and 30$^\circ$, but only
+just. The mechanism is general: any blind interval long enough lets phase error grow at
+the frozen rate error. It suggests three fixes in order of cost: request the weld as
+soon as the stand-off reaches the nest, without waiting on a coasted estimate; freeze
+$\hat{\dot\psi}_s$ from multi-tag fixes only; and keep a tag in view to contact
+(Section~\ref{sec:limits}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/filter.pdf}
+\caption{The relative-state filter in run \code{camp\_vision\_m15}. Top: estimated
+minus true relative position, per world axis. Middle: filtered spin rate against
+truth. Bottom: fix age. Once the tags leave the image (62\,s) the estimate coasts:
+the frozen rate error of $0.7^\circ$/s and a drifting position estimate set up the outlier
+of Table~\ref{tab:runs}.}
+\label{fig:filt}
+\end{figure}
+
+\subsection{An actuation finding: PX4's 2\% motor stop}
+\label{sec:deadzone}
+The truth runs trail the closing reference by about 4\,cm while commanding a steady
++0.045\,N (Figure~\ref{fig:ts_truth}). That is the error a PD loop needs to push
+$mK_pe\approx0.048$\,N through a dead band. A step test with the chaser alone
+(\code{deadzone.py}), which applies normalized FRD $z$ setpoints of increasing size
+for 2\,s each and measures $m\,\Delta v/\Delta t$ from truth, gave:
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+setpoint & 0.0025 & 0.005 & 0.01 & 0.02 & 0.04 & 0.08\\
+predicted force [N] & 0.010 & 0.020 & 0.039 & 0.078 & 0.157 & 0.314\\
+measured force [N] & 0 & 0 & 0 & 0.079 & 0.158 & 0.315\\
+\bottomrule
+\end{tabular}
+\end{center}
+The ESC stream shows why. For the small setpoints PX4 publishes the \emph{disarmed}
+value, 0, on every channel, and at 0.02 it publishes 1508 on the four $z$ channels and 0
+on the idle tangent ones. In the control allocator, the 6-DOF motor effectiveness
+(\code{ActuatorEffectivenessUUV}) calls \code{stopMaskedMotorsWithZeroThrust}, which
+stops any motor whose normalized setpoint is below 2\%. The source comment says the value was
+chosen for RC stick noise. With $F_{\max}=1$\,N that is a 20\,mN floor per nozzle pair. It
+gives a dead band of about 0.08\,N on $F_z$ (four pairs), about 0.06\,N laterally, and,
+through the tangent pairs' 0.246\,m lever, about 20\,mN\,m in yaw. Through the PD gains
+those are position bands of $\pm$5--7\,cm and a yaw band of about $\pm3^\circ$. They explain the
+axial lag in close on truth, the several-centimetre hold offsets on vision, and the
+latch stall in Section~\ref{sec:blind}.
+
+The effect is physical in spirit. Real cold-gas thrusters have a minimum impulse bit,
+and a 20\,mN floor is not unrealistic. But it should be modelled on purpose. Options,
+none applied in this report:
+\begin{enumerate}
+\item set the threshold per airframe (a one-line PX4 change), or lower $F_{\max}$ so
+  that 2\% is a smaller force;
+\item add integral action, or pulse-width modulate small commands in the experiment
+  node, so the \emph{average} force below the floor is right;
+\item bypass the allocator for this airframe and publish \code{actuator\_motors}
+  directly from an allocator that knows the floor.
+\end{enumerate}

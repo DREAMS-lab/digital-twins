@@ -33,7 +33,7 @@
 
 \title{Moonfall-Dreams: A Lunar-Orbit Digital Twin for Vision-Guided\\
 Axial Docking with a Spinning Target\\[0.4em]
-\large Technical report: twin design, dynamics, and the perception--action loop}
+\large Technical report: twin design, dynamics, the perception--action loop,\\ approach, and operation}
 \author{Jnaneshwar Das\\
 \small Earth Innovation Hub / DREAMS Lab, Arizona State University, Tempe, Arizona, USA\\
 \small \texttt{jdas@earthinnovationhub.org}}
@@ -50,34 +50,34 @@ PX4 estimates their state and allocates the command over sixteen cold-gas
 nozzles. A custom Gazebo system plugin applies the nozzle forces and the
 Clohessy--Wiltshire relative-orbit forces about a reference orbit at the world
 origin. The task is the axial docking from the film \emph{Interstellar}. The station
-spins about its docking axis, which points radially; the chaser waits on that
-axis, matches the spin rate and phase, and closes along it until a latch welds the two
-together. The chaser navigates by AprilTags on the station's belly, seen through an
-up-looking camera. Its own attitude and velocity come from PX4, and Gazebo's ground
-truth is used only for grading. This report gives the frames, the relative-orbit and rigid-body models, the
-nozzle allocation, the camera and pose-from-tags geometry with an error model,
-the $\alpha$--$\beta$ relative-state filter, the guidance stage machine with a
-windowed settle gate, and the PD wrench controllers. It also describes the threading
-of the 15\,Hz camera / 50\,Hz control loop, which turned out to matter. All thirteen
-runs flown docked: ten on vision against station spins of $\pm5$, $\pm10$ and
-$\pm15^\circ$/s, and three on truth. The vision runs' median true attach error was
-2.6\,cm and 1.4$^\circ$, inside the latch's 10\,cm / 30$^\circ$ envelope. The worst, 7.7\,cm and
-19.8$^\circ$ at $-15^\circ$/s, came from a long blind coast. The camera geometry predicts the
-order and the stand-offs at which the tags leave the image (down to 0.26\,m), after which the
-chaser coasts on its filter for the last 9\,cm. The closed-form error model predicts the
+spins about its docking axis, which points radially. The chaser starts 10\,m behind it
+on the V-bar with a position prior good to 1--2\,m, finds the station by a side
+AprilTag that faces it once per spin turn, and moves to a hold point on the axis. There
+it matches the spin rate and phase and closes along the axis until a latch welds the two
+together. The chaser navigates only by its two cameras and its own PX4 attitude and
+velocity; Gazebo's ground truth is used for grading. This report gives the frames, the
+relative-orbit and rigid-body models, the nozzle allocation, the camera and
+pose-from-tags geometry with an error model, the $\alpha$--$\beta$ relative-state filter,
+the guidance stage machine with a windowed settle gate, and the PD wrench controllers. It
+also describes the threading of the 15\,Hz camera / 50\,Hz control loop, which turned out
+to matter. Thirteen dockings from the hold point all succeeded: ten on vision against
+station spins of $\pm5$, $\pm10$ and $\pm15^\circ$/s, and three on truth. The vision runs'
+median true attach error was 2.6\,cm and 1.4$^\circ$, inside the latch's 10\,cm /
+30$^\circ$ envelope; the worst, 7.7\,cm and 19.8$^\circ$, came from a long blind coast.
+The closed-form models predict the stand-offs at which the tags leave the image and the
 measured split between well-observed spin phase and poorly observed tilt. The runs also
 expose an actuation effect in PX4 itself: its 6-DOF allocator stops any motor commanded
 below 2\%, a 20\,mN floor per nozzle pair that sets the twin's centimetre-level tracking
-bands. Finally, a non-rotating marker gives the station's translation to external observers,
-and a language interface lets an operator say ``execute interstellar mission'' in the lab's
-chat panel. A model proposes, the operator confirms, and a deterministic parser over a skill
-registry with the flown bounds compiles the command. Both missions flown this way docked.
-The mission now begins 10\,m behind the station on the V-bar. A forward camera locks a
-side tag that faces the chaser once per spin turn, the chaser advances only on fresh
-sightings, and an up-camera handover brings it under the port. All eight approach runs
-ended welded, with 1.5--3.3\,cm attach errors except one blind latch. Approach time is
-independent of spin rate. Pitching the chaser corrupts PX4's yaw estimate, so the approach
-never tilts it.
+bands. With the approach, seven of eight runs from 10\,m (six on vision, two on truth)
+welded inside the envelope, at 1.5--4.0\,cm; the eighth latched blind at 14.5\,cm, which
+led to a guard. The
+chaser advances only on fresh sightings, for a fixed fraction of each turn, so the approach
+time does not depend on the spin rate. A probe shows that tilting the chaser corrupts
+PX4's yaw estimate, so the approach never tilts it. Finally, a non-rotating marker gives
+external observers the station's translation, and a language interface lets an operator
+say ``execute interstellar mission'' in the lab's chat panel: a model proposes, the operator
+confirms, and a deterministic parser over a skill registry with the flown bounds compiles
+the command. All three missions flown this way to completion docked.
 \end{abstract}
 
 \tableofcontents
@@ -99,7 +99,10 @@ axis. The film \emph{Interstellar} (2014) made this manoeuvre famous with the
 \emph{Endurance} docking. Here we use it as a tractable but non-trivial test of a full
 perception--action loop: the chaser has to estimate the target's spin rate and phase
 from a camera, track a rotating attitude reference, and hold a lateral alignment of a
-few centimetres while it closes.
+few centimetres while it closes. Before any of that it has to reach the axis. In the
+full mission the chaser starts 10\,m behind the station and finds it by a tag that the
+spin presents only once per turn, which makes the approach an intermittent-measurement
+problem in its own right.
 
 Moonfall-Dreams is the first orbital twin in our \code{digital-twins} repository, next to
 its aerial, ground and aquatic twins. Its design goals are:
@@ -131,12 +134,20 @@ stage machine with a windowed settle gate that tolerates camera noise
 perception--action loop that shares one interpreter between the camera, the HUD, and
 the 50\,Hz controller (Section~\ref{sec:loop}). (vi) A spin-rate campaign with
 open-loop perception grading, and the identification of PX4's 2\% motor stop as the
-dominant tracking-error source (Section~\ref{sec:results}). (vii) A non-rotating station
-marker and a language door: a skill vocabulary, a deterministic parser and a mission
-supervisor that put the docking behind the lab's chat agent (Section~\ref{sec:ops}).
-(viii) A V-bar approach on a single side tag of the spinning station, with lock, gating
-and an inter-camera handover, and the finding that tilting the chaser corrupts PX4's yaw
-estimate (Section~\ref{sec:approach}).
+dominant tracking-error source (Section~\ref{sec:results}). (vii) A V-bar approach on a
+single side tag of the spinning station, with lock, gating and an inter-camera handover,
+and the finding that tilting the chaser corrupts PX4's yaw estimate
+(Section~\ref{sec:approach}). (viii) A non-rotating station marker and a language door: a
+skill vocabulary, a deterministic parser and a mission supervisor that put the whole
+mission behind the lab's chat agent (Section~\ref{sec:ops}).
+
+\paragraph{Organisation.} Sections~\ref{sec:overview}--\ref{sec:vehicle} describe the
+twin: its components, frames, relative-orbit dynamics and actuation.
+Sections~\ref{sec:percep}--\ref{sec:loop} describe the axial dock from the hold point:
+perception, estimation, guidance, control, and the loop that ties them together.
+Section~\ref{sec:results} reports the docking campaign, Section~\ref{sec:approach} adds
+the approach from 10\,m and its runs, and Section~\ref{sec:ops} the interfaces through
+which the twin is observed and operated. Limitations and reproduction close the report.
 
 %=====================================================================
 \section{System overview}
@@ -148,7 +159,7 @@ estimate (Section~\ref{sec:approach}).
 \begin{tikzpicture}[x=1cm,y=1cm]
   \tikzset{b/.style={blk, text width=3.3cm, minimum height=9mm}}
   % Gazebo column
-  \node[b] (cam)  at (0, 0)    {up camera\\ 640$\times$480, 15\,Hz};
+  \node[b] (cam)  at (0, 0)    {up + forward cameras\\ 640$\times$480, 15\,Hz};
   \node[b] (phys) at (0,-1.4)  {ODE physics\\ 4\,ms step, 250\,Hz};
   \node[b] (dyn)  at (0,-2.8)  {\code{MoonfallDynamics} $\times2$\\ nozzles + CW force};
   \node[b] (att)  at (0,-4.2)  {\code{LinkAttacher}\\ dock latch};
@@ -158,7 +169,7 @@ estimate (Section~\ref{sec:approach}).
   \node[b] (px4c) at (5.4,-2.8) {PX4 SITL 1: chaser\\ EKF2 + allocator};
   \node[b] (px4s) at (5.4,-4.2) {PX4 SITL 0: station\\ EKF2 + allocator};
   % ROS column
-  \node[b] (tc)   at (12.2, 0)    {\code{TagCamera} thread\\ detect + PnP};
+  \node[b] (tc)   at (12.2, 0)    {\code{TagCamera} threads\\ detect + PnP};
   \node[b, minimum height=13mm] (mis) at (12.2,-1.55) {\code{moonfall\_dock}\\ guidance, filter,\\ PD, settle gate};
   \node[b] (tr)   at (12.2,-3.1)  {\code{Truth} (grader)};
   \node[b] (hud)  at (12.2,-4.3)  {HUD, 10\,Hz\\ \code{/dreams/hud/debug\_image}};
@@ -203,8 +214,9 @@ gives PX4 a valid fix.
 Each craft is an x500 airframe with its propellers and landing gear removed. An
 Apollo-style quad of nozzle blocks sits at each arm tip (Figure~\ref{fig:geom}). The
 \emph{station} carries a white docking plate on its belly with three AprilTags of
-the 36h11 family \cite{olson2011,wang2016}, plus two solar wings and a dome. The
-\emph{chaser} carries an up-looking camera, a docking probe and gold foil. Both
+the 36h11 family \cite{olson2011,wang2016}, a fourth tag on a board on its side for the
+approach, two solar wings and a dome. The \emph{chaser} carries an up-looking camera
+for the dock, a forward camera for the approach, a docking probe and gold foil. Both
 models, and the PX4 airframe that matches them, are generated by one script
 (\code{mk\_models.py}) from one nozzle table, so the Gazebo geometry and PX4's
 actuator-effectiveness model cannot disagree.
@@ -212,7 +224,8 @@ actuator-effectiveness model cannot disagree.
 The experiment node \code{moonfall\_dock.py} flies both craft. The station is the
 target, not the experiment: it always flies on truth, holding the reference-orbit
 origin with its docking axis radial while it spins at the commanded rate. The chaser
-flies either on truth (the baseline) or on vision (the experiment).
+flies either on truth (the baseline) or on vision (the experiment), and starts either at
+the hold point under the port or 10\,m behind the station.
 
 \begin{figure}[t]
 \centering
@@ -238,6 +251,7 @@ $\pm$ tangent pair (red, PX4 motors 1--4) and a $\pm z_b$ pair (green, motors 5-
 \item[$\mathcal S$, $\mathcal B$] Station and chaser body frames, forward--left--up (FLU).
   The docking axis is $+z_s$, and the port faces $-z_s$, toward the Moon.
 \item[$\mathcal C$] OpenCV optical frame of the up camera: $z$ forward, $x$ right, $y$ down.
+  The forward camera's frame is defined the same way (Section~\ref{sec:appsee}).
 \item[NED / FRD] PX4's world and body frames.
 \end{description}
 $R_{ab}\in SO(3)$ maps coordinates in frame $b$ to frame $a$, and $\vec p_a$ is a
@@ -368,7 +382,7 @@ J\dot{\vec\omega} + \vec\omega\times J\vec\omega = \vec\tau_b,\qquad
 
 \subsection{Nozzles}
 Arm tips sit at $\vec p_i = (s_{x,i} a,\ s_{y,i} a,\ h)$ with $a=0.174$\,m, $h=0.032$\,m, and
-$(s_x,s_y)\in\{(1,1),(-1,1),(1,-1),(-1,-1)\}$ for tips $i=0..3$. Channel $k$
+sign pairs $(s_x,s_y)$ of $(1,1)$, $(-1,1)$, $(1,-1)$ and $(-1,-1)$ for tips $i=0..3$. Channel $k$
 ($k=0..7$) drives a reversible nozzle pair with unit axis $\hat{\vec a}_k$:
 \begin{equation}
 \hat{\vec a}_{i} = \tfrac{1}{\sqrt2}(-s_{y,i},\, s_{x,i},\, 0)\ \ (\text{tangent},\ k=i),\qquad
@@ -425,7 +439,8 @@ G_{T,j} = \frac{J_{jj}\,\Delta \omega_j}{s\,\Delta t}\,\sigma_j,\qquad
 \vec\sigma=(1,-1,-1),
 \end{equation}
 where $\vec\sigma$ checks the FLU$\to$FRD sign. The result is
-$G_F=(4.93,4.95,3.92)$\,N and $G_T=(0.478,0.481,0.96)$\,N\,m per unit, in FLU. The
+$G_F=(4.93,\allowbreak\,4.95,\allowbreak\,3.92)$\,N and
+$G_T=(0.478,\allowbreak\,0.481,\allowbreak\,0.96)$\,N\,m per unit, in FLU. The
 node then sends
 \begin{equation}
 \vec u_F^{\text{FRD}} = B\,\operatorname{clip}\!\left(\vec f_b \oslash G_F,\ \pm0.5\right),\qquad
@@ -439,6 +454,10 @@ laterally) and torque at $(0.24, 0.24, 0.48)$\,N\,m.
 %=====================================================================
 \section{Perception: relative pose from AprilTags}
 \label{sec:percep}
+
+This section and the four that follow concern the axial dock, flown from the hold point
+on the up camera and the belly tags. Section~\ref{sec:approach} extends the same pipeline
+to the forward camera and the side tag.
 
 \subsection{Camera model}
 The up camera renders $W\times H = 640\times480$ at 15\,Hz with horizontal field of
@@ -522,7 +541,7 @@ position of the station origin, which lies $|z_{\text{plate}}|=5.1$\,cm behind t
 $\delta x\approx 0.051\,\delta\beta$, which exceeds \eqref{eq:elat} by an order of magnitude at
 long range (Section~\ref{sec:percres}).
 
-\subsection{Visibility along the approach}
+\subsection{Visibility during the close}
 \label{sec:vis}
 With the chaser yaw-aligned on the axis at stand-off $d$, the camera-to-plate range is
 $z = d - c_{b,z} - |z_{\text{plate}}| = d - 0.126$\,m. By \eqref{eq:extr}, a
@@ -553,7 +572,7 @@ request was 1.1--3.6\,s (median 2.3\,s) over the ten vision runs (Table~\ref{tab
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figs/visibility.pdf}
-\caption{Tag visibility along the approach. (a) Predicted tag size in the image,
+\caption{Tag visibility during the close. (a) Predicted tag size in the image,
 shaded where the whole tag is in frame. (b) Share of close-stage samples whose fix
 contains each tag, over all vision runs (dots), against the in-frame prediction
 (dashed). The near-field cut-offs (11, then 10, then 12) match the geometry. The
@@ -640,8 +659,10 @@ station attitude is rebuilt from the axis and the filtered phase by Gram--Schmid
 \end{equation}
 
 \subsection{Loss of fix}
-If no fix arrives, the filter coasts, as above. If no fix has ever arrived 20\,s into
-the mission, the run ends as \code{no\_tags}. In close, a fix older than 3\,s at
+If no fix arrives, the filter coasts, as above. In a run started at the hold point, if no
+fix has ever arrived 20\,s into the mission, the run ends as \code{no\_tags}. (With the
+approach, the prior seeds the filter and the search has its own rules,
+Section~\ref{sec:appguid}.) In close, a fix older than 3\,s at
 $d>0.35$\,m (where tags \emph{should} be visible, Section~\ref{sec:vis}) sends the
 chaser back to hold at $d=1.5$\,m. Below 0.35\,m, loss of fix is expected and the
 chaser keeps closing on its prediction.
@@ -670,7 +691,9 @@ chaser keeps closing on its prediction.
 \end{tikzpicture}
 \caption{Guidance stages. $S_5$ is the share of control ticks in the last 5\,s that
 passed the stage's gates \eqref{eq:gate}; $\rho=1$ on truth and $0.9$ on vision.
-Any stage times out to \code{fail} after 300\,s.}
+The docking phase times out to \code{fail} 300\,s after hold begins. With the approach,
+the stages seek, approach, handover and transfer (Section~\ref{sec:appguid}) sit between
+arm and hold.}
 \label{fig:stages}
 \end{figure}
 
@@ -697,7 +720,8 @@ Coriolis feed-forward is needed. In close, with $\dot d=-v_c$ and $v_c=0.04$\,m/
 The attitude reference keeps the chaser level in $\mathcal W$ (body $z$ along the
 axis) and sets only its yaw, $q^\star = (\cos\frac{\psi^\star}2,0,0,\sin\frac{\psi^\star}2)$.
 \begin{itemize}
-\item In \textbf{hold} the chaser keeps its initial yaw $\psi_0$.
+\item In \textbf{hold} the chaser keeps its initial yaw $\psi_0$: its yaw at arming, or,
+  after an approach, the approach line's heading.
 \item In \textbf{match} it blends, over $T_s=15$\,s, from $\psi_0$ to the station's
   phase, using the smoothstep $\sigma(k)=3k^2-2k^3$ with $k=\min(1,(t-t_m)/T_s)$:
 \begin{equation}
@@ -889,8 +913,10 @@ frame it draws:
 A side panel shows the stage, the time, the stand-off, the commanded spin, the estimated and
 true axis errors, the yaw and rate errors, the fix (ids, reprojection error, age), bars for
 the commanded force and torque, and the latch state. The cyan-to-magenta offset in
-pixels is the estimate error, drawn where the operator is already looking. Between runs a
-\code{--hud-only} instance keeps publishing.
+pixels is the estimate error, drawn where the operator is already looking. During an
+approach the HUD draws the forward camera instead, and the panel replaces the axis and yaw
+lines with the range, the carrot error and the true distance to the hold point
+(Figure~\ref{fig:apphud}). Between runs a \code{--hud-only} instance keeps publishing.
 
 \begin{figure}[p]
 \centering
@@ -910,10 +936,11 @@ and to the nest in close, so in close it is the distance still to go.}
 \section{Experiments}
 \label{sec:results}
 
-\paragraph{Setup.} Each run restarts Gazebo and both PX4 instances. It spawns the
-station at the origin and the chaser at $(0,0,-1.5)$\,m (the hold point; the approach runs of
-Section~\ref{sec:approach} start 10\,m behind), waits 35\,s for the EKFs to
-converge, and runs \code{moonfall\_dock.py} with a spin rate and a guidance mode. All
+\paragraph{Setup.} Each run restarts Gazebo and both PX4 instances. For the runs in this
+section it spawns the station at the origin and the chaser at the hold point,
+$(0,0,-1.5)$\,m; the approach runs of Section~\ref{sec:approach} use the same procedure
+from 10\,m behind. It then waits 35\,s for the EKFs to converge and runs
+\code{moonfall\_dock.py} with a spin rate and a guidance mode. All
 times are simulation times (the real-time factor is $\approx1$). The logs record, at
 10\,Hz, the stage, the reference, the estimated and true errors, the raw tag fix next to
 the true relative pose, the filter state, and the commanded wrench. In truth mode the camera still runs, so truth runs
@@ -921,9 +948,9 @@ grade perception \emph{open loop}: the fix is logged but never flown.
 
 \input{results_body.tex}
 
-\input{operations_body.tex}
-
 \input{approach_body.tex}
+
+\input{operations_body.tex}
 
 %=====================================================================
 \FloatBarrier
@@ -936,11 +963,13 @@ grade perception \emph{open loop}: the fix is logged but never flown.
   setup would use star-tracker attitude and IMU-only dead reckoning, or a relative
   velocity from the camera.
 \item \textbf{1\,$g$ IMU.} Gravity offload keeps the accelerometer reading 1\,$g$, where orbit
-  would read about zero. EKF2's tilt alignment depends on it.
+  would read about zero. EKF2's tilt alignment depends on it, and tilting the chaser
+  disturbs EKF2's yaw (Section~\ref{sec:appguid}), which restricts the guidance to yaw-only
+  attitude changes.
 \item \textbf{Ideal camera.} No noise, blur, exposure or lens model; an emissive plate;
   and a fixed sun. Real tags under lunar lighting will be harder to see, and
   \eqref{eq:elat}--\eqref{eq:etilt} with realistic $\sigma$ say how much.
-\item \textbf{Blind final 9\,cm.} With this camera placement the approach ends on
+\item \textbf{Blind final 9\,cm.} With this camera placement the close ends on
   dead reckoning. A small close-range tag inside the large one, a second, wide-angle
   camera, or a camera on the probe axis would keep a fix to contact.
 \item \textbf{Motor-stop floor.} PX4 stops motors commanded below 2\%
@@ -953,15 +982,15 @@ grade perception \emph{open loop}: the fix is logged but never flown.
   contact, probe--drogue, or plume-impingement dynamics.
 \item \textbf{Linear relative dynamics.} CW is accurate to $O(\|\rho\|/a)\sim10^{-6}$
   here; eccentric orbits would need Tschauner--Hempel.
-\item \textbf{Statistics.} One to three runs per condition. The campaign shows the
-  envelope, not its distribution.
-\item \textbf{Blind latch.} A coasted estimate is allowed to gate the weld
-  (Section~\ref{sec:blind}).
+\item \textbf{Statistics.} One to three runs per condition from the hold point, and
+  eight approach runs. The campaigns show the envelope, not its distribution.
+\item \textbf{Blind latch.} A coasted estimate gates the weld (Section~\ref{sec:blind}).
+  The guard that backs out after 4\,s without a fix (Section~\ref{sec:appguid}) bounds the
+  coast but has not yet been exercised in a run.
 \item \textbf{Approach.} The 1--2\,m prior is truth plus a random offset, not the output of
   a far-range sensor. One side tag gives a fix for under half of each turn, and the
-  47--58$^\circ$ camera gap is crossed on PX4's velocity. Tilting the chaser is ruled out by
-  an EKF2 yaw effect whose cause is not isolated (Section~\ref{sec:approach}). The blind-latch
-  guard has not yet been exercised.
+  47--58$^\circ$ gap between the cameras is crossed on PX4's velocity. The cause of the
+  EKF2 yaw effect that rules out tilting has not been isolated.
 \item \textbf{Language door.} One mission skill with three parameters. The agent sometimes
   adds an unneeded \code{rtl} proposal. The supervisor is started by the install and the twin
   start script, not by the container's entrypoint (Section~\ref{sec:ops}).

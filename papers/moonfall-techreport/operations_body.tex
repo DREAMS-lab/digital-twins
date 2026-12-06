@@ -124,16 +124,19 @@ the mission, $x$ extracts a rate (``15 deg/s'', ``15 degrees per second'', ``+5$
 ``spin\_dps $-15$''). Its sign comes from an explicit sign, else ``clockwise'' or ``cw''
 ($-$) or ``counter-clockwise'' or ``ccw'' ($+$; tested first, because it contains
 ``clockwise''), else the default. The guidance mode comes from words like ``truth'' or
-``Gazebo pose'' against ``camera'', ``tags'' or ``vision''. The admissible set is the flown
-envelope, $\Theta = \{\,5 \le |\omega_s| \le 15^\circ/\text{s}\,\} \times
-\{\text{vision}, \text{truth}\}$. A rate outside it is refused with the reason, not clipped.
+``Gazebo pose'' against ``camera'', ``tags'' or ``vision''. The approach is on by default;
+``from the hold'', ``skip the approach'' or ``approach off'' start the chaser on the axis
+instead. The admissible set is the flown envelope,
+$\Theta = \{\,5 \le |\omega_s| \le 15^\circ/\text{s}\,\} \times \{\text{vision}, \text{truth}\}
+\times \{\text{approach}, \text{from the hold}\}$. A rate outside it is refused with the
+reason, not clipped.
 
 The order $\prec$ resolves the two overlaps the vocabulary has. Abort's phrases are anchored
 at the start (``abort \dots'', ``stop \dots'', and also ``rtl'', ``land'' and ``hold'',
 since there is no home in orbit) and come first. That way ``abort the interstellar mission''
 aborts. The mission comes before reset, so the mission's own canonical sentence, which
 begins ``reset the twin, spin the station \dots'', flies the mission rather than resetting.
-A 31-case unit test pins these cases, the envelope edges, and the unknowns (``fly 50\,m
+A 37-case unit test pins these cases, the envelope edges, and the unknowns (``fly 50\,m
 east'' returns the vocabulary).
 
 \begin{table}[t]
@@ -151,7 +154,8 @@ skill & example phrases & parameters and effect \\
 \code{interstellar\_} \code{mission} & ``execute interstellar mission'', ``spin dock'', ``dock with the
   spinning station'', ``dock'' &
   $\omega_s$: default $+10^\circ$/s, $5 \le |\omega_s| \le 15$; guidance: vision (default) or
-  truth. Reset, spin up, hold, match, close, latch, hold docked 20\,s \\
+  truth; approach: on (default) or ``from the hold''. Reset, spin up, approach from 10\,m,
+  hold, match, close, latch, hold docked 20\,s \\
 \code{reset} & ``reset'', ``restart'', ``respawn'' & none; restart Gazebo and both PX4s
   ($\approx$40\,s) \\
 \bottomrule
@@ -179,8 +183,9 @@ chaser's distance below the station along the axis, its offset from the axis, it
 to the port, the latch state, both spin rates, the relative yaw and the supervisor's state.
 The agent reads it as live state.
 
-\paragraph{Results.} Table~\ref{tab:lang} lists the language-driven runs. Both missions
-flown from the chat path docked, one of them started by an operator from the panel. The
+\paragraph{Results.} Table~\ref{tab:lang} lists the language-driven runs. All three missions
+flown to completion from the chat path docked: two from the hold point, one of them started
+by an operator from the panel, and one with the approach from 10\,m. The
 command round trip across the overlay (a fresh subscriber, publish to acknowledgement) was
 0.2\,s, and an agent turn took 2--9\,s. Before one change to the agent's instructions, its
 answer to ``execute interstellar mission'' was to offer the mission and ask permission to
@@ -195,21 +200,25 @@ the mission.
 \begin{table}[t]
 \centering
 \small
-\caption{Language-driven commands (2026-12-05). Errors are Gazebo truth at the attach request.}
+\caption{Language-driven commands (5--6 December 2026). Errors are Gazebo truth at the attach request.}
 \label{tab:lang}
-\small
+\small\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llll@{}}
 \toprule
 command (as typed or sent) & parsed & result & outcome \\
 \midrule
 ``execute interstellar mission'' (MCP) & $+10^\circ$/s, vision & completed & docked, 3.9\,cm / 0.42$^\circ$ \\
 ``execute interstellar mission'' (panel) & $+10^\circ$/s, vision & completed & docked, 2.5\,cm / 0.45$^\circ$ \\
+``execute interstellar mission'' (MCP)$^\ast$ & $+10^\circ$/s, vision & completed & docked, 1.5\,cm / 1.6$^\circ$ \\
+``\dots{} from the hold'' (dry run)$^\ast$ & $+10^\circ$/s, vision & dry\_run & six-step plan \\
 ``\dots{} clockwise at 15 deg/s'' & $-15^\circ$/s, vision & stopped & aborted in match \\
 ``abort'' & abort & completed & both disarmed, nothing left running \\
 reset (\code{reset\_simulation}) & reset & completed & twin back in $\approx$40\,s, HUD 10\,Hz \\
 ``interstellar mission at 25 deg/s'' & --- & needs\_clarif. & outside the flown envelope \\
 ``fly 50 m east'' & --- & needs\_clarif. & vocabulary returned \\
 \bottomrule
+\multicolumn{4}{@{}l}{\footnotesize $^\ast$ 6 December, with the approach skill; the first is the
+mission from 10\,m, the second skips it.}
 \end{tabular}
 \end{table}
 
@@ -218,7 +227,7 @@ through this path. Each was found by checking the twin after a reset or an abort
 \begin{enumerate}
 \item \textbf{A stopped run that never stopped.} rclpy installs its own SIGTERM handler,
   which shuts down the ROS context but leaves the main thread waiting on the mission's
-  completion event. An aborted run, and even one killed by its 400\,s \code{timeout}, kept
+  completion event. An aborted run, and even one killed by its run \code{timeout}, kept
   its process. Its publishers failed from then on, so it was inert, but the HUD-only
   instance died the same way and silently stopped publishing. \emph{Fix:} rclpy's handlers
   are disabled, and SIGTERM/SIGINT set the completion event, so the run disarms both craft

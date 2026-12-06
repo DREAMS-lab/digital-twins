@@ -10,8 +10,9 @@ spinning). Bottom: from below the port: the tag plate during match, the probe at
 \end{figure}
 
 \subsection{Runs}
-Thirteen runs were flown with the code described here: ten on vision and three on
-truth (Table~\ref{tab:runs}). The campaign (\code{camp\_*}) covers station spins of
+Thirteen runs were flown from the hold point with the docking code of
+Sections~\ref{sec:percep}--\ref{sec:loop}: ten on vision and three on truth
+(Table~\ref{tab:runs}). The campaign (\code{camp\_*}) covers station spins of
 $\pm5$, $\pm10$ and $\pm15^\circ$/s on vision and $\pm15^\circ$/s on truth. Five earlier runs at
 $\pm10^\circ$/s used the same guidance, estimation and control, and differ only in their log
 fields. \textbf{All thirteen docked.} Over the ten vision runs, the true error at the
@@ -22,12 +23,12 @@ Figure~\ref{fig:scene}, and what the chaser saw in Figure~\ref{fig:hud}.
 
 \begin{table}[!htbp]
 \centering
-\caption{All runs. Stage durations are in simulated seconds. ``Match err.'' is the
+\caption{Runs from the hold point. Stage durations are in simulated seconds. ``Match err.'' is the
 median true distance from the hold point during match. ``Close lat.'' is the median
 true lateral offset from the docking axis during close. ``Blind'' is the fix age at the
 attach request, i.e.\ how long the chaser had been coasting. ``--'' means not logged.}
 \label{tab:runs}
-\small
+\small\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrrrrrrrr}
 \toprule
 run & spin & hold & match & close & docked & match err. & close lat. & blind & attach error (true)\\
@@ -206,7 +207,9 @@ just. The mechanism is general: any blind interval long enough lets phase error 
 the frozen rate error. It suggests three fixes in order of cost: request the weld as
 soon as the stand-off reaches the nest, without waiting on a coasted estimate; freeze
 $\hat{\dot\psi}_s$ from multi-tag fixes only; and keep a tag in view to contact
-(Section~\ref{sec:limits}).
+(Section~\ref{sec:limits}). The approach runs later produced a worse case of the same
+mechanism, and the twin now takes a fourth route: it backs out to where the tags are visible
+again rather than latch on a stale estimate (Section~\ref{sec:appguid}).
 
 \begin{figure}[!htbp]
 \centering

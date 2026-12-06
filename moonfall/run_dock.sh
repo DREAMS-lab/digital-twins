@@ -7,6 +7,8 @@ source /root/ros2_ws/install/setup.bash
 SPIN=${SPIN:-10}
 TAG=${TAG:-try}
 pkill -f '[m]oonfall_dock.py --hud-only'
+sleep 2
+pkill -9 -f '[m]oonfall_dock.py --hud-only'
 stop_moonfall.sh > /dev/null
 start_moonfall.sh --gui
 sleep 35

@@ -72,6 +72,12 @@ bands. Finally, a non-rotating marker gives the station's translation to externa
 and a language interface lets an operator say ``execute interstellar mission'' in the lab's
 chat panel. A model proposes, the operator confirms, and a deterministic parser over a skill
 registry with the flown bounds compiles the command. Both missions flown this way docked.
+The mission now begins 10\,m behind the station on the V-bar. A forward camera locks a
+side tag that faces the chaser once per spin turn, the chaser advances only on fresh
+sightings, and an up-camera handover brings it under the port. All eight approach runs
+ended welded, with 1.5--3.3\,cm attach errors except one blind latch. Approach time is
+independent of spin rate. Pitching the chaser corrupts PX4's yaw estimate, so the approach
+never tilts it.
 \end{abstract}
 
 \tableofcontents
@@ -128,6 +134,9 @@ open-loop perception grading, and the identification of PX4's 2\% motor stop as 
 dominant tracking-error source (Section~\ref{sec:results}). (vii) A non-rotating station
 marker and a language door: a skill vocabulary, a deterministic parser and a mission
 supervisor that put the docking behind the lab's chat agent (Section~\ref{sec:ops}).
+(viii) A V-bar approach on a single side tag of the spinning station, with lock, gating
+and an inter-camera handover, and the finding that tilting the chaser corrupts PX4's yaw
+estimate (Section~\ref{sec:approach}).
 
 %=====================================================================
 \section{System overview}
@@ -902,7 +911,8 @@ and to the nest in close, so in close it is the distance still to go.}
 \label{sec:results}
 
 \paragraph{Setup.} Each run restarts Gazebo and both PX4 instances. It spawns the
-station at the origin and the chaser at $(0,0,-1.5)$\,m, waits 35\,s for the EKFs to
+station at the origin and the chaser at $(0,0,-1.5)$\,m (the hold point; the approach runs of
+Section~\ref{sec:approach} start 10\,m behind), waits 35\,s for the EKFs to
 converge, and runs \code{moonfall\_dock.py} with a spin rate and a guidance mode. All
 times are simulation times (the real-time factor is $\approx1$). The logs record, at
 10\,Hz, the stage, the reference, the estimated and true errors, the raw tag fix next to
@@ -912,6 +922,8 @@ grade perception \emph{open loop}: the fix is logged but never flown.
 \input{results_body.tex}
 
 \input{operations_body.tex}
+
+\input{approach_body.tex}
 
 %=====================================================================
 \FloatBarrier
@@ -945,7 +957,12 @@ grade perception \emph{open loop}: the fix is logged but never flown.
   envelope, not its distribution.
 \item \textbf{Blind latch.} A coasted estimate is allowed to gate the weld
   (Section~\ref{sec:blind}).
-\item \textbf{Language door.} One mission skill with two parameters. The agent sometimes
+\item \textbf{Approach.} The 1--2\,m prior is truth plus a random offset, not the output of
+  a far-range sensor. One side tag gives a fix for under half of each turn, and the
+  47--58$^\circ$ camera gap is crossed on PX4's velocity. Tilting the chaser is ruled out by
+  an EKF2 yaw effect whose cause is not isolated (Section~\ref{sec:approach}). The blind-latch
+  guard has not yet been exercised.
+\item \textbf{Language door.} One mission skill with three parameters. The agent sometimes
   adds an unneeded \code{rtl} proposal. The supervisor is started by the install and the twin
   start script, not by the container's entrypoint (Section~\ref{sec:ops}).
 \end{itemize}
@@ -959,7 +976,9 @@ The code is on branch \code{interstellar-docking} of
 moonfall/install.sh                  # models, airframe, plugins, behaviours into the twin container
 # inside the container:
 start_moonfall.sh --gui              # station = PX4 instance 0 (+ Gazebo), chaser = instance 1
-SPIN=10 VISION=1 TAG=myrun /root/moonfall/dock.sh     # one run, log in runs/myrun.jsonl
+SPIN=10 VISION=1 TAG=myrun /root/moonfall/dock.sh     # one run from 10 m on the V-bar, log in runs/myrun.jsonl
+SPIN=10 VISION=1 APPROACH=0 TAG=h /root/moonfall/dock.sh   # start at the hold (no approach)
+python3 /root/moonfall/behaviours/pitch_probe.py      # PX4 yaw estimate vs truth while pitching
 ros2 run rqt_image_view rqt_image_view /dreams/hud/debug_image
 ros2 topic echo /moonfall/station_marker/odom                # the non-rotating station marker
 moonfall_supervisor.sh               # the language door's executor (install starts it)
@@ -967,6 +986,7 @@ ros2 topic pub --once /moonfall/mission_supervisor/operator_command std_msgs/msg
   '{data: "{\"type\": \"instruction\", \"id\": \"1\", \"text\": \"execute interstellar mission\"}"}'
 # figures:
 python3 papers/moonfall-techreport/make_figures.py LOGS FRAMES papers/moonfall-techreport/figs
+python3 papers/moonfall-techreport/approach_figures.py APPROACH_LOGS papers/moonfall-techreport/figs HUD_GRID.png
 \end{lstlisting}
 
 %=====================================================================

@@ -1,0 +1,6 @@
+{"type": "aborted", "id": "episode03-pre-abort", "was": "idle", "reason": "episode end", "t_wall": 1796501400.071183}
+{"type": "accepted", "id": "e03-dock-b7b584", "command": "dock", "action": "detach", "t_wall": 1796501406.3690424}
+{"type": "dock_done", "id": "e03-dock-b7b584", "state": "detached", "action": "detach", "sends": 1, "t_wall": 1796501407.5233707}
+{"type": "accepted", "id": "e03-swim-ad5995", "command": "swim", "north_m": 0.0, "east_m": 0.0, "relative_to": "heading", "speed_mps": 6.190618123468183, "arrive_m": 0.35, "along_heading_m": 7.0, "depth_m": -1.8, "pid": 1407752, "t_wall": 1796501407.5279565}
+{"type": "swim_done", "id": "e03-swim-ad5995", "failed": null, "tag_detected": false, "north_m": 0.0, "east_m": 0.0, "relative_to": "heading", "speed_mps": 6.190618123468183, "arrive_m": 0.35, "along_heading_m": 7.0, "depth_m": -1.8, "t_wall": 1796501419.4645288}
+{"type": "accepted", "id": "e03-spin-f84bf4", "command": "spin", "yaw_rate_dps": 10.0, "turns": 40.0, "direction": "cw", "t_wall": 1796501419.4661138}

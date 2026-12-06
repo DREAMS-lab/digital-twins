@@ -1,0 +1,166 @@
+HUD interstellar dock on /xudrone/hud/image (camera front)
+[INFO] [1796508954.176260565] [udrone_helix_controller]: helix: model=xudrone_1 px4 instance=1 R=0.1 w=0.1 vx=0.2 z0=-1.0 pitch≈12.57 m/rev dur=330.0 s (sim time)
+[INFO] [1796508954.180044163] [udrone_helix_controller]: spin dock: circle r=1.2 m, match 1 m below the nest, pass 0.3 m below, slide over 0.6 turn, budget=300s, guidance=vision, qp=on
+SPINDOCK_GUIDANCE vision qp=on
+POSE_OK xudrone_1 xyz=(-5.86,-0.43,-2.34)
+BATON_REQUEST from pid 1484925
+THRUST_ON t=1.3 BATON_TAKEN anchor=(-5.83,-0.03) yaw=-3.06 helix R=0.1 w=0.1
+TRAJ_LOG /root/log/udrone_runs/20261205_221555_spin_dock_1485181
+SPINDOCK approach omega=+0.0deg/s slide=0.00 below=2.15/1.00 err=5.82 range=6.13 lateral=5.74 yaw=+17deg passes=0 z_trim=+0.00 est_off_z=-0.09 cam=none age=-s kinds={}
+t=  0.0 pos=(-0.00,0.00,-2.39) des=(-0.91,0.36,-2.19) err=1.00 m nose-down=-20 deg force=30.0 N thrust=-0.016 rotor0=-9.1 N latch=detached pose=odom gz_miss=0.22
+SPINDOCK approach omega=-9.9deg/s slide=0.00 below=1.78/1.00 err=6.06 range=6.63 lateral=6.39 yaw=+128deg passes=0 z_trim=+0.00 est_off_z=-0.24 cam=none age=-s kinds={'frames': 16}
+t=  2.0 pos=(0.82,0.62,-2.07) des=(-0.15,0.84,-1.96) err=1.00 m nose-down=-3 deg force=20.3 N thrust=+0.021 rotor0=-8.7 N latch=detached pose=odom gz_miss=0.34
+ODOM_CHECK reject dist=0.51 m, flying gazebo
+SPINDOCK approach omega=-9.8deg/s slide=0.00 below=1.46/1.00 err=5.55 range=6.58 lateral=6.42 yaw=-127deg passes=0 z_trim=+0.00 est_off_z=+0.00 cam=none age=-s kinds={'frames': 30}
+t=  4.1 pos=(0.46,1.80,-1.59) des=(-0.54,1.79,-1.50) err=1.00 m nose-down=3 deg force=3.7 N thrust=+0.022 rotor0=-0.7 N latch=detached pose=gazebo gz_miss=0.51
+SPINDOCK approach omega=-10.0deg/s slide=0.00 below=1.35/1.00 err=4.83 range=6.05 lateral=5.90 yaw=-89deg passes=0 z_trim=+0.00 est_off_z=+0.07 cam=none age=-s kinds={'frames': 47}
+t=  6.1 pos=(0.56,2.11,-1.16) des=(-0.43,1.99,-1.12) err=1.00 m nose-down=7 deg force=6.6 N thrust=+0.014 rotor0=7.8 N latch=detached pose=odom gz_miss=0.39
+SPINDOCK approach omega=-9.9deg/s slide=0.00 below=1.05/1.00 err=5.71 range=6.98 lateral=6.90 yaw=-91deg passes=0 z_trim=+0.00 est_off_z=+0.21 cam=none age=-s kinds={'frames': 63}
+t=  8.1 pos=(1.18,2.86,-1.03) des=(0.22,2.57,-1.02) err=1.00 m nose-down=17 deg force=16.3 N thrust=+0.094 rotor0=-0.0 N latch=detached pose=odom gz_miss=0.47
+SPINDOCK approach omega=-10.0deg/s slide=0.00 below=1.10/1.00 err=5.69 range=6.94 lateral=6.85 yaw=-41deg passes=0 z_trim=+0.00 est_off_z=+0.10 cam=none age=-s kinds={'frames': 79}
+t= 10.1 pos=(0.15,2.21,-1.33) des=(-0.80,1.91,-1.28) err=1.00 m nose-down=1 deg force=4.3 N thrust=+0.026 rotor0=1.1 N latch=detached pose=odom gz_miss=0.37
+SPINDOCK approach omega=-10.0deg/s slide=0.00 below=1.29/1.00 err=4.50 range=5.71 lateral=5.56 yaw=-15deg passes=0 z_trim=+0.00 est_off_z=+0.05 cam=none age=-s kinds={'frames': 95}
+t= 12.1 pos=(-0.97,0.90,-1.37) des=(-1.96,0.75,-1.31) err=1.00 m nose-down=-8 deg force=14.5 N thrust=+0.095 rotor0=1.6 N latch=detached pose=odom gz_miss=0.36
+SPINDOCK approach omega=-9.9deg/s slide=0.00 below=1.20/1.00 err=3.64 range=4.76 lateral=4.61 yaw=-63deg passes=0 z_trim=+0.00 est_off_z=-0.01 cam=none age=-s kinds={'frames': 108}
+SPINDOCK_VISION LOCK stage=approach frames=125 acquired=1 sig_pos=0.15 sig_yaw=8.0deg
+SPINDOCK approach omega=+0.0deg/s slide=0.00 below=1.01/1.00 err=1.37 range=1.92 lateral=1.64 yaw=+32deg passes=0 z_trim=+0.00 est_off_z=-0.03 cam=track age=0.1s kinds={'frames': 125, 'A': 1}
+t= 14.1 pos=(-3.41,1.17,-1.17) des=(-4.16,0.51,-1.17) err=1.00 m nose-down=19 deg force=14.2 N thrust=-0.089 rotor0=-6.7 N latch=detached pose=odom gz_miss=0.24
+SPINDOCK approach omega=-8.9deg/s slide=0.00 below=0.87/1.00 err=2.14 range=2.14 lateral=1.96 yaw=+82deg passes=0 z_trim=+0.00 est_off_z=-0.00 cam=track age=0.1s kinds={'frames': 141, 'A': 1, 'tag_T': 18, 'P': 6}
+t= 16.2 pos=(-3.87,1.36,-0.92) des=(-4.55,0.63,-0.99) err=1.00 m nose-down=47 deg force=3.5 N thrust=+0.022 rotor0=-1.1 N latch=detached pose=odom gz_miss=0.20
+SPINDOCK approach omega=-10.3deg/s slide=0.00 below=0.90/1.00 err=2.47 range=2.06 lateral=1.85 yaw=+92deg passes=0 z_trim=+0.00 est_off_z=+0.16 cam=track age=0.9s kinds={'frames': 157, 'A': 1, 'tag_T': 20, 'P': 7, 'tag_A': 1}
+t= 18.2 pos=(-4.05,1.23,-1.04) des=(-4.70,0.47,-1.01) err=1.00 m nose-down=13 deg force=6.9 N thrust=+0.039 rotor0=3.7 N latch=detached pose=odom gz_miss=0.34
+SPINDOCK approach omega=-10.3deg/s slide=0.00 below=1.28/1.00 err=2.00 range=2.01 lateral=1.55 yaw=+79deg passes=0 z_trim=+0.00 est_off_z=+0.16 cam=track age=2.8s kinds={'frames': 172, 'A': 1, 'tag_T': 20, 'P': 7, 'tag_A': 1}
+t= 20.2 pos=(-4.19,-0.19,-1.34) des=(-5.16,-0.08,-1.17) err=1.00 m nose-down=-8 deg force=12.8 N thrust=+0.084 rotor0=5.5 N latch=detached pose=odom gz_miss=0.36
+ODOM_CHECK reject dist=0.50 m, flying gazebo
+SPINDOCK approach omega=-12.1deg/s slide=0.00 below=1.26/1.00 err=1.45 range=2.22 lateral=1.83 yaw=+44deg passes=0 z_trim=+0.00 est_off_z=+0.03 cam=track age=0.1s kinds={'frames': 186, 'A': 1, 'tag_T': 33, 'P': 11, 'tag_A': 2}
+t= 22.2 pos=(-5.49,-0.69,-1.31) des=(-6.12,0.02,-1.17) err=0.96 m nose-down=-3 deg force=12.7 N thrust=+0.087 rotor0=1.9 N latch=detached pose=odom gz_miss=0.39
+SPINDOCK_MATCH circle r=1.20 below=1.00 side=port omega=-11.3 deg/s crab=18 deg
+SPINDOCK match omega=-11.3deg/s slide=0.00 below=1.08/1.00 err=0.54 range=1.87 lateral=1.53 yaw=+28deg passes=0 z_trim=+0.00 est_off_z=-0.03 cam=track age=0.0s kinds={'frames': 199, 'A': 1, 'tag_T': 46, 'P': 23, 'tag_A': 2} qp_slack=0.18 qp_ms=5.1 cam_err=(0.03m,0.2deg,1.3dps)
+t= 24.3 pos=(-7.90,0.30,-1.14) des=(-8.39,0.33,-1.16) err=0.49 m nose-down=4 deg force=10.2 N thrust=-0.048 rotor0=0.2 N latch=detached pose=odom gz_miss=0.45
+SPINDOCK match omega=-10.9deg/s slide=0.00 below=0.90/1.00 err=1.47 range=2.76 lateral=2.61 yaw=-4deg passes=0 z_trim=-0.00 est_off_z=-0.10 cam=track age=0.7s kinds={'frames': 213, 'A': 1, 'tag_T': 46, 'P': 33, 'tag_A': 2} qp_slack=1.95 qp_ms=7.9 cam_err=(0.70m,1.1deg,0.9dps)
+SPINDOCK match omega=-10.9deg/s slide=0.00 below=0.77/1.00 err=1.54 range=2.82 lateral=2.72 yaw=+11deg passes=0 z_trim=-0.02 est_off_z=-0.16 cam=track age=2.4s kinds={'frames': 227, 'A': 1, 'tag_T': 46, 'P': 33, 'tag_A': 2} qp_slack=1.63 qp_ms=11.8 cam_err=(0.61m,2.7deg,0.8dps)
+t= 26.3 pos=(-8.07,0.38,-1.07) des=(-8.10,0.36,-1.10) err=0.05 m nose-down=-9 deg force=24.5 N thrust=+0.020 rotor0=2.1 N latch=detached pose=odom gz_miss=0.39
+SPINDOCK match omega=-10.9deg/s slide=0.00 below=0.69/1.00 err=1.23 range=2.22 lateral=2.11 yaw=-11deg passes=0 z_trim=-0.06 est_off_z=-0.15 cam=track age=4.1s kinds={'frames': 241, 'A': 1, 'tag_T': 46, 'P': 33, 'tag_A': 2} qp_slack=0.92 qp_ms=8.8 cam_err=(0.15m,4.3deg,1.0dps)
+t= 28.4 pos=(-7.13,0.64,-0.97) des=(-7.25,0.66,-1.13) err=0.20 m nose-down=10 deg force=11.5 N thrust=+0.000 rotor0=1.2 N latch=detached pose=odom gz_miss=0.37
+SPINDOCK match omega=-10.5deg/s slide=0.00 below=0.66/1.00 err=0.49 range=1.68 lateral=1.54 yaw=+4deg passes=0 z_trim=-0.11 est_off_z=-0.16 cam=track age=1.4s kinds={'frames': 256, 'A': 1, 'tag_T': 48, 'P': 33, 'tag_A': 2} qp_slack=0.47 qp_ms=9.4 cam_err=(0.28m,2.7deg,0.5dps)
+t= 30.4 pos=(-6.80,1.90,-0.89) des=(-6.51,2.36,-0.99) err=0.56 m nose-down=16 deg force=17.4 N thrust=+0.012 rotor0=3.7 N latch=detached pose=odom gz_miss=0.48
+SPINDOCK match omega=-10.5deg/s slide=0.00 below=0.51/1.00 err=0.80 range=1.83 lateral=1.76 yaw=-16deg passes=0 z_trim=-0.13 est_off_z=-0.12 cam=track age=3.1s kinds={'frames': 272, 'A': 1, 'tag_T': 48, 'P': 33, 'tag_A': 2} qp_slack=1.09 qp_ms=12.7 cam_err=(0.42m,3.5deg,0.4dps)
+t= 32.4 pos=(-6.83,1.36,-0.71) des=(-6.55,1.65,-0.81) err=0.41 m nose-down=12 deg force=13.2 N thrust=+0.053 rotor0=1.2 N latch=detached pose=odom gz_miss=0.18
+SPINDOCK match omega=-12.6deg/s slide=0.00 below=0.53/1.00 err=0.79 range=1.27 lateral=1.16 yaw=+8deg passes=0 z_trim=-0.13 est_off_z=-0.05 cam=track age=0.1s kinds={'frames': 285, 'A': 1, 'tag_T': 61, 'P': 33, 'tag_A': 3} qp_slack=0.24 qp_ms=12.1 cam_err=(0.08m,2.6deg,2.5dps)
+SPINDOCK match omega=-12.2deg/s slide=0.00 below=0.65/1.00 err=0.53 range=1.19 lateral=1.00 yaw=+29deg passes=0 z_trim=-0.15 est_off_z=-0.03 cam=track age=1.6s kinds={'frames': 296, 'A': 1, 'tag_T': 62, 'P': 33, 'tag_A': 3} qp_slack=0.14 qp_ms=16.6 cam_err=(0.14m,5.7deg,2.2dps)
+t= 34.4 pos=(-5.57,1.76,-0.82) des=(-5.28,1.68,-0.90) err=0.31 m nose-down=12 deg force=17.0 N thrust=-0.092 rotor0=0.0 N latch=detached pose=odom gz_miss=0.16
+SPINDOCK match omega=-12.2deg/s slide=0.00 below=0.47/1.00 err=0.63 range=1.31 lateral=1.23 yaw=-2deg passes=0 z_trim=-0.18 est_off_z=-0.02 cam=track age=3.3s kinds={'frames': 313, 'A': 1, 'tag_T': 62, 'P': 33, 'tag_A': 3} qp_slack=0.63 qp_ms=12.0 cam_err=(0.39m,9.2deg,2.2dps)
+t= 36.4 pos=(-6.03,1.87,-0.61) des=(-5.88,1.88,-0.62) err=0.15 m nose-down=22 deg force=13.9 N thrust=+0.092 rotor0=3.2 N latch=detached pose=odom gz_miss=0.11
+SPINDOCK match omega=-9.2deg/s slide=0.00 below=0.50/1.00 err=1.00 range=0.71 lateral=0.50 yaw=+12deg passes=0 z_trim=-0.18 est_off_z=-0.05 cam=track age=0.0s kinds={'frames': 328, 'A': 1, 'tag_T': 68, 'P': 33, 'tag_A': 4} qp_slack=0.00 qp_ms=13.4 cam_err=(0.07m,0.7deg,0.8dps)
+t= 38.5 pos=(-5.72,0.90,-0.77) des=(-5.90,0.61,-0.90) err=0.37 m nose-down=11 deg force=17.6 N thrust=-0.016 rotor0=1.8 N latch=detached pose=odom gz_miss=0.45
+SPINDOCK match omega=-8.7deg/s slide=0.00 below=0.66/1.00 err=1.00 range=1.19 lateral=0.99 yaw=+24deg passes=0 z_trim=-0.20 est_off_z=-0.02 cam=track age=0.6s kinds={'frames': 343, 'A': 1, 'tag_T': 78, 'P': 33, 'tag_A': 4} qp_slack=0.04 qp_ms=8.4 cam_err=(0.37m,1.6deg,1.2dps)
+t= 40.5 pos=(-5.02,1.12,-0.73) des=(-4.76,1.05,-0.74) err=0.27 m nose-down=15 deg force=11.3 N thrust=+0.019 rotor0=5.7 N latch=detached pose=odom gz_miss=0.26
+SPINDOCK match omega=-9.5deg/s slide=0.00 below=0.52/1.00 err=1.04 range=0.59 lateral=0.27 yaw=+6deg passes=0 z_trim=-0.23 est_off_z=-0.04 cam=track age=0.0s kinds={'frames': 358, 'A': 1, 'tag_T': 81, 'P': 33, 'tag_A': 5} qp_slack=0.00 qp_ms=9.3 cam_err=(0.08m,2.2deg,0.5dps)
+t= 42.5 pos=(-5.77,1.08,-0.68) des=(-5.84,0.94,-0.77) err=0.17 m nose-down=25 deg force=17.8 N thrust=+0.013 rotor0=3.6 N latch=detached pose=odom gz_miss=0.26
+SPINDOCK match omega=-10.4deg/s slide=0.00 below=0.46/1.00 err=1.26 range=0.49 lateral=0.15 yaw=+18deg passes=0 z_trim=-0.23 est_off_z=-0.08 cam=track age=0.1s kinds={'frames': 373, 'A': 1, 'tag_T': 97, 'P': 33, 'tag_A': 5} qp_slack=0.00 qp_ms=10.1 cam_err=(0.12m,0.3deg,0.4dps)
+SPINDOCK match omega=-10.3deg/s slide=0.00 below=0.54/1.00 err=1.10 range=0.61 lateral=0.28 yaw=+20deg passes=0 z_trim=-0.23 est_off_z=-0.09 cam=track age=1.4s kinds={'frames': 388, 'A': 1, 'tag_T': 100, 'P': 33, 'tag_A': 5} qp_slack=0.00 qp_ms=12.5 cam_err=(0.03m,0.1deg,0.5dps)
+t= 44.6 pos=(-5.58,0.75,-0.77) des=(-5.31,0.86,-1.03) err=0.40 m nose-down=27 deg force=24.9 N thrust=+0.002 rotor0=2.9 N latch=detached pose=odom gz_miss=0.18
+SPINDOCK match omega=-10.3deg/s slide=0.00 below=0.54/1.00 err=0.92 range=0.73 lateral=0.49 yaw=+20deg passes=0 z_trim=-0.23 est_off_z=-0.07 cam=track age=3.0s kinds={'frames': 400, 'A': 1, 'tag_T': 100, 'P': 33, 'tag_A': 5} qp_slack=0.00 qp_ms=11.9 cam_err=(0.14m,0.6deg,0.3dps)
+t= 46.6 pos=(-5.45,0.60,-0.75) des=(-5.38,0.47,-1.00) err=0.29 m nose-down=29 deg force=15.0 N thrust=+0.020 rotor0=3.7 N latch=detached pose=odom gz_miss=0.11
+SPINDOCK match omega=-10.3deg/s slide=0.00 below=0.60/1.00 err=0.81 range=0.83 lateral=0.58 yaw=+20deg passes=0 z_trim=-0.23 est_off_z=-0.07 cam=track age=4.6s kinds={'frames': 413, 'A': 1, 'tag_T': 100, 'P': 33, 'tag_A': 5} qp_slack=-0.00 qp_ms=12.2 cam_err=(0.22m,1.2deg,0.4dps)
+t= 48.6 pos=(-5.56,0.16,-0.93) des=(-5.63,0.20,-1.06) err=0.15 m nose-down=30 deg force=8.3 N thrust=-0.001 rotor0=2.6 N latch=detached pose=odom gz_miss=0.16
+SPINDOCK match omega=-10.3deg/s slide=0.00 below=0.77/1.00 err=0.65 range=1.23 lateral=0.95 yaw=+29deg passes=0 z_trim=-0.27 est_off_z=-0.03 cam=track age=6.2s kinds={'frames': 428, 'A': 1, 'tag_T': 100, 'P': 33, 'tag_A': 5} qp_slack=-0.00 qp_ms=11.2 cam_err=(0.22m,1.8deg,0.4dps)
+t= 50.6 pos=(-5.52,-0.33,-0.96) des=(-5.52,-0.13,-1.25) err=0.36 m nose-down=18 deg force=10.6 N thrust=+0.015 rotor0=5.2 N latch=detached pose=odom gz_miss=0.09
+SPINDOCK match omega=-10.2deg/s slide=0.00 below=0.84/1.00 err=0.38 range=1.54 lateral=1.29 yaw=+3deg passes=0 z_trim=-0.29 est_off_z=+0.01 cam=track age=0.1s kinds={'frames': 443, 'A': 1, 'tag_T': 100, 'P': 37, 'tag_A': 5} qp_slack=0.00 qp_ms=5.8 cam_err=(0.34m,1.1deg,0.2dps)
+SPINDOCK match omega=-11.7deg/s slide=0.00 below=0.95/1.00 err=0.37 range=1.75 lateral=1.47 yaw=+9deg passes=0 z_trim=-0.31 est_off_z=-0.01 cam=track age=0.1s kinds={'frames': 458, 'A': 1, 'tag_T': 100, 'P': 52, 'tag_A': 5} qp_slack=0.09 qp_ms=8.1 cam_err=(0.18m,12.5deg,1.7dps)
+t= 52.6 pos=(-5.93,-0.44,-1.12) des=(-5.88,-0.19,-1.24) err=0.28 m nose-down=27 deg force=5.0 N thrust=+0.005 rotor0=4.6 N latch=detached pose=odom gz_miss=0.17
+SPINDOCK match omega=-9.9deg/s slide=0.00 below=1.10/1.00 err=0.67 range=2.06 lateral=1.74 yaw=-18deg passes=0 z_trim=-0.30 est_off_z=-0.01 cam=track age=0.0s kinds={'frames': 472, 'A': 1, 'tag_T': 100, 'P': 66, 'tag_A': 5} qp_slack=0.00 qp_ms=7.8 cam_err=(0.14m,7.1deg,0.1dps)
+t= 54.6 pos=(-6.51,-0.59,-1.32) des=(-6.54,-0.46,-1.42) err=0.16 m nose-down=28 deg force=9.9 N thrust=+0.020 rotor0=3.7 N latch=detached pose=odom gz_miss=0.06
+SPINDOCK match omega=-9.3deg/s slide=0.00 below=1.22/1.00 err=0.76 range=2.19 lateral=1.82 yaw=-18deg passes=0 z_trim=-0.28 est_off_z=-0.05 cam=track age=0.2s kinds={'frames': 487, 'A': 1, 'tag_T': 100, 'P': 81, 'tag_A': 5} qp_slack=0.00 qp_ms=8.9 cam_err=(0.10m,4.2deg,0.7dps)
+t= 56.7 pos=(-6.92,-0.35,-1.47) des=(-6.88,-0.20,-1.57) err=0.19 m nose-down=9 deg force=7.0 N thrust=+0.009 rotor0=0.5 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK match omega=-9.1deg/s slide=0.00 below=1.31/1.00 err=0.80 range=2.25 lateral=1.83 yaw=-18deg passes=0 z_trim=-0.25 est_off_z=-0.04 cam=track age=0.1s kinds={'frames': 500, 'A': 1, 'tag_T': 100, 'P': 94, 'tag_A': 5} qp_slack=0.00 qp_ms=8.4 cam_err=(0.05m,2.1deg,0.9dps)
+t= 58.7 pos=(-7.23,0.03,-1.50) des=(-7.21,0.20,-1.59) err=0.19 m nose-down=-6 deg force=5.5 N thrust=-0.004 rotor0=1.6 N latch=detached pose=odom gz_miss=0.05
+SPINDOCK match omega=-8.3deg/s slide=0.00 below=1.31/1.00 err=0.73 range=2.19 lateral=1.75 yaw=-22deg passes=0 z_trim=-0.20 est_off_z=-0.02 cam=track age=0.1s kinds={'frames': 515, 'A': 1, 'tag_T': 100, 'P': 109, 'tag_A': 5} qp_slack=0.01 qp_ms=11.4 cam_err=(0.05m,3.0deg,1.7dps)
+SPINDOCK match omega=-9.9deg/s slide=0.00 below=1.26/1.00 err=0.64 range=2.17 lateral=1.77 yaw=-16deg passes=0 z_trim=-0.16 est_off_z=+0.00 cam=track age=0.1s kinds={'frames': 530, 'A': 1, 'tag_T': 100, 'P': 124, 'tag_A': 5} qp_slack=0.00 qp_ms=5.5 cam_err=(0.02m,1.1deg,0.0dps)
+t= 60.7 pos=(-7.31,0.42,-1.40) des=(-6.94,0.55,-1.40) err=0.39 m nose-down=4 deg force=9.1 N thrust=+0.028 rotor0=1.7 N latch=detached pose=odom gz_miss=0.04
+SPINDOCK match omega=-10.1deg/s slide=0.00 below=1.23/1.00 err=0.55 range=2.05 lateral=1.64 yaw=-15deg passes=0 z_trim=-0.13 est_off_z=+0.02 cam=track age=0.0s kinds={'frames': 546, 'A': 1, 'tag_T': 100, 'P': 140, 'tag_A': 5} qp_slack=0.05 qp_ms=7.4 cam_err=(0.03m,2.1deg,0.1dps)
+t= 62.7 pos=(-7.22,1.24,-1.35) des=(-6.98,1.11,-1.36) err=0.27 m nose-down=10 deg force=13.8 N thrust=-0.016 rotor0=1.4 N latch=detached pose=odom gz_miss=0.03
+SPINDOCK match omega=-9.7deg/s slide=0.00 below=1.16/1.00 err=0.57 range=2.04 lateral=1.68 yaw=-19deg passes=0 z_trim=-0.10 est_off_z=+0.02 cam=track age=0.1s kinds={'frames': 562, 'A': 1, 'tag_T': 100, 'P': 156, 'tag_A': 5} qp_slack=0.12 qp_ms=9.3 cam_err=(0.05m,0.7deg,0.3dps)
+t= 64.7 pos=(-7.16,1.67,-1.30) des=(-6.91,1.60,-1.37) err=0.26 m nose-down=18 deg force=10.8 N thrust=+0.021 rotor0=1.6 N latch=detached pose=odom gz_miss=0.04
+SPINDOCK match omega=-10.4deg/s slide=0.00 below=1.19/1.00 err=0.48 range=2.01 lateral=1.62 yaw=-16deg passes=0 z_trim=-0.08 est_off_z=-0.01 cam=track age=0.0s kinds={'frames': 578, 'A': 1, 'tag_T': 100, 'P': 172, 'tag_A': 5} qp_slack=0.00 qp_ms=5.3 cam_err=(0.09m,3.1deg,0.4dps)
+t= 66.7 pos=(-6.57,2.12,-1.34) des=(-6.49,1.79,-1.22) err=0.36 m nose-down=-14 deg force=8.2 N thrust=-0.018 rotor0=-1.1 N latch=detached pose=odom gz_miss=0.03
+SPINDOCK match omega=-9.6deg/s slide=0.00 below=1.21/1.00 err=0.52 range=1.93 lateral=1.51 yaw=-18deg passes=0 z_trim=-0.06 est_off_z=+0.02 cam=track age=0.1s kinds={'frames': 592, 'A': 1, 'tag_T': 100, 'P': 186, 'tag_A': 5} qp_slack=0.00 qp_ms=8.1 cam_err=(0.02m,1.1deg,0.3dps)
+t= 68.8 pos=(-6.33,2.47,-1.31) des=(-6.20,2.15,-1.20) err=0.36 m nose-down=-16 deg force=11.3 N thrust=+0.019 rotor0=-0.0 N latch=detached pose=odom gz_miss=0.12
+SPINDOCK match omega=-8.9deg/s slide=0.00 below=1.20/1.00 err=0.46 range=1.98 lateral=1.57 yaw=-21deg passes=0 z_trim=-0.03 est_off_z=+0.05 cam=track age=0.1s kinds={'frames': 608, 'A': 1, 'tag_T': 100, 'P': 202, 'tag_A': 5} qp_slack=0.00 qp_ms=8.2 cam_err=(0.05m,2.2deg,1.1dps)
+SPINDOCK match omega=-9.8deg/s slide=0.00 below=1.10/1.00 err=0.25 range=1.77 lateral=1.38 yaw=+3deg passes=0 z_trim=-0.01 est_off_z=+0.10 cam=track age=0.0s kinds={'frames': 625, 'A': 1, 'tag_T': 100, 'P': 219, 'tag_A': 5} qp_slack=0.04 qp_ms=10.4 cam_err=(0.08m,0.3deg,0.2dps)
+t= 70.8 pos=(-5.91,2.25,-1.13) des=(-5.90,2.13,-1.06) err=0.14 m nose-down=14 deg force=2.2 N thrust=-0.003 rotor0=2.3 N latch=detached pose=odom gz_miss=0.18
+SPINDOCK match omega=-9.4deg/s slide=0.00 below=1.03/1.00 err=0.38 range=1.82 lateral=1.50 yaw=-13deg passes=0 z_trim=+0.00 est_off_z=+0.09 cam=track age=0.1s kinds={'frames': 638, 'A': 1, 'tag_T': 100, 'P': 232, 'tag_A': 5} qp_slack=0.21 qp_ms=5.9 cam_err=(0.09m,2.8deg,0.6dps)
+t= 72.8 pos=(-5.33,2.38,-1.08) des=(-5.35,2.20,-1.13) err=0.18 m nose-down=25 deg force=8.0 N thrust=+0.020 rotor0=3.6 N latch=detached pose=odom gz_miss=0.10
+SPINDOCK match omega=-10.7deg/s slide=0.00 below=1.07/1.00 err=0.22 range=1.77 lateral=1.41 yaw=-2deg passes=0 z_trim=+0.01 est_off_z=+0.08 cam=track age=0.1s kinds={'frames': 653, 'A': 1, 'tag_T': 100, 'P': 247, 'tag_A': 5} qp_slack=0.00 qp_ms=7.9 cam_err=(0.05m,1.6deg,0.6dps)
+t= 74.8 pos=(-4.93,2.07,-1.23) des=(-4.98,1.91,-1.09) err=0.22 m nose-down=2 deg force=1.5 N thrust=+0.002 rotor0=-0.4 N latch=detached pose=odom gz_miss=0.09
+SPINDOCK match omega=-10.3deg/s slide=0.00 below=1.18/1.00 err=0.36 range=1.85 lateral=1.42 yaw=-1deg passes=0 z_trim=+0.02 est_off_z=+0.05 cam=track age=0.1s kinds={'frames': 669, 'A': 1, 'tag_T': 100, 'P': 263, 'tag_A': 5} qp_slack=0.00 qp_ms=6.2 cam_err=(0.03m,1.8deg,0.4dps)
+t= 76.8 pos=(-4.33,1.72,-1.29) des=(-4.43,1.60,-1.25) err=0.17 m nose-down=-6 deg force=10.2 N thrust=+0.001 rotor0=-1.3 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK match omega=-9.8deg/s slide=0.00 below=1.20/1.00 err=0.40 range=1.91 lateral=1.49 yaw=-17deg passes=0 z_trim=+0.05 est_off_z=+0.04 cam=track age=0.0s kinds={'frames': 685, 'A': 1, 'tag_T': 100, 'P': 279, 'tag_A': 5} qp_slack=0.00 qp_ms=5.5 cam_err=(0.02m,0.1deg,0.2dps)
+t= 78.8 pos=(-4.27,1.37,-1.22) des=(-4.46,1.31,-1.10) err=0.23 m nose-down=-1 deg force=1.9 N thrust=+0.004 rotor0=1.7 N latch=detached pose=odom gz_miss=0.06
+SPINDOCK match omega=-9.7deg/s slide=0.00 below=1.10/1.00 err=0.26 range=1.78 lateral=1.40 yaw=-8deg passes=0 z_trim=+0.07 est_off_z=+0.03 cam=track age=0.1s kinds={'frames': 698, 'A': 1, 'tag_T': 100, 'P': 292, 'tag_A': 5} qp_slack=0.00 qp_ms=7.9 cam_err=(0.09m,0.8deg,0.2dps)
+SPINDOCK match omega=-9.5deg/s slide=0.00 below=0.98/1.00 err=0.36 range=1.79 lateral=1.49 yaw=-14deg passes=0 z_trim=+0.08 est_off_z=+0.04 cam=track age=0.1s kinds={'frames': 713, 'A': 1, 'tag_T': 100, 'P': 307, 'tag_A': 5} qp_slack=0.36 qp_ms=8.3 cam_err=(0.04m,2.2deg,0.5dps)
+t= 80.9 pos=(-4.17,0.86,-1.07) des=(-4.20,0.81,-1.07) err=0.06 m nose-down=22 deg force=11.5 N thrust=+0.006 rotor0=3.3 N latch=detached pose=odom gz_miss=0.06
+SPINDOCK match omega=-10.6deg/s slide=0.00 below=0.99/1.00 err=0.21 range=1.72 lateral=1.41 yaw=+0deg passes=0 z_trim=+0.07 est_off_z=+0.03 cam=track age=0.1s kinds={'frames': 730, 'A': 1, 'tag_T': 100, 'P': 324, 'tag_A': 5} qp_slack=0.04 qp_ms=5.3 cam_err=(0.05m,1.6deg,0.5dps)
+t= 82.9 pos=(-4.47,0.50,-1.13) des=(-4.60,0.53,-1.07) err=0.15 m nose-down=4 deg force=1.7 N thrust=+0.001 rotor0=-1.0 N latch=detached pose=odom gz_miss=0.15
+SPINDOCK match omega=-10.6deg/s slide=0.00 below=1.11/1.00 err=0.34 range=1.83 lateral=1.45 yaw=+1deg passes=0 z_trim=+0.08 est_off_z=+0.06 cam=track age=0.1s kinds={'frames': 743, 'A': 1, 'tag_T': 100, 'P': 337, 'tag_A': 5} qp_slack=0.15 qp_ms=5.7 cam_err=(0.06m,2.5deg,0.6dps)
+t= 84.9 pos=(-4.65,-0.21,-1.23) des=(-4.84,-0.07,-1.19) err=0.24 m nose-down=-10 deg force=9.6 N thrust=+0.011 rotor0=0.1 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK match omega=-9.8deg/s slide=0.00 below=1.11/1.00 err=0.36 range=1.85 lateral=1.48 yaw=-17deg passes=0 z_trim=+0.09 est_off_z=+0.04 cam=track age=0.2s kinds={'frames': 757, 'A': 1, 'tag_T': 100, 'P': 351, 'tag_A': 5} qp_slack=0.00 qp_ms=6.1 cam_err=(0.01m,0.2deg,0.2dps)
+t= 87.0 pos=(-5.09,-0.41,-1.16) des=(-5.10,-0.12,-1.08) err=0.29 m nose-down=3 deg force=6.3 N thrust=-0.004 rotor0=1.6 N latch=detached pose=odom gz_miss=0.03
+SPINDOCK match omega=-9.2deg/s slide=0.00 below=1.01/1.00 err=0.33 range=1.74 lateral=1.41 yaw=-14deg passes=0 z_trim=+0.10 est_off_z=+0.00 cam=track age=0.1s kinds={'frames': 770, 'A': 1, 'tag_T': 100, 'P': 364, 'tag_A': 5} qp_slack=0.00 qp_ms=18.5 cam_err=(0.05m,3.4deg,0.7dps)
+t= 89.0 pos=(-5.44,-0.46,-1.12) des=(-5.50,-0.20,-1.11) err=0.27 m nose-down=16 deg force=3.9 N thrust=+0.018 rotor0=1.2 N latch=detached pose=odom gz_miss=0.04
+SPINDOCK match omega=-10.2deg/s slide=0.00 below=0.94/1.00 err=0.25 range=1.72 lateral=1.44 yaw=-9deg passes=0 z_trim=+0.10 est_off_z=-0.04 cam=track age=0.0s kinds={'frames': 786, 'A': 1, 'tag_T': 100, 'P': 380, 'tag_A': 5} qp_slack=0.01 qp_ms=9.5 cam_err=(0.02m,0.3deg,0.2dps)
+SPINDOCK match omega=-10.4deg/s slide=0.00 below=0.95/1.00 err=0.26 range=1.72 lateral=1.43 yaw=-2deg passes=0 z_trim=+0.09 est_off_z=-0.05 cam=track age=0.1s kinds={'frames': 799, 'A': 1, 'tag_T': 100, 'P': 393, 'tag_A': 5} qp_slack=0.01 qp_ms=8.3 cam_err=(0.05m,0.8deg,0.4dps)
+t= 91.0 pos=(-6.01,-0.37,-1.15) des=(-5.94,-0.10,-1.13) err=0.28 m nose-down=-0 deg force=5.3 N thrust=-0.002 rotor0=2.2 N latch=detached pose=odom gz_miss=0.06
+SPINDOCK match omega=-9.5deg/s slide=0.00 below=0.92/1.00 err=0.30 range=1.71 lateral=1.44 yaw=-14deg passes=0 z_trim=+0.08 est_off_z=-0.05 cam=track age=0.0s kinds={'frames': 815, 'A': 1, 'tag_T': 100, 'P': 409, 'tag_A': 5} qp_slack=0.00 qp_ms=8.5 cam_err=(0.04m,2.7deg,0.5dps)
+t= 93.0 pos=(-6.46,-0.27,-1.10) des=(-6.30,-0.03,-1.12) err=0.29 m nose-down=13 deg force=5.7 N thrust=+0.019 rotor0=2.0 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK match omega=-10.0deg/s slide=0.00 below=0.92/1.00 err=0.24 range=1.66 lateral=1.38 yaw=-7deg passes=0 z_trim=+0.07 est_off_z=-0.04 cam=track age=0.1s kinds={'frames': 829, 'A': 1, 'tag_T': 100, 'P': 423, 'tag_A': 5} qp_slack=0.01 qp_ms=10.0 cam_err=(0.04m,1.0deg,0.0dps)
+t= 95.0 pos=(-6.83,0.23,-1.10) des=(-6.55,0.25,-1.14) err=0.28 m nose-down=9 deg force=7.1 N thrust=-0.009 rotor0=3.0 N latch=detached pose=odom gz_miss=0.05
+SPINDOCK match omega=-9.6deg/s slide=0.00 below=0.91/1.00 err=0.36 range=1.71 lateral=1.45 yaw=-14deg passes=0 z_trim=+0.06 est_off_z=-0.05 cam=track age=0.1s kinds={'frames': 843, 'A': 1, 'tag_T': 100, 'P': 437, 'tag_A': 5} qp_slack=0.00 qp_ms=8.4 cam_err=(0.05m,3.1deg,0.4dps)
+t= 97.0 pos=(-6.95,0.56,-1.11) des=(-6.76,0.62,-1.17) err=0.21 m nose-down=10 deg force=2.8 N thrust=+0.015 rotor0=0.3 N latch=detached pose=odom gz_miss=0.09
+SPINDOCK match omega=-10.2deg/s slide=0.00 below=0.90/1.00 err=0.23 range=1.64 lateral=1.37 yaw=-5deg passes=0 z_trim=+0.05 est_off_z=-0.07 cam=track age=0.1s kinds={'frames': 858, 'A': 1, 'tag_T': 100, 'P': 452, 'tag_A': 5} qp_slack=0.01 qp_ms=8.8 cam_err=(0.06m,1.0deg,0.2dps)
+SPINDOCK match omega=-10.3deg/s slide=0.00 below=0.90/1.00 err=0.37 range=1.71 lateral=1.45 yaw=-8deg passes=0 z_trim=+0.04 est_off_z=-0.09 cam=track age=0.2s kinds={'frames': 870, 'A': 1, 'tag_T': 100, 'P': 464, 'tag_A': 5} qp_slack=0.00 qp_ms=9.1 cam_err=(0.06m,0.3deg,0.4dps)
+t= 99.1 pos=(-7.02,1.25,-1.14) des=(-7.01,1.35,-1.21) err=0.13 m nose-down=4 deg force=9.3 N thrust=-0.011 rotor0=2.7 N latch=detached pose=odom gz_miss=0.11
+SPINDOCK match omega=-9.9deg/s slide=0.00 below=0.86/1.00 err=0.35 range=1.72 lateral=1.49 yaw=-17deg passes=0 z_trim=+0.02 est_off_z=-0.11 cam=track age=0.1s kinds={'frames': 887, 'A': 1, 'tag_T': 100, 'P': 481, 'tag_A': 5} qp_slack=0.00 qp_ms=6.3 cam_err=(0.04m,1.9deg,0.2dps)
+t=101.1 pos=(-6.96,1.54,-1.10) des=(-6.72,1.53,-1.28) err=0.30 m nose-down=11 deg force=4.0 N thrust=+0.025 rotor0=1.3 N latch=detached pose=odom gz_miss=0.12
+SPINDOCK match omega=-10.2deg/s slide=0.00 below=0.86/1.00 err=0.26 range=1.65 lateral=1.41 yaw=-2deg passes=0 z_trim=+0.00 est_off_z=-0.13 cam=track age=0.2s kinds={'frames': 900, 'A': 1, 'tag_T': 100, 'P': 494, 'tag_A': 5} qp_slack=0.01 qp_ms=8.1 cam_err=(0.06m,0.4deg,0.2dps)
+t=103.1 pos=(-6.56,1.97,-1.13) des=(-6.44,1.79,-1.28) err=0.26 m nose-down=15 deg force=5.9 N thrust=-0.011 rotor0=2.8 N latch=detached pose=odom gz_miss=0.13
+SPINDOCK match omega=-9.5deg/s slide=0.00 below=0.85/1.00 err=0.35 range=1.67 lateral=1.44 yaw=-12deg passes=0 z_trim=-0.02 est_off_z=-0.13 cam=track age=0.1s kinds={'frames': 916, 'A': 1, 'tag_T': 100, 'P': 510, 'tag_A': 5} qp_slack=0.00 qp_ms=6.3 cam_err=(0.05m,2.9deg,0.4dps)
+t=105.1 pos=(-6.32,2.18,-1.12) des=(-6.13,2.04,-1.29) err=0.29 m nose-down=17 deg force=3.3 N thrust=+0.021 rotor0=1.3 N latch=detached pose=odom gz_miss=0.13
+SPINDOCK match omega=-10.3deg/s slide=0.00 below=0.86/1.00 err=0.23 range=1.63 lateral=1.39 yaw=-6deg passes=0 z_trim=-0.04 est_off_z=-0.13 cam=track age=0.1s kinds={'frames': 931, 'A': 1, 'tag_T': 100, 'P': 525, 'tag_A': 5} qp_slack=0.00 qp_ms=8.5 cam_err=(0.08m,0.4deg,0.3dps)
+SPINDOCK match omega=-10.0deg/s slide=0.00 below=0.92/1.00 err=0.30 range=1.67 lateral=1.39 yaw=-4deg passes=0 z_trim=-0.05 est_off_z=-0.12 cam=track age=0.1s kinds={'frames': 946, 'A': 1, 'tag_T': 100, 'P': 540, 'tag_A': 5} qp_slack=0.00 qp_ms=6.2 cam_err=(0.05m,1.0deg,0.0dps)
+t=107.1 pos=(-5.68,2.31,-1.18) des=(-5.75,2.10,-1.30) err=0.25 m nose-down=11 deg force=6.4 N thrust=-0.014 rotor0=2.8 N latch=detached pose=odom gz_miss=0.12
+SPINDOCK match omega=-10.0deg/s slide=0.00 below=0.90/1.00 err=0.22 range=1.66 lateral=1.40 yaw=-12deg passes=0 z_trim=-0.06 est_off_z=-0.12 cam=track age=0.1s kinds={'frames': 963, 'A': 1, 'tag_T': 100, 'P': 557, 'tag_A': 5} qp_slack=0.00 qp_ms=5.9 cam_err=(0.03m,1.7deg,0.0dps)
+t=109.1 pos=(-5.42,2.27,-1.19) des=(-5.33,2.10,-1.33) err=0.24 m nose-down=15 deg force=3.2 N thrust=+0.021 rotor0=1.0 N latch=detached pose=odom gz_miss=0.14
+SPINDOCK match omega=-10.6deg/s slide=0.00 below=0.95/1.00 err=0.17 range=1.66 lateral=1.35 yaw=+4deg passes=0 z_trim=-0.07 est_off_z=-0.10 cam=track age=0.1s kinds={'frames': 977, 'A': 1, 'tag_T': 100, 'P': 571, 'tag_A': 5} qp_slack=0.00 qp_ms=7.4 cam_err=(0.03m,0.8deg,0.5dps)
+SPINDOCK_MATCHED err=0.18 m yaw=+3 deg omega=-10.7 deg/s -> closing over 0.6 turn
+t=111.2 pos=(-4.86,2.01,-1.20) des=(-4.94,1.84,-1.31) err=0.21 m nose-down=-9 deg force=3.7 N thrust=+0.002 rotor0=-0.0 N latch=detached pose=odom gz_miss=0.12
+SPINDOCK close omega=-10.5deg/s slide=0.01 below=0.95/0.99 err=0.22 range=1.71 lateral=1.42 yaw=-2deg passes=0 z_trim=-0.08 est_off_z=-0.09 cam=track age=0.1s kinds={'frames': 992, 'A': 1, 'tag_T': 100, 'P': 586, 'tag_A': 5} qp_slack=0.00 qp_ms=7.5 cam_err=(0.05m,1.7deg,0.5dps)
+t=113.2 pos=(-4.51,1.73,-1.13) des=(-4.61,1.56,-1.29) err=0.26 m nose-down=-15 deg force=3.0 N thrust=-0.005 rotor0=1.7 N latch=detached pose=odom gz_miss=0.11
+SPINDOCK close omega=-9.6deg/s slide=0.04 below=0.86/0.97 err=0.24 range=1.69 lateral=1.45 yaw=-1deg passes=0 z_trim=-0.08 est_off_z=-0.11 cam=track age=0.1s kinds={'frames': 1008, 'A': 1, 'tag_T': 100, 'P': 602, 'tag_A': 5} qp_slack=0.00 qp_ms=6.9 cam_err=(0.06m,1.7deg,0.4dps)
+SPINDOCK close omega=-9.7deg/s slide=0.10 below=0.77/0.93 err=0.28 range=1.71 lateral=1.53 yaw=+2deg passes=0 z_trim=-0.10 est_off_z=-0.12 cam=track age=0.0s kinds={'frames': 1021, 'A': 1, 'tag_T': 100, 'P': 615, 'tag_A': 5} qp_slack=0.00 qp_ms=8.8 cam_err=(0.07m,2.0deg,0.3dps)
+t=115.2 pos=(-4.27,1.52,-1.03) des=(-4.43,1.28,-1.30) err=0.40 m nose-down=11 deg force=4.5 N thrust=+0.016 rotor0=1.7 N latch=detached pose=odom gz_miss=0.13
+SPINDOCK close omega=-10.4deg/s slide=0.20 below=0.74/0.86 err=0.14 range=1.64 lateral=1.46 yaw=+22deg passes=0 z_trim=-0.12 est_off_z=-0.09 cam=track age=0.1s kinds={'frames': 1037, 'A': 1, 'tag_T': 100, 'P': 631, 'tag_A': 5} qp_slack=0.00 qp_ms=8.3 cam_err=(0.03m,1.3deg,0.3dps)
+t=117.2 pos=(-4.18,1.07,-0.96) des=(-4.33,0.98,-1.23) err=0.32 m nose-down=14 deg force=4.4 N thrust=-0.010 rotor0=2.2 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK close omega=-10.1deg/s slide=0.29 below=0.71/0.80 err=0.14 range=1.71 lateral=1.56 yaw=+15deg passes=0 z_trim=-0.14 est_off_z=-0.07 cam=track age=1.1s kinds={'frames': 1053, 'A': 1, 'tag_T': 100, 'P': 637, 'tag_A': 5} qp_slack=0.00 qp_ms=7.0 cam_err=(0.05m,0.5deg,0.1dps)
+t=119.2 pos=(-4.16,0.78,-0.91) des=(-4.31,0.69,-1.17) err=0.31 m nose-down=6 deg force=3.3 N thrust=+0.016 rotor0=1.0 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK close omega=-10.1deg/s slide=0.40 below=0.68/0.72 err=0.08 range=1.61 lateral=1.46 yaw=+22deg passes=0 z_trim=-0.14 est_off_z=-0.09 cam=track age=2.7s kinds={'frames': 1067, 'A': 1, 'tag_T': 100, 'P': 637, 'tag_A': 5} qp_slack=0.00 qp_ms=11.1 cam_err=(0.10m,0.5deg,0.0dps)
+t=121.2 pos=(-4.33,0.27,-0.86) des=(-4.50,0.33,-1.10) err=0.30 m nose-down=5 deg force=5.0 N thrust=-0.006 rotor0=3.1 N latch=detached pose=odom gz_miss=0.10
+SPINDOCK close omega=-10.1deg/s slide=0.51 below=0.64/0.64 err=0.20 range=1.63 lateral=1.50 yaw=+11deg passes=0 z_trim=-0.15 est_off_z=-0.07 cam=track age=4.4s kinds={'frames': 1079, 'A': 1, 'tag_T': 100, 'P': 637, 'tag_A': 5} qp_slack=0.00 qp_ms=7.9 cam_err=(0.08m,0.5deg,0.1dps)
+SPINDOCK close omega=-10.1deg/s slide=0.62 below=0.58/0.56 err=0.35 range=1.57 lateral=1.46 yaw=-17deg passes=0 z_trim=-0.15 est_off_z=-0.06 cam=track age=6.0s kinds={'frames': 1092, 'A': 1, 'tag_T': 100, 'P': 637, 'tag_A': 5} qp_slack=0.06 qp_ms=7.9 cam_err=(0.08m,0.7deg,0.2dps)
+t=123.3 pos=(-4.61,-0.09,-0.78) des=(-4.81,0.07,-1.05) err=0.37 m nose-down=6 deg force=7.0 N thrust=+0.004 rotor0=1.7 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK close omega=-10.1deg/s slide=0.73 below=0.53/0.49 err=0.47 range=1.35 lateral=1.25 yaw=-32deg passes=0 z_trim=-0.14 est_off_z=-0.04 cam=track age=7.6s kinds={'frames': 1108, 'A': 1, 'tag_T': 100, 'P': 637, 'tag_A': 5} qp_slack=0.14 qp_ms=9.4 cam_err=(0.10m,0.8deg,0.1dps)
+t=125.3 pos=(-5.12,-0.13,-0.69) des=(-5.20,0.11,-0.91) err=0.33 m nose-down=1 deg force=9.6 N thrust=+0.001 rotor0=1.0 N latch=detached pose=odom gz_miss=0.09
+SPINDOCK close omega=-10.1deg/s slide=0.83 below=0.46/0.42 err=0.53 range=1.18 lateral=1.09 yaw=-36deg passes=0 z_trim=-0.14 est_off_z=-0.04 cam=track age=9.2s kinds={'frames': 1123, 'A': 1, 'tag_T': 100, 'P': 637, 'tag_A': 5} qp_slack=0.00 qp_ms=5.8 cam_err=(0.12m,0.9deg,0.0dps)
+t=127.3 pos=(-5.33,-0.09,-0.57) des=(-5.43,0.19,-0.70) err=0.33 m nose-down=-15 deg force=7.7 N thrust=+0.011 rotor0=0.0 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK close omega=-10.1deg/s slide=0.91 below=0.35/0.37 err=0.39 range=1.04 lateral=0.98 yaw=-34deg passes=0 z_trim=-0.13 est_off_z=-0.01 cam=track age=10.9s kinds={'frames': 1136, 'A': 1, 'tag_T': 100, 'P': 637, 'tag_A': 5} qp_slack=0.00 qp_ms=6.6 cam_err=(0.10m,1.0deg,0.1dps)
+t=129.3 pos=(-5.40,0.25,-0.39) des=(-5.38,0.55,-0.62) err=0.38 m nose-down=8 deg force=1.8 N thrust=+0.004 rotor0=1.8 N latch=detached pose=odom gz_miss=0.11
+SPINDOCK close omega=-10.0deg/s slide=0.96 below=0.22/0.33 err=0.32 range=0.68 lateral=0.64 yaw=-18deg passes=0 z_trim=-0.14 est_off_z=-0.01 cam=track age=0.4s kinds={'frames': 1152, 'A': 1, 'tag_T': 108, 'P': 637, 'tag_A': 5} qp_slack=0.00 qp_ms=7.3 cam_err=(0.03m,0.2deg,0.1dps)
+SPINDOCK_WELD gate range=0.54 lateral=0.50 yaw=-16 deg tilt=22 deg
+SPINDOCK_ATTACH try=1 truth_weld=True range=0.45 lateral=0.41 yaw=-16deg tilt=22deg omega=-9.8deg/s
+SPINDOCK close omega=-9.7deg/s slide=0.99 below=0.17/0.30 err=0.24 range=0.32 lateral=0.27 yaw=-14deg passes=0 z_trim=-0.16 est_off_z=-0.01 cam=track age=0.1s kinds={'frames': 1167, 'A': 1, 'tag_T': 118, 'P': 637, 'tag_A': 5} qp_slack=0.00 qp_ms=6.5 cam_err=(0.03m,0.7deg,0.2dps)
+t=131.3 pos=(-5.69,0.70,-0.31) des=(-5.54,0.89,-0.60) err=0.37 m nose-down=18 deg force=4.5 N thrust=+0.005 rotor0=2.1 N latch=detached pose=odom gz_miss=0.03
+SPINDOCK_LANDED after 1 ATTACH, 0.57 boat turns since the spin was matched
+DONE thrust_elapsed=131.4s (sim)
+wrote /tmp/coral_spin_dock_ctrl_log.txt n=3210
+TRAJ_LOG closed /root/log/udrone_runs/20261205_221555_spin_dock_1485181
+SPIN_DOCK_BEHAVIOUR PASS latched under spinning otter_k

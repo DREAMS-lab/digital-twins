@@ -1,0 +1,29 @@
+# Interstellar mission: the moonfall-dreams chaser docks to the spinning
+# station in low lunar orbit, on its up camera. One vehicle, one lane; the
+# station's spin is part of the skill. Step `skill` names are keys of
+# ../skills.yaml.
+
+id: interstellar_mission
+version: 1
+world: lunar-orbit
+models: {station: moonfall_station_0, chaser: moonfall_dreams_1, gz_world: lunar_orbit}
+
+sentence: >-
+  reset the twin, spin the station at 10 deg/s, and have moonfall approach from
+  10 m on the V-bar on its forward camera, then match the spin and dock to the
+  belly port on its up camera
+
+lanes:
+  moonfall:
+    - skill: interstellar_mission
+      args: {spin_dps: 10.0, guidance: vision, approach: true}
+      terminal: docked
+      timeout_s: 800.0
+
+variants:
+  clockwise: {moonfall: [interstellar_mission]}
+  truth: {moonfall: [interstellar_mission]}
+  from_hold: {moonfall: [interstellar_mission]}
+
+constraints:
+  - spin_within_flown_envelope

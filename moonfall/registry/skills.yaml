@@ -1,0 +1,80 @@
+# moonfall skill registry: the vocabulary of the lunar-orbit twin
+# (digital-twin-moonfall), callsign moonfall = the chaser moonfall-dreams.
+#
+# Read by behaviours/moonfall_skills.py (the supervisor's instruction parser:
+# `phrases` are regexes on the lower-cased instruction, skills tried in file
+# order, so the start-anchored abort wins over "abort the interstellar mission"
+# and the mission wins over a reset inside its own sentence; params give
+# defaults and bounds) and, as a copy, by dreams_mcp's operations
+# agent (team brief, team_manifest). A param with `bounds` outside which the
+# skill is refused carries the envelope that has actually been flown.
+
+catalog: moonfall
+version: 1
+
+skills:
+  abort:
+    vehicle: moonfall
+    title: abort
+    aliases: [stop, cancel, halt, rtl, land, hold]
+    language: [abort]
+    phrases: ['^\W*(please\s+)?(abort|stop|halt|cancel|kill|hold|return home|rtl|land)\b']
+    note: >-
+      Stops a running mission: the dock run is killed, PX4 gets no more offboard
+      setpoints and the nozzles go quiet; craft drift on Clohessy-Wiltshire
+      dynamics. A latched chaser stays latched. There is no home in orbit, so
+      rtl, land and hold mean abort.
+    params: {}
+
+  interstellar_mission:
+    vehicle: moonfall
+    title: interstellar_mission
+    aliases: [interstellar mission, interstellar docking, spin dock, dock with the spinning station]
+    language: [interstellar_mission]
+    phrases:
+      - '\binterstellar\b'
+      - '\bspin[- ]?dock'
+      - '\bdock(ing)?\b.*\b(station|spin)'
+      - '\bspin\b.*\bdock'
+      - '^(please )?(execute |run |do |start |fly )?(a |the )?dock(ing)?\b'
+    note: >-
+      The chaser docks to the spinning station's belly port: the twin is reset
+      with the chaser 10 m behind the station on the V-bar; the station spins up
+      about the docking axis; the chaser approaches on its forward camera's
+      sightings of side tag 13 (once per spin turn), hands over to the up camera
+      under the station, holds 1.5 m below the port, matches the spin, closes
+      along the axis, and latches inside 10 cm / 30 deg. About 3 min after the
+      40 s reset (about 100 s from the hold, approach false).
+    stages: [reset, arm, seek, approach, handover, transfer, hold, match, close, latch, docked]
+    params:
+      spin_dps:
+        default: 10.0
+        unit: deg/s
+        bounds: [-15.0, 15.0]
+        min_abs: 5.0
+        note: >-
+          station spin, 5 to 15 deg/s either way (the flown envelope; refused outside it);
+          + = counter-clockwise about world +Z (radial), - = clockwise
+      guidance:
+        default: vision
+        choices: [vision, truth]
+        note: >-
+          vision = forward camera on side tag 13 for the approach, up camera on the
+          belly tags 10/11/12 (and 13) from the hand-over; truth = Gazebo poses
+      approach:
+        default: true
+        choices: [true, false]
+        note: >-
+          true = start 10 m out on the V-bar and fly in; false ("from the hold",
+          "skip the approach") = start on the docking axis 1.5 m below the port
+
+  reset:
+    vehicle: moonfall
+    title: reset
+    aliases: [reset the simulation, restart the twin]
+    language: [reset]
+    phrases: ['\b(reset|restart|respawn)\b']
+    note: >-
+      Restarts Gazebo and both PX4s: station at the origin, chaser 10 m behind
+      it on the V-bar at the hold depth, unlatched. About 40 s.
+    params: {}

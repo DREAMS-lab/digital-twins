@@ -1,0 +1,67 @@
+HUD interstellar dock on /xudrone/hud/image (camera front)
+[INFO] [1796501968.926006932] [udrone_helix_controller]: helix: model=xudrone_1 px4 instance=1 R=0.1 w=0.1 vx=0.2 z0=-1.0 pitch≈12.57 m/rev dur=330.0 s (sim time)
+[INFO] [1796501968.926862527] [udrone_helix_controller]: spin dock: circle r=1.2 m, match 1 m below the nest, pass 0.3 m below, slide over 0.6 turn, budget=300s
+POSE_OK xudrone_1 xyz=(7.12,-0.02,-1.96)
+BATON_REQUEST from pid 1423088
+THRUST_ON t=0.2 BATON_TAKEN anchor=(7.13,-0.02) yaw=1.28 helix R=0.1 w=0.1
+TRAJ_LOG /root/log/udrone_runs/20261205_201929_spin_dock_1423420
+SPINDOCK approach omega=+0.0deg/s slide=0.00 below=1.82/1.00 err=7.18 range=7.35 lateral=7.13 yaw=+69deg passes=0 z_trim=+0.00 est_off_z=+0.00
+t=  0.0 pos=(0.00,0.00,-1.96) des=(-0.44,0.89,-1.84) err=1.00 m nose-down=5 deg force=21.2 N thrust=-0.040 rotor0=-7.0 N latch=None pose=odom gz_miss=0.01
+SPINDOCK approach omega=-5.0deg/s slide=0.00 below=1.79/1.00 err=7.88 range=7.20 lateral=6.98 yaw=+131deg passes=0 z_trim=+0.00 est_off_z=+0.01
+t=  2.0 pos=(-0.05,0.19,-1.92) des=(-0.23,1.17,-1.82) err=1.00 m nose-down=11 deg force=4.6 N thrust=+0.029 rotor0=5.2 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK approach omega=+10.5deg/s slide=0.00 below=1.87/1.00 err=5.65 range=6.48 lateral=6.21 yaw=+146deg passes=0 z_trim=+0.00 est_off_z=+0.01
+t=  4.0 pos=(-0.01,1.11,-2.00) des=(-0.50,1.97,-1.84) err=1.00 m nose-down=2 deg force=2.3 N thrust=+0.016 rotor0=2.8 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK approach omega=+9.0deg/s slide=0.00 below=1.88/1.00 err=4.61 range=5.66 lateral=5.34 yaw=+125deg passes=0 z_trim=+0.00 est_off_z=+0.03
+t=  6.0 pos=(-0.22,2.12,-1.95) des=(-0.72,2.95,-1.75) err=1.00 m nose-down=0 deg force=2.1 N thrust=+0.014 rotor0=-0.0 N latch=detached pose=odom gz_miss=0.05
+SPINDOCK approach omega=+9.5deg/s slide=0.00 below=1.84/1.00 err=3.61 range=4.85 lateral=4.49 yaw=+114deg passes=0 z_trim=+0.00 est_off_z=+0.05
+t=  8.0 pos=(-0.59,3.07,-1.92) des=(-1.07,3.91,-1.66) err=1.00 m nose-down=-10 deg force=1.5 N thrust=+0.010 rotor0=-1.3 N latch=detached pose=odom gz_miss=0.04
+SPINDOCK approach omega=+9.3deg/s slide=0.00 below=1.74/1.00 err=2.63 range=4.03 lateral=3.64 yaw=+98deg passes=0 z_trim=+0.00 est_off_z=-0.02
+t= 10.0 pos=(-1.09,4.05,-1.74) des=(-1.43,4.94,-1.43) err=1.00 m nose-down=-21 deg force=1.5 N thrust=+0.011 rotor0=-1.0 N latch=detached pose=odom gz_miss=0.04
+SPINDOCK approach omega=+9.4deg/s slide=0.00 below=1.50/1.00 err=1.60 range=3.11 lateral=2.72 yaw=+65deg passes=0 z_trim=+0.00 est_off_z=-0.04
+SPINDOCK_MATCH circle r=1.20 below=1.00 side=starboard omega=+9.5 deg/s crab=17 deg
+SPINDOCK match omega=+9.5deg/s slide=0.00 below=1.20/1.00 err=0.79 range=2.22 lateral=1.87 yaw=+20deg passes=0 z_trim=+0.00 est_off_z=-0.04
+t= 12.0 pos=(-1.33,5.08,-1.36) des=(-1.29,5.83,-1.17) err=0.77 m nose-down=-6 deg force=4.5 N thrust=+0.013 rotor0=1.9 N latch=detached pose=odom gz_miss=0.06
+SPINDOCK match omega=+9.5deg/s slide=0.00 below=1.00/1.00 err=0.28 range=1.60 lateral=1.25 yaw=-11deg passes=0 z_trim=+0.02 est_off_z=-0.05
+t= 14.0 pos=(-1.17,5.99,-1.18) des=(-1.00,6.11,-1.19) err=0.21 m nose-down=15 deg force=3.4 N thrust=-0.004 rotor0=0.5 N latch=detached pose=odom gz_miss=0.09
+SPINDOCK match omega=+9.4deg/s slide=0.00 below=0.93/1.00 err=0.19 range=1.39 lateral=1.04 yaw=-18deg passes=0 z_trim=+0.01 est_off_z=-0.04
+t= 16.1 pos=(-1.05,6.45,-1.09) des=(-0.87,6.43,-1.17) err=0.20 m nose-down=28 deg force=3.0 N thrust=+0.003 rotor0=1.7 N latch=detached pose=odom gz_miss=0.03
+SPINDOCK match omega=+9.5deg/s slide=0.00 below=0.92/1.00 err=0.18 range=1.39 lateral=1.04 yaw=-17deg passes=0 z_trim=-0.00 est_off_z=-0.04
+t= 18.1 pos=(-0.90,6.81,-1.15) des=(-0.78,6.82,-1.21) err=0.13 m nose-down=17 deg force=1.6 N thrust=+0.009 rotor0=0.0 N latch=detached pose=odom gz_miss=0.07
+SPINDOCK match omega=+9.6deg/s slide=0.00 below=0.95/1.00 err=0.11 range=1.46 lateral=1.10 yaw=-12deg passes=0 z_trim=-0.01 est_off_z=-0.06
+SPINDOCK match omega=+9.5deg/s slide=0.00 below=0.97/1.00 err=0.06 range=1.53 lateral=1.18 yaw=-9deg passes=0 z_trim=-0.01 est_off_z=-0.08
+t= 20.2 pos=(-0.94,7.24,-1.19) des=(-0.90,7.21,-1.24) err=0.07 m nose-down=4 deg force=0.2 N thrust=+0.001 rotor0=-0.0 N latch=detached pose=odom gz_miss=0.09
+SPINDOCK match omega=+9.6deg/s slide=0.00 below=0.96/1.00 err=0.10 range=1.59 lateral=1.27 yaw=-5deg passes=0 z_trim=-0.02 est_off_z=-0.07
+t= 22.2 pos=(-1.08,7.64,-1.18) des=(-1.10,7.53,-1.24) err=0.13 m nose-down=21 deg force=1.4 N thrust=+0.005 rotor0=0.0 N latch=detached pose=odom gz_miss=0.10
+SPINDOCK match omega=+9.5deg/s slide=0.00 below=0.96/1.00 err=0.14 range=1.64 lateral=1.33 yaw=+1deg passes=0 z_trim=-0.02 est_off_z=-0.08
+SPINDOCK_MATCHED err=0.14 m yaw=+1 deg omega=+9.5 deg/s -> closing over 0.6 turn
+t= 24.2 pos=(-1.37,7.98,-1.17) des=(-1.41,7.83,-1.23) err=0.16 m nose-down=18 deg force=2.1 N thrust=+0.004 rotor0=1.1 N latch=detached pose=odom gz_miss=0.07
+SPINDOCK close omega=+9.5deg/s slide=0.01 below=0.98/0.99 err=0.15 range=1.68 lateral=1.36 yaw=-2deg passes=0 z_trim=-0.03 est_off_z=-0.06
+t= 26.2 pos=(-1.76,8.18,-1.17) des=(-1.76,8.04,-1.16) err=0.14 m nose-down=16 deg force=1.9 N thrust=+0.006 rotor0=0.0 N latch=detached pose=odom gz_miss=0.03
+SPINDOCK close omega=+9.6deg/s slide=0.05 below=1.00/0.97 err=0.15 range=1.72 lateral=1.40 yaw=-7deg passes=0 z_trim=-0.03 est_off_z=-0.02
+SPINDOCK close omega=+9.5deg/s slide=0.11 below=1.01/0.93 err=0.15 range=1.77 lateral=1.45 yaw=-11deg passes=0 z_trim=-0.02 est_off_z=-0.05
+t= 28.2 pos=(-2.21,8.28,-1.21) des=(-2.16,8.17,-1.14) err=0.14 m nose-down=-10 deg force=2.3 N thrust=+0.001 rotor0=-1.6 N latch=detached pose=odom gz_miss=0.07
+SPINDOCK close omega=+9.7deg/s slide=0.19 below=0.94/0.87 err=0.15 range=1.80 lateral=1.53 yaw=-15deg passes=0 z_trim=-0.01 est_off_z=-0.08
+t= 30.2 pos=(-2.66,8.24,-1.12) des=(-2.55,8.15,-1.07) err=0.15 m nose-down=-16 deg force=2.5 N thrust=+0.002 rotor0=-2.3 N latch=detached pose=odom gz_miss=0.08
+SPINDOCK close omega=+9.8deg/s slide=0.29 below=0.82/0.80 err=0.15 range=1.80 lateral=1.61 yaw=-15deg passes=0 z_trim=+0.00 est_off_z=-0.10
+t= 32.2 pos=(-2.97,8.10,-1.00) des=(-2.82,8.05,-1.02) err=0.16 m nose-down=-15 deg force=2.5 N thrust=+0.000 rotor0=-0.6 N latch=detached pose=odom gz_miss=0.13
+SPINDOCK close omega=+9.7deg/s slide=0.39 below=0.67/0.73 err=0.18 range=1.78 lateral=1.65 yaw=-10deg passes=0 z_trim=-0.00 est_off_z=-0.12
+t= 34.3 pos=(-3.26,7.88,-0.82) des=(-3.07,7.86,-0.92) err=0.22 m nose-down=9 deg force=3.6 N thrust=+0.006 rotor0=-0.8 N latch=detached pose=odom gz_miss=0.12
+SPINDOCK close omega=+9.9deg/s slide=0.51 below=0.55/0.64 err=0.22 range=1.74 lateral=1.66 yaw=+1deg passes=0 z_trim=-0.01 est_off_z=-0.12
+SPINDOCK close omega=+10.1deg/s slide=0.62 below=0.49/0.57 err=0.24 range=1.63 lateral=1.55 yaw=+15deg passes=0 z_trim=-0.02 est_off_z=-0.13
+t= 36.3 pos=(-3.37,7.57,-0.75) des=(-3.17,7.66,-0.85) err=0.25 m nose-down=4 deg force=4.0 N thrust=+0.007 rotor0=-1.6 N latch=detached pose=odom gz_miss=0.13
+SPINDOCK close omega=+10.2deg/s slide=0.73 below=0.43/0.49 err=0.27 range=1.41 lateral=1.34 yaw=+25deg passes=0 z_trim=-0.03 est_off_z=-0.10
+t= 38.3 pos=(-3.23,7.13,-0.64) des=(-3.10,7.36,-0.75) err=0.28 m nose-down=5 deg force=4.7 N thrust=+0.003 rotor0=-0.0 N latch=detached pose=odom gz_miss=0.10
+SPINDOCK close omega=+10.2deg/s slide=0.82 below=0.36/0.42 err=0.27 range=1.16 lateral=1.10 yaw=+29deg passes=0 z_trim=-0.04 est_off_z=-0.09
+t= 40.3 pos=(-2.95,6.86,-0.58) des=(-2.91,7.11,-0.67) err=0.27 m nose-down=14 deg force=3.9 N thrust=+0.004 rotor0=0.9 N latch=detached pose=odom gz_miss=0.10
+SPINDOCK close omega=+10.4deg/s slide=0.90 below=0.33/0.37 err=0.23 range=0.86 lateral=0.80 yaw=+26deg passes=0 z_trim=-0.05 est_off_z=-0.08
+t= 42.3 pos=(-2.55,6.72,-0.52) des=(-2.57,6.91,-0.58) err=0.20 m nose-down=17 deg force=2.8 N thrust=+0.003 rotor0=1.0 N latch=detached pose=odom gz_miss=0.06
+SPINDOCK close omega=+10.3deg/s slide=0.96 below=0.32/0.33 err=0.18 range=0.59 lateral=0.50 yaw=+19deg passes=0 z_trim=-0.05 est_off_z=-0.05
+SPINDOCK_WELD gate range=0.54 lateral=0.44 yaw=+17 deg tilt=24 deg
+SPINDOCK_ATTACH try=1 range=0.42 lateral=0.27 yaw=+12deg tilt=22deg omega=+10.3deg/s
+SPINDOCK close omega=+10.3deg/s slide=0.99 below=0.33/0.30 err=0.12 range=0.39 lateral=0.21 yaw=+10deg passes=0 z_trim=-0.05 est_off_z=-0.02
+t= 44.3 pos=(-2.11,6.71,-0.48) des=(-2.14,6.82,-0.50) err=0.11 m nose-down=20 deg force=2.0 N thrust=+0.003 rotor0=1.4 N latch=detached pose=odom gz_miss=0.03
+SPINDOCK_LANDED after 1 ATTACH, 0.59 boat turns since the spin was matched
+DONE thrust_elapsed=44.6s (sim)
+wrote /tmp/coral_spin_dock_ctrl_log.txt n=1107
+TRAJ_LOG closed /root/log/udrone_runs/20261205_201929_spin_dock_1423420
+SPIN_DOCK_BEHAVIOUR PASS latched under spinning otter_k

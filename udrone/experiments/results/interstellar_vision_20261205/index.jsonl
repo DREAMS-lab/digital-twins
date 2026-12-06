@@ -1,0 +1,10 @@
+{"id": "episode-00", "episode": 0, "result": "complete", "chain_complete": true, "latched": true, "boat_turns": 3.097, "mission_s": 147.0, "duration_s": 160.37}
+{"id": "episode-01", "episode": 1, "result": "incomplete", "chain_complete": false, "latched": false, "boat_turns": 2.837, "mission_s": 140.0, "duration_s": 145.29}
+{"id": "episode-02", "episode": 2, "result": "ic_timeout", "chain_complete": null, "latched": null, "boat_turns": null, "mission_s": null, "duration_s": 182.09}
+{"id": "episode-03", "episode": 3, "result": "ic_timeout", "chain_complete": null, "latched": null, "boat_turns": null, "mission_s": null, "duration_s": 182.18}
+{"id": "episode-04", "episode": 4, "result": "complete", "chain_complete": true, "latched": true, "boat_turns": 2.096, "mission_s": 97.3, "duration_s": 110.58}
+{"id": "episode-05", "episode": 5, "result": "complete", "chain_complete": true, "latched": true, "boat_turns": -3.9, "mission_s": 177.4, "duration_s": 190.77}
+{"id": "episode-06", "episode": 6, "result": "complete", "chain_complete": true, "latched": true, "boat_turns": 1.39, "mission_s": 75.6, "duration_s": 88.98}
+{"id": "episode-07", "episode": 7, "result": "complete", "chain_complete": true, "latched": true, "boat_turns": -1.349, "mission_s": 75.6, "duration_s": 88.98}
+{"id": "episode-08", "episode": 8, "result": "complete", "chain_complete": true, "latched": true, "boat_turns": -4.612, "mission_s": 225.3, "duration_s": 238.58}
+{"id": "episode-09", "episode": 9, "result": "complete", "chain_complete": true, "latched": true, "boat_turns": 1.366, "mission_s": 75.9, "duration_s": 89.28}

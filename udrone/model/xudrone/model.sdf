@@ -315,7 +315,7 @@
       <sensor name="up_camera" type="camera">
         <pose>0 0 0 0 0 0</pose>
         <camera>
-          <horizontal_fov>1.2</horizontal_fov>
+          <horizontal_fov>2.0</horizontal_fov>
           <image>
             <width>640</width>
             <height>480</height>

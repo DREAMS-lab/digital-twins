@@ -1,0 +1,2 @@
+{"wall": 1796508951.719, "kind": "start", "skill": "hold", "pid": 1484925, "model": "xudrone_1", "how": "BATON_TAKEN", "anchor": [-6.859, -0.2868, -3.0661], "power": 1.0}
+{"wall": 1796508954.064, "kind": "odom_reject", "t": 1.916, "dist": 0.5023, "rejects": 1}

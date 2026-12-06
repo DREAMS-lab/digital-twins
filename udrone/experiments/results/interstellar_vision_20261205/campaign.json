@@ -1,0 +1,29 @@
+{
+  "sentence": "otter_k spin in place at 10 deg/s and xudrone undock, swim 7 m ahead and down to 1.8 m, match the spin under otter_k, and dock while losing depth slowly",
+  "plan": {
+    "otter_k": [
+      "spin after 2 xudrone steps, hold 8 s after the xudrone lane ends"
+    ],
+    "xudrone": [
+      "dock action=detach",
+      "swim along_heading_m=7.0 relative_to=heading depth_m=1.8",
+      "spin_dock"
+    ]
+  },
+  "registry": {
+    "skills_sha256": "70de98cf49c9f904c77308e5c7d430f394ee570c285ef16ed3c98cbbbc76f0f9",
+    "theta_space_sha256": "050ddd4e5276ba0af7e91a50b92e2da885d0de2088c22a1553e79732c5a9d7fc",
+    "incumbent_version": 2,
+    "incumbent_theta_sha256": "b684c7580eaf52152e5e93302bd03f0ba7c378c026e599ba1252dc5992d49e27",
+    "mission_id": "interstellar_docking",
+    "mission_sha256": "8586b2c771c1da80de20577d1ed6c30130169ec221d9d454a0a77a80977e583f"
+  },
+  "spin": {
+    "yaw_rate_dps": 10.0,
+    "direction": "ccw",
+    "turns": 40.0
+  },
+  "world": "kiwanis_lake",
+  "boat_model": "heron_0",
+  "auv_model": "xudrone_1"
+}

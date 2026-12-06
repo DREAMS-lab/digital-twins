@@ -1,0 +1,44 @@
+# Interstellar docking: otter_k turns in place while xudrone matches the turn
+# under it, rises, and latches into the nest with both still rotating.
+#
+# Read by experiments/mission_interstellar_docking.py (episode driver).
+# `sentence` must equal dreams_llm_ros2 CANONICAL_INTERSTELLAR_DOCKING, and the
+# lanes and constraints must match INTERSTELLAR_DOCKING_STEPS and
+# spin_dock_rules there (the plan the robot LLM is told to give for "do the
+# interstellar docking mission"); test_coral_registry.py checks both. Step
+# `skill` names are keys of ../skills.yaml.
+
+id: interstellar_docking
+version: 1
+world: kiwanis-lake
+models: {boat: heron_0, auv: xudrone_1, gz_world: kiwanis_lake}
+
+sentence: >-
+  otter_k spin in place at 10 deg/s and xudrone undock, swim 7 m ahead and
+  down to 1.8 m, match the spin under otter_k, and dock while losing depth
+  slowly
+
+lanes:
+  otter_k:
+    - skill: spin
+      args: {yaw_rate_dps: 10.0, direction: ccw}
+      turns_budget: 40.0         # episode driver only; held when the AUV lane ends
+      start_after: {vehicle: xudrone, steps: 2}   # the hull must be clear of the pontoons first
+      stop_when: xudrone_done
+      spin_down_after_s: 8.0     # latched pair keeps turning this long (wall), then hold
+  xudrone:
+    - {skill: dock, args: {action: detach}, terminal: dock_done, timeout_s: 45.0}
+    # Out ahead of the pontoons and down, before the boat starts to turn.
+    - {skill: swim, args: {along_heading_m: 7.0, relative_to: heading, depth_m: 1.8},
+       terminal: swim_done, timeout_s: 150.0}
+    # Wall-clock. run_spin_dock's own budget is 300 sim-s; the sim runs at ~0.7x.
+    - {skill: spin_dock, terminal: spin_dock_done, timeout_s: 520.0}
+
+constraints:
+  - after_step
+  - stop_spin_on_auv_done
+  - parallel_across_vehicles
+  - home_with_otter_k
+
+# Episode order: lower tuple is better.
+ranking: [unsafe, stages_complete, latched, passes_missed, mission_s]

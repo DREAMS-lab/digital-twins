@@ -1,0 +1,185 @@
+%=====================================================================
+\FloatBarrier
+\section{Approach on a side tag}
+\label{sec:approach}
+
+The runs of Section~\ref{sec:results} start the chaser at the hold point, already on the
+docking axis and 1.5\,m under the port. A real rendezvous ends somewhere behind the target. In the lab's
+Kiwanis world, a surface vessel closes on a moored boat by locking onto a tag and
+advancing only while it keeps seeing it. Here we add the same kind of approach in
+front of the axial dock. The chaser starts 10\,m behind the station on the V-bar,
+$\vec p_c(0) = (-10, 0, -1.5)$\,m in $\mathcal W$. It knows the station's position only to
+1--2\,m and has to find it with a camera.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/approach_geometry.pdf}
+\caption{Approach geometry, side view in the LVLH frame. The chaser flies the dashed line
+from 10\,m behind to the hold point under the port. Station side tag~13 faces back and
+35$^\circ$ down (arrow: its normal); it faces the chaser for part of each spin turn. The
+forward camera's vertical field (blue, drawn from $X=-5$\,m) covers the station out to
+47$^\circ$ elevation; the up camera's (green, from the hold) gives a usable multi-tag fix
+above about 58$^\circ$. Between them (orange) the chaser coasts.}
+\label{fig:appgeom}
+\end{figure}
+
+\subsection{What the chaser sees}
+\label{sec:appsee}
+
+The belly tags 10--12 face straight down, so the up camera cannot see them from 10\,m
+behind. We add one 0.25\,m tag (36h11, id 13) on a white board on the station's side, at
+$(-0.26, 0, 0.03)$\,m in $\mathcal S$. It is pitched so its normal points back and
+35$^\circ$ below the horizontal, at the approach line (Fig.~\ref{fig:appgeom}). Because
+the station spins, the tag faces the chaser only for part of each turn. The chaser gets a
+forward camera at $(0.09, 0, 0.03)$\,m in $\mathcal B$, pitched 25$^\circ$ up, with
+the same 640$\times$480 sensor at 15\,Hz and $\text{hfov}=1.0$\,rad, so $f = 585$\,px. Its
+vertical half-field is $\arctan(240/f) = 22.3^\circ$. It sees the station from
+$2.7^\circ$ to $47.3^\circ$ of elevation, which means from the start out to
+$\rho = 1.5/\tan 47^\circ = 1.4$\,m of horizontal distance to the hold.
+
+Fixes from the side tag go through the same pose-from-tags solver, with the camera's
+extrinsics as a parameter. A single tag seen face-on has a two-fold pose ambiguity
+(IPPE returns two solutions). We pick the one whose implied station axis is closer to the
+vertical predicted from PX4's attitude, plus five times its reprojection error. At 10\,m
+the tag is 13\,px wide and still decodes. Over all approach runs, the fix's position error
+was a median 4.6\% of range at 7--11\,m, 2.9\% at 4--7\,m and 1.5\% at 1.5--4\,m
+(Fig.~\ref{fig:appruns}, right). The error grows faster than linearly in range, as the
+range term \eqref{eq:erange} predicts for a single small tag.
+
+\subsection{Seeking, locking and gating}
+\label{sec:appest}
+
+The filter of Section~\ref{sec:est} starts from the prior, $\hat{\vec r}(0) = \vec r(0) +
+\vec\delta$, where $\|\vec\delta\|$ is drawn uniformly from 1--2\,m. The chaser does not
+trust a single sighting. As in the Kiwanis rendezvous, the filter \emph{locks} only after
+three fixes inside one second, and the first lock re-initialises it on the measurement.
+Once locked, a fix is rejected if
+\begin{equation}
+\|\vec r^m - \hat{\vec r}^-\| > 0.5\,\text{m} + 0.1\,\|\hat{\vec r}^-\|,
+\label{eq:appgate}
+\end{equation}
+which passes the side tag's 5\% range error at 10\,m with margin. Sixteen rejections in
+a row unlock the filter, and the next three-fix lock re-anchors it. This happened in
+three of the eight runs, mid-approach, and each one recovered.
+
+Two changes to the filter matter only on the approach. The station's velocity
+$\hat{\vec v}_s$ is learned only from up-camera fixes, and is capped at 0.05\,m/s. In the first
+vision trial, 10\,m out, the noisy side-tag fixes taught the filter the chaser's own
+velocity as the station's. The estimate then froze while the chaser drifted in. Between
+sightings, the filter coasts on PX4's velocity, as in Section~\ref{sec:est}.
+
+\subsection{Guidance along the line}
+\label{sec:appguid}
+
+The approach is flown with a carrot on a horizontal line through the hold point. Let
+$\hat{\vec r}_h$ be the horizontal part of the estimated station position at lock,
+$\rho_0 = \|\hat{\vec r}_h\|$ and $\hat{\vec u} = \hat{\vec r}_h/\rho_0$. The position
+reference is $\rho\,\hat{\vec u}$ short of the hold point, with $\rho$ decreasing:
+\begin{equation}
+\vec e_p = \hat{\vec r} + \vec a - \rho\,\hat{\vec u},\qquad
+\dot\rho = -v_a\,s(t),\qquad
+\vec e_v = \dot{\hat{\vec r}} + v_a\,s(t)\,\hat{\vec u},
+\label{eq:appcarrot}
+\end{equation}
+where $\vec a$ is the hold offset under the port, $v_a = 0.25$\,m/s, and $\vec e_p$ is clipped
+to 0.3\,m before the PD law \eqref{eq:fpd}. The chaser's yaw is held at the line's
+heading, $\operatorname{atan2}(\hat u_y,\hat u_x)$, with zero rate. The schedule $s(t)$
+encodes the stages:
+\begin{itemize}
+\item \textbf{seek}: $s=1$ toward a stand-off of 6\,m on the prior. There the chaser waits 1.25
+  spin turns for a lock, then tries 4.5\,m, then 3.5\,m, and ends as \code{no\_tags}. A lock
+  re-anchors the line on the measured station ($\rho_0$, $\hat{\vec u}$) and starts the approach.
+  In all runs the tag locked within 3\,s, before the first stand-off.
+\item \textbf{approach}: $s=1$ while the last fix is less than 1\,s old, else $s=0$, down to
+  $\rho = 1.79$\,m (40$^\circ$ elevation). No fix for 90\,s ends the run as \code{lost}.
+\item \textbf{handover}: $s=\tfrac12$ while the last fix is less than 8\,s old. This carries
+  the chaser across the 47--58$^\circ$ band that neither camera covers. It ends when the up camera
+  locks (three fixes in 1\,s), or as \code{no\_handover} after 40\,s.
+\item \textbf{transfer}: $s=\tfrac12$ while the up camera is fresh, down to $\rho=0$. With
+  $\|\vec e_p\| < 0.1$\,m the chaser is at the hold point and the axial dock of
+  Section~\ref{sec:guid} takes over, starting the spin match from the approach heading.
+\end{itemize}
+On truth the freshness tests always pass, so $s$ is 1, then $\tfrac12$, without pauses.
+
+\paragraph{Why the approach advances in steps.} Under the freshness rule the carrot moves
+only while the tag faces the chaser. Measured from the logs, the chaser advanced during
+40--44\% of the approach stage in every vision run, at $+5$, $+10$ and $-15^\circ$/s. The
+mean speed was 0.10--0.11\,m/s, against $v_a = 0.25$\,m/s on truth. That share is the arc of
+spin phase over which tag~13 is decodable, plus 1\,s of freshness. It is a fraction of a turn,
+not a time, so the approach takes about the same time at every spin rate: 77--89\,s from
+lock to handover.
+
+\paragraph{No pitching: a PX4 finding.} The first design pitched the chaser nose-down in
+the handover, to keep the station in the forward camera's view. On vision the chaser then
+circled and drifted 6\,m. A probe on truth (\code{behaviours/pitch\_probe.py}) holds position
+and ramps the pitch. Pitching the chaser 28$^\circ$ moved EKF2's yaw estimate by about
+27$^\circ$, while its pitch and roll stayed exact. After levelling, the yaw stayed about
+17$^\circ$ off. We have not isolated the cause. A plausible one is the 1\,$g$ IMU of the
+gravity offload (Section~\ref{sec:limits}), which makes a tilt of a hovering craft something
+EKF2's heading fusion is not tuned for. Yaw-only rotation does not disturb it. So the approach
+never tilts the chaser, and the handover coasts across the band instead.
+
+\paragraph{A blind-latch guard.} One vision run latched after 8\,s without a fix. Its drifted
+estimate said the chaser was inside the latch gate, but the true error at the weld was
+14.5\,cm, outside the 10\,cm envelope (the same failure as Section~\ref{sec:blind}, worse). On vision, a latch
+attempt whose last fix is more than 4\,s old now backs out to $d = 0.30$\,m, where the tags
+are visible again, and closes again. It was added after that run and has not been triggered since.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/approach_runs.pdf}
+\caption{Approach runs on vision (spin rate in deg/s, prior seed). Left: horizontal distance from
+the chaser to the hold point, from Gazebo truth. Dots mark logged side-tag fixes. The chaser
+advances in steps, one per spin turn, while the tag faces it. Right: side-tag fix error
+against true range.}
+\label{fig:appruns}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/approach_hud.png}
+\caption{Forward-camera HUD frames every 10\,s on a $+10^\circ$/s vision approach (seed 3), from
+8.8\,m to 2.6\,m. Tag~13 is detected (green outline and id) only when the spin brings it round
+(fourth, seventh and eighth frames, read row by row); in between, the fix ages and the chaser holds. The inset is
+the station magnified $\times2$; cyan $+$ is the estimate, magenta $\circ$ the truth. At 2.6\,m the
+belly tag~10 enters the view too. These frames predate the HUD's approach panel, so the text
+still shows the axial-dock fields.}
+\label{fig:apphud}
+\end{figure}
+
+\subsection{Results}
+\label{sec:appres}
+
+\begin{table}[t]
+\centering
+\caption{Approach runs. Prior: the start error of the station estimate. Lock: time of the
+first side-tag lock. Handover: time between losing the forward view and the up camera's lock.
+Hold and docked: mission time (s). Attach: true position and angle error at the weld.}
+\label{tab:app}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrccrrrl}
+\toprule
+spin & guidance & prior (m) & lock (s) & handover (s) & hold & docked & attach \\
+\midrule
+$+10$ & truth  & --   & --  & 4.1 & 53  & 119 & 3.1\,cm / 3.3$^\circ$ \\
+$+10$ & truth  & --   & --  & 6.9 & 49  & 141 & 4.0\,cm / 2.9$^\circ$ \\
+$+10$ & vision & 1.95 & 1.6 & 6.2 & 94  & 159 & 1.9\,cm / 8.2$^\circ$ \\
+$+10$ & vision & 1.09 & 2.6 & 6.8 & 106 & 166 & 2.3\,cm / 1.2$^\circ$ (relock) \\
+$+10$ & vision & 1.58 & 2.7 & 5.8 & 100 & 171 & 14.5\,cm / 3.7$^\circ$ (blind latch) \\
+$-15$ & vision & 1.08 & 0.9 & 6.4 & 99  & 161 & 3.3\,cm / 1.0$^\circ$ \\
+$+5$  & vision & 1.29 & 1.4 & 6.7 & 104 & 165 & 2.6\,cm / 0.8$^\circ$ (relock) \\
+$+10$ & vision, chat & 1.46 & 2.0 & 7.0 & 104 & 164 & 1.5\,cm / 1.6$^\circ$ (relock) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All eight approach runs ended welded (Table~\ref{tab:app}); seven were inside the latch
+envelope on truth, and one, the blind latch above, was not. The vision runs locked the side tag in
+under 3\,s from priors 1.1--2.0\,m off, handed over in 6--7\,s, and reached the hold in
+94--106\,s. The whole mission took about three minutes, against 2.5 minutes from the hold.
+Without the blind latch, which the new guard is meant to prevent but has not yet been
+exercised on, the attach errors (1.5--3.3\,cm) match the from-hold campaign's. The approach
+adds time, not error. The last run was started from the
+chat panel as ``execute interstellar mission'', which now includes the approach by default.
+``\ldots from the hold'' or ``skip the approach'' gives the earlier mission; the supervisor
+then spawns the chaser at the hold point (Section~\ref{sec:lang}).

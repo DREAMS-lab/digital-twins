@@ -28,6 +28,12 @@ Commands:
       no centre given), the circle passes through the present pose and is
       tangent to the present heading — the Kiwanis mission placement.
       Events: accepted, circle_lap, circle_done / failed.
+  {"type":"spin","yaw_rate_dps"?, "turns"?, "direction"?: "ccw"|"cw",
+   "timeout_s"?, "id"?}
+      Boat turns in place at yaw_rate_dps (default 10) for `turns` turns.
+      PX4 offboard velocity mode with zero speed and a bearing that advances
+      at the yaw rate. hold or abort stops it and disarms.
+      Events: accepted, spin_turn, spin_done / failed.
   {"type":"helix","duration_s"?, "radius_m"?, "omega"?, "vx"?, "z0"?, "id"?}
   {"type":"swim","north_m"?, "east_m"?, "along_heading_m"?,
    "relative_to":"current"|"world"|"heading", "depth_m"?, "speed_mps"?,
@@ -55,6 +61,13 @@ Commands:
       env (UDRONE_RDV_*) for CEM / RL candidates.
       If the latch is already attached, the behaviour reports landed.
       After search_otter, warm-starts under the nest (skips aft).
+  {"type":"spin_dock","radius_m"?, "below_m"?, "pass_below_m"?, "slide_turns"?,
+   "match_s"?, "direction"?, "max_passes"?, "budget_s"?, "power_pct"?, "id"?}
+      Dock under otter_k while it spins in place (boat command: spin). The
+      hull flies a circle under the boat with its nose locked to the boat's
+      heading, slides the circle under the nest as it rises, and latches on
+      the pass. Uses the simulator's boat pose, not a camera.
+      If the latch is already attached, the behaviour reports landed.
   {"type":"coverage","width_m"?, "length_m"?, "swath_m"?, "layers"?,
    "z_top"?, "z_bottom"?, "speed_mps"?, "heading_deg"?,
    "center_east_m"?, "center_north_m"?, "until"?: "tag_detected",
@@ -72,7 +85,8 @@ Commands:
 Events:
   {"type":"accepted"|"rejected"|"failed"|"arrived"|"survey_done"|"dock_done"|
    "helix_done"|"swim_done"|"hoop_done"|"track_done"|"search_otter_done"|
-   "rendezvous_done"|"coverage_done"|"aborted", "id", ...}
+   "rendezvous_done"|"spin_dock_done"|"coverage_done"|"spin_turn"|"spin_done"|
+   "aborted", "id", ...}
 
 Status (1 Hz): busy, phase, latch, boat/auv pose, active_id, last_event.
 
@@ -99,7 +113,13 @@ from rclpy.qos import (
     qos_profile_sensor_data,
 )
 from std_msgs.msg import String
-from px4_msgs.msg import VehicleCommand, VehicleGlobalPosition, VehicleStatus
+from px4_msgs.msg import (
+    OffboardControlMode,
+    TrajectorySetpoint,
+    VehicleCommand,
+    VehicleGlobalPosition,
+    VehicleStatus,
+)
 
 try:
     from apriltag_msgs.msg import AprilTagDetectionArray
@@ -142,15 +162,19 @@ def _new_id() -> str:
     return uuid.uuid4().hex[:10]
 
 
-_BOAT_KINDS = {"goto", "survey", "circle"}
+_BOAT_KINDS = {"goto", "survey", "circle", "spin"}
+_BOAT_PHASES = ("goto", "survey", "circle", "spin")
 _AUV_KINDS = {
     "dock", "helix", "shape", "swim", "hoop", "track", "search_otter",
-    "rendezvous", "coverage", "approach_tag", "approach",
+    "rendezvous", "spin_dock", "coverage", "approach_tag", "approach",
 }
 _AUV_PHASES = {
     "dock", "helix", "shape", "swim", "hoop", "track", "search_otter",
-    "rendezvous", "coverage", "approach",
+    "rendezvous", "spin_dock", "coverage", "approach",
 }
+# Boat spin (offboard): the commanded bearing leads the hull by at most this.
+SPIN_LEAD_MAX = math.radians(50.0)
+SPIN_VERDICT = os.environ.get("UDRONE_SPINDOCK_VERDICT", "/tmp/coral_spin_dock_verdict.json")
 
 
 class CoralBehaviours(Node):
@@ -195,6 +219,12 @@ class CoralBehaviours(Node):
         self.boat_cmd = self.create_publisher(
             VehicleCommand, f"{NS_BOAT}/in/vehicle_command", pub_qos
         )
+        self.boat_offboard = self.create_publisher(
+            OffboardControlMode, f"{NS_BOAT}/in/offboard_control_mode", pub_qos
+        )
+        self.boat_traj = self.create_publisher(
+            TrajectorySetpoint, f"{NS_BOAT}/in/trajectory_setpoint", pub_qos
+        )
         self.boat_status = None
         self.boat_gpos = None
         self.boat_status_sub = None
@@ -205,7 +235,7 @@ class CoralBehaviours(Node):
             qos_profile_sensor_data,
         )
 
-        self.phase = "idle"          # idle | dock | goto | survey | helix | swim | coverage | approach | hold
+        self.phase = "idle"          # idle | dock | goto | survey | circle | spin | helix | swim | ... | hold
         self.active_id = None
         self.busy = False
         self.last_event = None
@@ -218,6 +248,8 @@ class CoralBehaviours(Node):
         self._survey = None
         # circle state (boat orbit)
         self._circle = None
+        # spin state (boat turning in place)
+        self._spin = None
         # dock state
         self._dock = None
         # AUV swim subprocess (helix / coverage / approach)
@@ -290,6 +322,7 @@ class CoralBehaviours(Node):
             "auv_holding": baton_owner(self.auv_model) is not None,
             "lanes": {
                 "otter_k": (
+                    "spin" if self._spin is not None else
                     "circle" if self._circle is not None else (
                         ("survey" if self._survey is not None else "goto")
                         if self._goto is not None else None
@@ -388,7 +421,8 @@ class CoralBehaviours(Node):
             boat_live = (
                 self._goto is not None
                 or self._circle is not None
-                or self.phase in ("goto", "survey", "circle")
+                or self._spin is not None
+                or self.phase in _BOAT_PHASES
             )
             auv_live = (
                 (self._helix_proc is not None and self._helix_proc.poll() is None)
@@ -415,6 +449,8 @@ class CoralBehaviours(Node):
             self._start_survey(cmd)
         elif kind == "circle":
             self._start_circle(cmd)
+        elif kind == "spin":
+            self._start_spin(cmd)
         elif kind == "helix":
             self._start_helix(cmd)
         elif kind == "shape":
@@ -429,6 +465,8 @@ class CoralBehaviours(Node):
             self._start_search_otter(cmd)
         elif kind == "rendezvous":
             self._start_rendezvous(cmd)
+        elif kind == "spin_dock":
+            self._start_spin_dock(cmd)
         elif kind == "coverage":
             self._start_coverage(cmd)
         elif kind in ("approach_tag", "approach"):
@@ -487,7 +525,14 @@ class CoralBehaviours(Node):
         was = self.phase
         self._kill_auv_proc()
         self._stop_holder()
-        if self.phase in ("goto", "survey", "circle") and self._boat_armed():
+        if self._spin is not None:
+            # The spin is flown from here (offboard); it stops with any abort,
+            # whichever lane the phase names.
+            spin_id = self._boat_id
+            self._stop_spin(disarm=True)
+            if spin_id and spin_id not in (was_id, cid):
+                self._emit({"type": "aborted", "id": spin_id, "was": "spin", "reason": reason})
+        elif self.phase in ("goto", "survey", "circle") and self._boat_armed():
             self._boat_command(VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
                                param1=0.0, param2=FORCE_ARM)
         self._clear_job()
@@ -506,6 +551,7 @@ class CoralBehaviours(Node):
         was = self.phase
         self._kill_auv_proc()
         self._stop_holder()
+        self._spin = None
         self._clear_job()
         self._emit({"type": "accepted", "id": cid, "command": "reset",
                     "reason": reason, "was": was})
@@ -538,6 +584,10 @@ class CoralBehaviours(Node):
             self._clear_job()
             self._emit({"type": "accepted", "id": cid, "command": "hold"})
             return
+        if self.phase == "spin" and self._spin is not None:
+            self._finish_spin(held=True)
+            self._emit({"type": "accepted", "id": cid, "command": "hold"})
+            return
         if self.phase == "goto":
             self._boat_command(VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
                                param1=0.0, param2=FORCE_ARM)
@@ -560,13 +610,16 @@ class CoralBehaviours(Node):
     def _clear_job(self):
         """Clear the lane that just finished. Keep the other vehicle running."""
         auv_live = self._helix_proc is not None or self.phase == "dock" or self._dock
-        boat_live = self._goto is not None or self._circle is not None
-        if self.phase in ("goto", "survey", "circle") and (
+        boat_live = (
+            self._goto is not None or self._circle is not None or self._spin is not None
+        )
+        if self.phase in _BOAT_PHASES and (
             self._helix_proc is not None or self._auv_phase
         ):
             self._goto = None
             self._survey = None
             self._circle = None
+            self._spin = None
             self._boat_id = None
             self.phase = self._auv_phase or "idle"
             self.active_id = self._auv_id
@@ -579,7 +632,9 @@ class CoralBehaviours(Node):
             self._auv_id = None
             self._auv_phase = None
             self._dock = None
-            if self._circle is not None:
+            if self._spin is not None:
+                self.phase = "spin"
+            elif self._circle is not None:
                 self.phase = "circle"
             elif self._survey is not None:
                 self.phase = "survey"
@@ -594,6 +649,7 @@ class CoralBehaviours(Node):
         self._goto = None
         self._survey = None
         self._circle = None
+        self._spin = None
         self._dock = None
         self._helix_proc = None
         self._helix_meta = None
@@ -1023,6 +1079,188 @@ class CoralBehaviours(Node):
                 param1=float(c["speed_mps"]), param2=1.0, param4=math.nan,
                 param5=lat, param6=lon, param7=math.nan,
             )
+
+    # ---- boat spin (turn in place) --------------------------------------
+    def _start_spin(self, cmd):
+        try:
+            rate_dps = float(_param("spin", "yaw_rate_dps", cmd))
+            turns = float(_param("spin", "turns", cmd))
+        except (TypeError, ValueError) as ex:
+            self._emit({"type": "rejected", "id": cmd["id"], "reason": f"spin args: {ex}"})
+            return
+        direction = str(_param("spin", "direction", cmd)).lower()
+        if direction not in ("ccw", "cw"):
+            self._emit({"type": "rejected", "id": cmd["id"],
+                        "reason": "spin.direction must be ccw|cw"})
+            return
+        if not 1.0 <= rate_dps <= 30.0 or turns <= 0.0:
+            self._emit({"type": "rejected", "id": cmd["id"],
+                        "reason": "spin needs 1 <= yaw_rate_dps <= 30 and turns > 0"})
+            return
+        fresh, _, (boat, _) = self.gz.read(self.boat_model, self.auv_model)
+        if not (fresh and boat is not None):
+            self._emit({"type": "rejected", "id": cmd["id"], "reason": "no boat pose yet"})
+            return
+        timeout = _param("spin", "timeout_s", cmd)
+        if timeout in (None, ""):
+            timeout = max(120.0, 1.6 * turns * 360.0 / rate_dps + 30.0)
+        self.busy = True
+        self.phase = "spin"
+        self.active_id = cmd["id"]
+        self._boat_id = cmd["id"]
+        self._spin = {
+            "rate": math.radians(rate_dps), "sign": 1.0 if direction == "ccw" else -1.0,
+            "direction": direction, "turns": turns, "timeout_s": float(timeout),
+            "sub": "wait", "t0": None, "t_last": None, "next_send": 0.0, "arm_tries": 0,
+            "yaw_cmd": None, "yaw_last": None, "progress_rad": 0.0, "turns_done": 0,
+            "xy0": None, "drift_m": 0.0, "go_t": None,
+        }
+        self._emit({
+            "type": "accepted", "id": cmd["id"], "command": "spin",
+            "yaw_rate_dps": rate_dps, "turns": turns, "direction": direction,
+        })
+
+    def _spin_setpoint(self, yaw_enu: float):
+        """Offboard velocity setpoint: no speed, bearing yaw_enu.
+
+        The rover controller steers to atan2 of the velocity and drives its
+        norm; a norm under the speed threshold is zero speed, so the boat
+        turns to the bearing where it floats. PX4 is NED: north is ENU +Y.
+        """
+        off = OffboardControlMode()
+        off.timestamp = 0
+        off.velocity = True
+        self.boat_offboard.publish(off)
+        sp = TrajectorySetpoint()
+        sp.timestamp = 0
+        nan = float("nan")
+        sp.position = [nan, nan, nan]
+        sp.velocity = [1e-3 * math.sin(yaw_enu), 1e-3 * math.cos(yaw_enu), 0.0]
+        sp.acceleration = [nan, nan, nan]
+        sp.jerk = [nan, nan, nan]
+        sp.yaw = nan
+        sp.yawspeed = nan
+        self.boat_traj.publish(sp)
+
+    def _boat_offboard(self):
+        return bool(self.boat_status and
+                    self.boat_status.nav_state == VehicleStatus.NAVIGATION_STATE_OFFBOARD)
+
+    def _stop_spin(self, disarm: bool):
+        """Leave offboard (loiter) and optionally disarm. Does not clear the lane."""
+        if self._spin is None:
+            return
+        if disarm:
+            self._boat_command(VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
+                               param1=0.0, param2=FORCE_ARM)
+        else:
+            # AUTO_LOITER, as a finished goto leaves the boat.
+            self._boat_command(VehicleCommand.VEHICLE_CMD_DO_SET_MODE,
+                               param1=1.0, param2=4.0, param3=3.0)
+        self._spin = None
+
+    def _finish_spin(self, held: bool = False, failed=None):
+        s = self._spin
+        if s is None:
+            return
+        cid = self._boat_id or self.active_id
+        t = 0.0 if s["t0"] is None or s["t_last"] is None else s["t_last"] - s["t0"]
+        spun_s = None if s["go_t"] is None or s["t_last"] is None else s["t_last"] - s["go_t"]
+        ev = {
+            "type": "spin_done", "id": cid, "failed": failed, "held": bool(held),
+            "turns": s["progress_rad"] / (2.0 * math.pi), "turns_cmd": s["turns"],
+            "direction": s["direction"], "yaw_rate_cmd_dps": math.degrees(s["rate"]),
+            "mean_yaw_rate_dps": (
+                None if not spun_s or spun_s < 1.0
+                else math.degrees(s["progress_rad"]) / spun_s
+            ),
+            "drift_m": s["drift_m"], "elapsed_s": t,
+        }
+        # A hold or a failure disarms; a finished spin stays armed in loiter.
+        self._stop_spin(disarm=held or failed is not None)
+        self._clear_job()
+        self._emit(ev)
+        if failed is not None:
+            self._emit({"type": "failed", "id": cid, "reason": failed})
+
+    def _tick_spin(self):
+        s = self._spin
+        if s is None:
+            return
+        if self.boat_status_sub is None:
+            self._find_boat_status_topic()
+        fresh, sim_t, (boat, _) = self.gz.read(self.boat_model, self.auv_model)
+        if not (fresh and boat is not None and self.boat_status):
+            if s["yaw_cmd"] is not None:
+                self._spin_setpoint(s["yaw_cmd"])      # keep the offboard stream alive
+            return
+        (bx, by, _bz), bq = boat
+        yaw = rpy_from_q(bq)[2]
+        if s["sub"] == "wait":
+            s.update(t0=sim_t, t_last=sim_t, yaw_cmd=yaw, yaw_last=yaw, xy0=(bx, by), sub="arm")
+            self.get_logger().info(
+                f"spin {s['direction']} at {math.degrees(s['rate']):.1f} deg/s for {s['turns']:g} turns"
+            )
+        t = sim_t - s["t0"]
+        dt = max(0.0, min(0.5, sim_t - s["t_last"]))
+        s["t_last"] = sim_t
+
+        if s["sub"] == "arm":
+            # Setpoints must already be streaming when offboard is requested.
+            self._spin_setpoint(s["yaw_cmd"])
+            if self._boat_armed() and self._boat_offboard():
+                s["sub"] = "go"
+                s["go_t"] = sim_t
+                s["yaw_cmd"] = yaw
+                s["yaw_last"] = yaw
+            elif t >= s["next_send"] and t >= 1.0:
+                s["next_send"] = t + 1.5
+                s["arm_tries"] += 1
+                if s["arm_tries"] > 10:
+                    why = "boat would not arm for spin" if not self._boat_armed() \
+                        else "boat would not enter offboard for spin"
+                    self._finish_spin(failed=why)
+                    return
+                if not self._boat_offboard():
+                    self._boat_command(VehicleCommand.VEHICLE_CMD_DO_SET_MODE,
+                                       param1=1.0, param2=6.0)
+                if not self._boat_armed():
+                    self._boat_command(
+                        VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM,
+                        param1=1.0, param2=FORCE_ARM if s["arm_tries"] > 2 else 0.0,
+                    )
+            return
+
+        if not self._boat_armed():
+            self._finish_spin(failed="boat disarmed during spin")
+            return
+        if not self._boat_offboard():
+            self._finish_spin(failed="boat left offboard during spin")
+            return
+        # Advance the bearing at the commanded rate, never far ahead of the hull.
+        cmd = s["yaw_cmd"] + s["sign"] * s["rate"] * dt
+        lead = (cmd - yaw + math.pi) % (2.0 * math.pi) - math.pi
+        lead = max(-SPIN_LEAD_MAX, min(SPIN_LEAD_MAX, lead))
+        s["yaw_cmd"] = yaw + lead
+        self._spin_setpoint(s["yaw_cmd"])
+
+        dyaw = (yaw - s["yaw_last"] + math.pi) % (2.0 * math.pi) - math.pi
+        s["yaw_last"] = yaw
+        s["progress_rad"] += s["sign"] * dyaw
+        s["drift_m"] = max(s["drift_m"], math.hypot(bx - s["xy0"][0], by - s["xy0"][1]))
+        turns_done = int(max(0.0, s["progress_rad"]) // (2.0 * math.pi))
+        while s["turns_done"] < turns_done:
+            s["turns_done"] += 1
+            self._emit({
+                "type": "spin_turn", "id": self._boat_id or self.active_id,
+                "turn": s["turns_done"], "turns": s["turns"],
+                "elapsed_s": t, "drift_m": s["drift_m"],
+            })
+        if s["progress_rad"] >= s["turns"] * 2.0 * math.pi:
+            self._finish_spin()
+            return
+        if t > s["timeout_s"]:
+            self._finish_spin(failed=f"spin timeout after {s['progress_rad'] / (2.0 * math.pi):.2f} turns")
 
     # ---- survey (lawnmower of world gotos) ------------------------------
     def _start_survey(self, cmd):
@@ -1459,6 +1697,55 @@ class CoralBehaviours(Node):
                 env[env_key] = str(float(cmd[key]))
         self._spawn_auv("rendezvous", cmd["id"], runner, env, {}, "/tmp/coral_rendezvous.log", cmd=cmd)
 
+    def _start_spin_dock(self, cmd):
+        runner = os.environ.get(
+            "UDRONE_SPINDOCK_RUNNER",
+            "/root/udrone_boat/behaviours/run_spin_dock.py",
+        )
+        if not os.path.isfile(runner):
+            here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_spin_dock.py")
+            if not os.path.isfile(here):
+                self._emit({"type": "rejected", "id": cmd["id"],
+                            "reason": f"spin_dock runner not found ({runner})"})
+                return
+            runner = here
+        env = {
+            **os.environ,
+            "GZ_PARTITION": os.environ.get("GZ_PARTITION", "aquatic"),
+            "ROS_DOMAIN_ID": os.environ.get("ROS_DOMAIN_ID", "84"),
+            "UDRONE_GZ_MODEL": self.auv_model,
+            "UDRONE_PX4_INSTANCE": str(self.auv_px4),
+            "UDRONE_HELIX_BEHAVIOUR": "1",
+            "UDRONE_SPINDOCK_VERDICT": SPIN_VERDICT,
+        }
+        meta = {}
+        try:
+            for name, spec in (skill_registry.skill_spec("spin_dock").get("params") or {}).items():
+                value = _param("spin_dock", name, cmd)
+                if value in (None, "") or not spec.get("env"):
+                    continue
+                if name == "direction":
+                    value = str(value).lower()
+                    if value not in ("ccw", "cw"):
+                        raise ValueError("direction must be ccw|cw")
+                else:
+                    value = float(value)
+                    if name == "max_passes":
+                        value = int(value)
+                env[spec["env"]] = str(value)
+                meta[name] = value
+        except (TypeError, ValueError) as ex:
+            self._emit({"type": "rejected", "id": cmd["id"], "reason": f"spin_dock args: {ex}"})
+            return
+        # The boat's own spin direction, when it is already running here.
+        if self._spin is not None and cmd.get("direction") in (None, ""):
+            env["UDRONE_SPINDOCK_DIRECTION"] = meta["direction"] = self._spin["direction"]
+        try:
+            os.remove(SPIN_VERDICT)
+        except OSError:
+            pass
+        self._spawn_auv("spin_dock", cmd["id"], runner, env, meta, "/tmp/coral_spin_dock.log", cmd=cmd)
+
     def _start_coverage(self, cmd):
         if self.latch.state == "attached":
             self._emit({"type": "rejected", "id": cmd["id"],
@@ -1738,18 +2025,31 @@ class CoralBehaviours(Node):
                 }
                 if rc == 0 and not verdict.get("pass"):
                     rc = 1
+        if kind == "spin_dock":
+            verdict = self._load_json(SPIN_VERDICT)
+            if verdict:
+                meta = {**meta, **{k: verdict.get(k) for k in (
+                    "why", "turns_matched", "passes_missed", "pass_miss_m", "goarounds",
+                    "attach_tries", "matched_s", "close_s", "attach_s", "attach",
+                )}}
         if rc == 0:
             self._emit({"type": done, "id": self.active_id, "failed": None,
                         "tag_detected": False, **meta})
         else:
-            reason = str(meta.get("why") or f"{kind} exited {rc}") if kind == "hoop" else f"{kind} exited {rc}"
+            reason = (
+                str(meta.get("why") or f"{kind} exited {rc}")
+                if kind in ("hoop", "spin_dock") else f"{kind} exited {rc}"
+            )
             self._emit({"type": done, "id": self.active_id,
                         "failed": reason, "tag_detected": False, **meta})
             self._emit({"type": "failed", "id": self.active_id, "reason": reason})
         self._clear_job()
 
     def _load_hoop_verdict(self):
-        path = os.environ.get("UDRONE_HOOP_VERDICT", "/tmp/coral_hoop_verdict.json")
+        return self._load_json(os.environ.get("UDRONE_HOOP_VERDICT", "/tmp/coral_hoop_verdict.json"))
+
+    @staticmethod
+    def _load_json(path):
         try:
             with open(path, encoding="utf-8") as handle:
                 data = json.load(handle)
@@ -1763,7 +2063,16 @@ class CoralBehaviours(Node):
         auv = self._helix_proc is not None
         if self.phase == "dock":
             self._tick_dock()
-        if self._circle is not None and self.phase == "circle":
+        if self._spin is not None and self.phase == "spin":
+            self._tick_spin()
+        elif self._spin is not None and self._boat_id:
+            prev = (self.active_id, self.phase)
+            self.active_id = self._boat_id
+            self.phase = "spin"
+            self._tick_spin()
+            if self._spin is not None:
+                self.active_id, self.phase = prev
+        elif self._circle is not None and self.phase == "circle":
             self._tick_circle()
         elif self._circle is not None and self._boat_id:
             prev = (self.active_id, self.phase)

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sdf version="1.9">
+  <!-- moonfall-dreams: two thruster craft in a 100 km circular lunar orbit.
+
+       The world origin rides the reference orbit (LVLH): +Z radial (away from
+       the Moon), +X along-track, +Y cross-track. Each craft's MoonfallDynamics
+       plugin adds the Clohessy-Wiltshire forces (n = 8.892e-4 rad/s, period
+       117.8 min). World gravity stays on for the IMUs; the craft links switch
+       it off, so they float (gravity offload, as on an air-bearing table).
+
+       The Moon is drawn at 1:1000 (radius 1737.4 m, centre 1837.4 m below), so
+       it fills the same 142 degrees of sky as from 100 km. It has no collision.
+
+       Spherical coordinates are Tranquility Base, for the GPS oracle only. -->
+  <world name="lunar_orbit">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <scene>
+      <grid>false</grid>
+      <ambient>0.05 0.05 0.06 1</ambient>
+      <background>0 0 0 1</background>
+      <shadows>true</shadows>
+    </scene>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>0.67408</latitude_deg>
+      <longitude_deg>23.47297</longitude_deg>
+      <elevation>0</elevation>
+    </spherical_coordinates>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-air-pressure-system" name="gz::sim::systems::AirPressure"/>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"/>
+    <plugin filename="gz-sim-magnetometer-system" name="gz::sim::systems::Magnetometer"/>
+    <plugin filename="gz-sim-apply-link-wrench-system" name="gz::sim::systems::ApplyLinkWrench"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <!-- Docking latch: the chaser's base_link welds under the station's belly
+         port, nose up, when it is within 10 cm and 30 degrees of the nest. -->
+    <plugin filename="gz-sim-link-attacher-system" name="gz::sim::systems::LinkAttacher">
+      <parent_model>moonfall_station_0</parent_model>
+      <parent_link>base_link</parent_link>
+      <child_model>moonfall_dreams_1</child_model>
+      <child_link>base_link</child_link>
+      <command_topic>/moonfall/dock/command</command_topic>
+      <attach_topic>/moonfall/dock/attach</attach_topic>
+      <detach_topic>/moonfall/dock/detach</detach_topic>
+      <state_topic>/moonfall/dock/state</state_topic>
+      <nest_pose>0 0 -0.17 0 0 0</nest_pose>
+      <snap_to_nest>true</snap_to_nest>
+      <max_attach_distance>0.10</max_attach_distance>
+      <max_attach_angle>0.5236</max_attach_angle>
+      <auto_attach_on_start>false</auto_attach_on_start>
+      <require_proximity>true</require_proximity>
+      <state_period>0.2</state_period>
+    </plugin>
+
+    <light name="sun" type="directional">
+      <pose>0 0 50 0 0 0</pose>
+      <cast_shadows>true</cast_shadows>
+      <intensity>1.6</intensity>
+      <direction>-0.6 0.25 -0.35</direction>
+      <diffuse>1 0.98 0.95 1</diffuse>
+      <specular>0.6 0.6 0.6 1</specular>
+    </light>
+
+    <model name="moon">
+      <static>true</static>
+      <pose>0 0 -1837.4 0 0 0</pose>
+      <link name="surface">
+        <visual name="surface">
+          <geometry><sphere><radius>1737.4</radius></sphere></geometry>
+          <material>
+            <ambient>0.35 0.35 0.34 1</ambient>
+            <diffuse>0.55 0.54 0.52 1</diffuse>
+            <specular>0.02 0.02 0.02 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

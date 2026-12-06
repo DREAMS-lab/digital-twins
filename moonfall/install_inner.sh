@@ -27,6 +27,9 @@ FLAGS=$(pkg-config --cflags --libs gz-sim8 gz-plugin2 gz-transport13 gz-msgs10)
 g++ -O2 -std=c++17 -shared -fPIC -o "$LIB/libmoonfall-dynamics-system.so" \
   "$SRC/moonfall/plugin/MoonfallDynamics.cc" $FLAGS
 # shellcheck disable=SC2086
+g++ -O2 -std=c++17 -shared -fPIC -o "$LIB/libmoonfall-marker-system.so" \
+  "$SRC/moonfall/plugin/MoonfallMarker.cc" $FLAGS
+# shellcheck disable=SC2086
 g++ -O2 -std=c++17 -shared -fPIC -o "$LIB/libgz-sim-link-attacher-system.so" \
   "$SRC/udrone/plugin/LinkAttacher.cc" $FLAGS
 

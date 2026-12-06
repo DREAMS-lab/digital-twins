@@ -39,6 +39,16 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 
+# The station marker's odometry, for ROS (rqt, rviz) in the world frame.
+(
+  set +u
+  # shellcheck disable=SC1091
+  source /opt/ros/humble/setup.bash
+  setsid nohup ros2 run ros_gz_bridge parameter_bridge \
+    '/moonfall/station_marker/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry' \
+    > /root/log/moonfall_bridge.log 2>&1 < /dev/null &
+)
+
 (
   cd "$ROOT/rootfs"
   setsid nohup env PX4_SYS_AUTOSTART=4090 PX4_SIM_MODEL=moonfall_dreams \

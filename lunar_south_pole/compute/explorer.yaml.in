@@ -1,0 +1,21 @@
+# earth-rover compute/mapping/explorer.py for the lunar rover (Earth Rover trike, PX4 rover_ackermann).
+# Service mode: a session starts on /rover/explore/command (ros/conops.py sends it) and each leg goes out
+# on /rover/explore/leg, which rover_ctl.py executes; arrivals come back on mission_supervisor/event.
+rover_explorer:
+  ros__parameters:
+    ns: /rover
+    prior: ""
+    service: true
+    max_radius_m: 30.0
+    budget_s: 300.0
+    gravity: 1.62               # centrifugal load against lunar gravity in the tip-over check
+    plan_speed: 0.6             # RO_SPEED_LIM in the lunar rover airframe
+    home: [@X@, @Y@]            # the rover's spawn in the site frame (run_compute.sh fills it)
+    lidar_blind_m: 6.5          # Puck 1.65 m up first sees the ground ~6 m out (as on the Earth Rover)
+    rrt_time_s: 5.0
+    rrt_polish_s: 1.5
+    rrt_patience: 120
+    rrt_trees: 3
+    save_dir: /tmp/maps/lunar
+    require_hold_ack: false
+    pose_stale_s: 3.0

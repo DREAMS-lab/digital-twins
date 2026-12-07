@@ -1,0 +1,25 @@
+// Humble side of the lunar twin <-> rover compute bridge (twin's DDS domain 32, the twin's network
+// namespace). Humble and Jazzy nodes must not share a DDS domain (Humble crashes deserializing Jazzy's
+// ros_discovery_info), so the Jazzy mapper and explorer run on domain 74 and this pair carries only the
+// rover's mapping traffic, over loopback.
+{
+  mode: "peer",
+  listen: { endpoints: ["tcp/127.0.0.1:7473"] },
+  scouting: { multicast: { enabled: false }, gossip: { enabled: false } },
+  plugins: {
+    ros2dds: {
+      domain: 32,
+      allow: {
+        publishers: ["/rover/velodyne_points",
+                     "/rover/mavros/imu/data_raw",
+                     "/rover/mission_supervisor/event",
+                     "/rover/explore/command"],
+        subscribers: ["/rover/slam/(pose|status|path)",
+                      "/rover/map/(occupancy|objects)",
+                      "/rover/explore/(plan|tree|status|leg|summary|speed|lease)",
+                      "/rover/mission_supervisor/command"],
+        service_servers: [], service_clients: [], action_servers: [], action_clients: [],
+      },
+    },
+  },
+}

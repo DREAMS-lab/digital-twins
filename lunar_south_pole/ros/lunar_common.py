@@ -86,6 +86,29 @@ def site_to_ned(v):
     return np.array([v[1], v[0], -v[2]])
 
 
+def ev_odometry(t_sample, p, yaw, sigma_p, sigma_yaw, reset=0):
+    """VehicleOdometry for /<ns>/fmu/in/vehicle_visual_odometry from a site-frame position and heading.
+
+    t_sample: sim seconds the estimate is for (PX4's clock is sim time in lockstep). Only the heading
+    of the orientation is meant to be fused (EKF2_EV_CTRL yaw bit); velocity is left out."""
+    m = VehicleOdometry()
+    m.timestamp = m.timestamp_sample = int(t_sample * 1e6)
+    m.pose_frame = VehicleOdometry.POSE_FRAME_NED
+    m.position = [float(v) for v in site_to_ned(np.asarray(p, float))]
+    q = qmul(qmul(qconj(_Q_ENU_NED), qyaw(yaw)), qconj(_Q_FRD_FLU))
+    m.q = [float(v) for v in q / np.linalg.norm(q)]
+    m.velocity_frame = VehicleOdometry.VELOCITY_FRAME_NED
+    m.velocity = [math.nan] * 3
+    m.angular_velocity = [math.nan] * 3
+    sx, sy, sz = sigma_p
+    m.position_variance = [float(sy * sy), float(sx * sx), float(sz * sz)]
+    m.orientation_variance = [1.0, 1.0, float(sigma_yaw * sigma_yaw)]
+    m.velocity_variance = [math.nan] * 3
+    m.reset_counter = int(reset) % 256
+    m.quality = 100
+    return m
+
+
 class Pose:
     """One PX4 estimate in the site frame: p, v (site), q (body FLU -> site), w (body FLU)."""
 

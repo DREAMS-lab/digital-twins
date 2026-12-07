@@ -34,7 +34,7 @@ and an Autonomous Underwater Vehicle}
 \textit{Arizona State University}\\
 Tempe, Arizona, USA\\
 jdas@earthinnovationhub.org}
-\thanks{Draft for IEEE ICRA style. Results are from the Kiwanis Gazebo twin, not a field trial.}}
+\thanks{Draft for IEEE ICRA style, version of 7 December 2026. Results are from the Kiwanis Gazebo twin, not a field trial.}}
 
 \maketitle
 
@@ -321,7 +321,7 @@ The hoop is a 1\,m vertical ring, authored at a fixed pose, with its opening alo
 \label{fig:hoopview}
 \end{figure*}
 
-Once the ring is locked, the pass is one pursuit reference rather than a vision chase of the image centre. Waiting for the ring to reach the centre of a shallow approach never fired, and the resulting lead flew through and below the opening. Short of the plane, forward speed is capped so the depth error and the lateral error close first. On the line the cruise is at most 0.32\,m/s, with a short pursuit lead, and the nose is free: locking the yaw would drop the lateral force, and the hull cannot sideslip. A pass requires two geometric facts, not a camera crop. One sample must lie inside the authored opening, within 0.40\,m of the centre, and the hull must later arrive within about 0.6\,m of the exit point that was frozen at entry. Time spent in the ring does not count. A miss goes around beside the ring rather than reversing through it. When a rendezvous follows in the plan, a failed pass holds and the plan continues.
+Once the ring is locked, the pass is one pursuit reference rather than a vision chase of the image centre. Waiting for the ring to reach the centre of a shallow approach never fired, and the resulting lead flew through and below the opening. Short of the plane, forward speed is capped so the depth error and the lateral error close first. On the line the cruise is at most 0.32\,m/s, with a short pursuit lead, and the nose is free: locking the yaw would drop the lateral force, and the hull cannot sideslip. A pass requires two geometric facts, not a camera crop. One sample must lie inside the authored opening, within 0.40\,m of the centre, and the hull must later arrive within about 0.6\,m of the exit point that was frozen at entry. Time spent in the ring does not count. That is the rule under which the results of Section~\ref{sec:results} were flown; it was tightened afterwards (Section~\ref{sec:pilotstatus}). A miss goes around beside the ring rather than reversing through it. When a rendezvous follows in the plan, a failed pass holds and the plan continues.
 
 \subsection{Rendezvous and dock}
 The failure mode this glide is built to avoid is an orbit. A body-x hull told to chase a point under the nest circles that point. The terminal guidance therefore does not pursue a point. It flies the boat's centreline.
@@ -480,7 +480,7 @@ Every behaviour on the shared controller writes a directory per run: a trajector
 \section{Continual improvement with the boat underway}
 \label{sec:learning}
 
-Table~\ref{tab:tours} is a rate with the boat held at the nest. The next mission moves the nest. \xudrone{} undocks. \otterk{} then drives a circle 20\,m in diameter at 0.5\,m/s. \xudrone{} approaches the bed tag, flies through the hoop, and docks under the boat while the boat is still on the circle. This section is the method by which that mission is to be flown and improved: dream, build, fly, learn, and back to build. No episode of it has been flown. Its one measurement is of the language layer, in Section~\ref{sec:dbf}. The method is fixed before it is tested: a pilot, then a lock, then the tests (Section~\ref{sec:lock}). Its aim is narrower than learning a controller. At every iteration the system an operator flies should be the best one tested so far, and it should change only on evidence that the change is an improvement.
+Table~\ref{tab:tours} is a rate with the boat held at the nest. The next mission moves the nest. \xudrone{} undocks. \otterk{} then drives a circle 20\,m in diameter at 0.5\,m/s. \xudrone{} approaches the bed tag, flies through the hoop, and docks under the boat while the boat is still on the circle. This section is the method by which that mission is to be flown and improved: dream, build, fly, learn, and back to build. Its pilot has begun, and Section~\ref{sec:pilotstatus} gives what has been built and flown up to 7~December 2026. The method is not yet locked, so no test episode has been flown. The method is fixed before it is tested: a pilot, then a lock, then the tests (Section~\ref{sec:lock}). Its aim is narrower than learning a controller. At every iteration the system an operator flies should be the best one tested so far, and it should change only on evidence that the change is an improvement.
 
 \subsection{The mission and what it adds}
 The plan is the plan of Section~\ref{sec:baseline} with one boat step: detach, start the circle, approach the tag, hoop with \texttt{on\_fail} hold, rendezvous. The boat step and the AUV steps run in the two lanes of Section~\ref{sec:coral}, so the circle continues while the AUV works.
@@ -504,7 +504,7 @@ The third is timing. In Table~\ref{tab:tours} the approach took 33--47\,s and th
 What changes is a vector $\theta$ of constants that the skills already hold, together with the gains of new terms such as $\kappa$. Each is confined to an interval. Table~\ref{tab:theta} is the first set. A new term enters with a gain whose zero is the behaviour that flew Table~\ref{tab:tours}, so the baseline system is always a point of the search.
 
 \begin{table}[t]
-\caption{Constants open to sampling at the start, with their present values. Rendezvous speeds are relative to the boat. Thrust is the fraction of 144\,N. The interval for each constant is fixed before the first generation.}
+\caption{Constants open to sampling, with their values on 7 December 2026. Rendezvous speeds are relative to the boat. Thrust is the fraction of 144\,N. The interval for each constant is fixed before the first generation. The hoop block had two constants when the pilot began and has seven now, and two of its values were set by hand during the pilot (Section~\ref{sec:pilotstatus}).}
 \label{tab:theta}
 \centering
 \begin{tabular}{llc}
@@ -519,6 +519,11 @@ Rendezvous & chase speed & 0.51\,m/s \\
  & turn gain $\kappa$ & 0 (new) \\
 Hoop & cruise speed & 0.32\,m/s \\
  & gate standoff & 1.20\,m \\
+ & approach standoff & 3.7\,m \\
+ & search speed & 0.32\,m/s \\
+ & viewing standoff & 3.31\,m \\
+ & punch speed & 0.54\,m/s \\
+ & time with the ring lost & 1.5\,s \\
 Tag approach & thrust on the line & 0.12 \\
  & turn-rate limit & 0.30\,rad/s \\
 \bottomrule
@@ -553,9 +558,9 @@ The dream has a written contract, the mission spec. It holds the two lanes, the 
 
 Every episode enters through the language interface the operator uses. The driver sends the sentence as a plan-only request, compares the compiled plan with the spec, and flies that same plan. A plan that differs is recorded as a dream failure and is not flown. It does not enter the order of Section~\ref{sec:order}, which ranks flights. The constants are not part of the sentence. The sentence carries what the mission is: 20\,m and 0.5\,m/s. The vector $\theta$ carries how the skills fly it. It is one file, read when a skill starts, and the sampler changes only that file.
 
-On 28 November 2026 the language layer did not reproduce this mission. Three plan-only requests were sent, and nothing moved. The full sentence went to the model, because the fixed tour phrase declines a sentence with a circle in it. The answer ended inside its fifth step and could not be parsed: every step carries all 31 fields of the step schema, and five such steps do not fit in the 1{,}200 tokens the request allows. The boat's clause alone, ``drive a circle of 20\,m diameter at 0.5\,m/s,'' came back as a 20\,m by 20\,m lawnmower survey. There is no circle among the typed steps, and the bridge does not pass a speed to a boat step. The AUV's clauses alone, with the boat named, compiled by fixed phrase to the four steps of Section~\ref{sec:baseline}: detach, tag approach, hoop, and rendezvous.
+On 28 November 2026 the language layer did not reproduce this mission. Three plan-only requests were sent, and nothing moved. The full sentence went to the model, because the fixed tour phrase declines a sentence with a circle in it. The answer ended inside its fifth step and could not be parsed: every step carries all 31 fields of the step schema, and five such steps do not fit in the 1{,}200 tokens the request allows. The boat's clause alone, ``drive a circle of 20\,m diameter at 0.5\,m/s,'' came back as a 20\,m by 20\,m lawnmower survey. There was no circle among the typed steps, and the bridge did not pass a speed to a boat step. The AUV's clauses alone, with the boat named, compiled by fixed phrase to the four steps of Section~\ref{sec:baseline}: detach, tag approach, hoop, and rendezvous.
 
-Two further gaps are in the plan machine and not in the wording. A plan from the model is one list, run a step at a time, so a circle that does not end would hold the AUV's steps behind it. Lanes exist only for the fixed two-vehicle phrase, and their one ordering rule makes a whole lane wait for the other. The circle needs a rule on a step: start after the detach, stop at the rendezvous.
+Two further gaps are in the plan machine and not in the wording. A plan from the model was one list, run a step at a time, so a circle that does not end would hold the AUV's steps behind it. Lanes existed only for the fixed two-vehicle phrase, and their one ordering rule made a whole lane wait for the other. The circle needed a rule on a step: start after the detach, stop at the rendezvous. The circle step and that rule were added the same day (Section~\ref{sec:pilotstatus}). The model's own plans have not been measured again.
 
 \subsection{Episodes and their order}
 \label{sec:order}
@@ -622,6 +627,18 @@ By the step times of Table~\ref{tab:tours}, an episode of the full plan is two t
 \subsection{The pilot}
 Before learn runs, a pilot exercises dream, build, and fly once. The dream stage uses no simulator time. The canonical sentence and ten other wordings are each sent several times as plan-only requests. The measure is the fraction whose plan equals the spec, and each miss is classed as unparseable, wrong step, wrong vehicle, wrong number, or dropped clause. In the build stage the circle passes its lap test, and $\theta$ at its present values, read from the file, flies the ten held-boat tours of Section~\ref{sec:baseline} again, as a check that moving the constants into a file changed nothing. In the fly stage ten episodes of the full mission are flown at 0.5\,m/s with those values. Their record is exploratory. It is used to settle the measures of Section~\ref{sec:eval}, and it is not counted after the lock. Learn starts only after the lock.
 
+\subsection{Status of the pilot on 7 December 2026}
+\label{sec:pilotstatus}
+The pilot is under way and the method is not locked. Everything in this subsection is exploratory by the rule of Section~\ref{sec:lock}, and none of it counts toward a test.
+
+\emph{Built.} The boat has a circle behaviour. On 28 November it drove one lap of the 20\,m circle at a mean radius of 9.74\,m and a mean speed of 0.511\,m/s, in 120\,s. The largest errors over the lap, which measure B1 asks for, have not been extracted. The rendezvous reference has the turn term of (\ref{eq:turnff}), with $\kappa = 0$ in the incumbent. The constants are one file, read when a skill starts, and a registry holds the interval of each. The fixed phrase covers the circle: the canonical sentence compiles, with no model, to two lanes in which the circle starts when the detach is done and stops when the AUV's lane ends. An episode's record carries the hash of the constants file. It does not yet carry the hash of the plan or of the behaviour files.
+
+\emph{Flown.} Ten episodes of the full mission were flown on 28 November with the constants as they then stood. In nine the AUV passed the hoop and latched under the boat while the boat drove its circle, 206 to 263\,s of wall time after the start. In the tenth the release did not complete: the AUV never left the nest and the episode ended after 45\,s. The simulator ran at about 0.7 of real time in these campaigns. That is below the 0.8 proposed in Section~\ref{sec:eval} for a valid episode, so that criterion has to be settled before the lock.
+
+\emph{Sampled.} The sampler has run in two places, each smaller than Section~\ref{sec:learn} specifies. The first was one generation on a short rendezvous episode, with four candidates on one condition each. All four latched. In five repeats of the incumbent on the same episode, four of them valid, the rendezvous step took 10.3 to 22.6 simulated seconds (mean 18.2, standard deviation 5.7), and the two best candidates fell inside that spread. The generation found a region to avoid and no improvement. The second was the hoop alone, with eight candidates on four starts round the circle. Two generations were flown with the hoop behaviour as it then was; all 32 episodes of the first passed. A paired comparison of the second generation's challenger with the incumbent, on seven starts, gave three wins and four losses with every hoop passed. The hoop behaviour was then reworked to hold at the gate until centred, and a pass became a sample within 0.40\,m of the centre followed by 0.80\,m of travel along the axis. A fresh generation again passed 32 of 32. A replay of those paths against the ring's collision shape put the hull inside the tube in two of them, by 1.3 and 5.1\,cm. The same constants cleared the tube from one start and met it from another, which a search over constants cannot repair. No challenger has been promoted in either place.
+
+\emph{Changed by hand.} Three things changed during the pilot outside the sampler, which the pilot allows and the lock will not. The hoop block of Table~\ref{tab:theta} grew from two constants to seven, after the gate standoff of the first table was found to be read by no code. The pass rule changed: contact with the ring now fails a pass, and the last surge backs out if the hull is too far off the axis to clear the tube when its nose reaches the ring. A campaign under that rule was stopped after six episodes, of which four passed, one touched the ring and failed, and one did not start. And two hoop constants were set by hand after the contacts, the approach standoff from 3.5 to 3.7\,m and the punch speed from 0.60 to 0.54\,m/s. After the lock each of these would be a challenger or a deviation.
+
 \subsection{Lock, then test}
 \label{sec:lock}
 The method is fixed before it is tested. The order is pilot, lock, tests. The pilot exists to find what is wrong with the method, and it may change any part of it. Its episodes are reported as pilot episodes and count toward no test.
@@ -636,7 +653,7 @@ The lock is one commit of this paper, the mission spec, the episode driver, and 
 \toprule
 Item & Value \\
 \midrule
-Status & open, 28 November 2026 \\
+Status & open, 7 December 2026 \\
 Date of lock & --- \\
 Commit of paper, spec, driver, scoring & --- \\
 Hash of the mission spec & --- \\
@@ -651,7 +668,7 @@ A change of code or of $\theta$ after the lock is not a change of method. It is 
 \section{Evaluation with the boat underway}
 \label{sec:eval}
 
-\noindent\textbf{This section is a placeholder.} No episode has been flown, and no cell below holds data. Its purpose is to settle, before the lock, what will be measured and what will count as success. A value marked \emph{proposed} is open until then.
+\noindent\textbf{This section is still a placeholder.} Pilot episodes have been flown (Section~\ref{sec:pilotstatus}), but no test episode has, and the only cell below that holds data is in Table~\ref{tab:pilot}. Its purpose is to settle, before the lock, what will be measured and what will count as success. A value marked \emph{proposed} is open until then.
 
 \subsection{Measures}
 Table~\ref{tab:measures} lists the measures by stage. The primary measure is F1, the rate of complete missions: episodes with no safety breach, the hoop passed, and the AUV latched under the moving boat, out of the valid episodes flown at 0.5\,m/s. A rate is reported as a count with a 95\% Clopper--Pearson interval. A time or a distance is reported as a median and a range, over the episodes in which it is defined, with their number.
@@ -709,7 +726,7 @@ The second statement can hold without the third, if the first incumbent is alrea
 Table~\ref{tab:pilot} is the pilot. Table~\ref{tab:inc0} is the first incumbent after the lock, the present constants on 20 valid episodes. Table~\ref{tab:promo} has one row for each challenger tested.
 
 \begin{table}[t]
-\caption{Pilot. Placeholder: no data.}
+\caption{Pilot, on 7 December 2026. A dash is not yet measured. B1 here is the error of the lap's mean radius and mean speed; the largest errors, which the measure asks for, have not been extracted, so it is not marked as met.}
 \label{tab:pilot}
 \centering
 \begin{tabular}{llcc}
@@ -719,7 +736,7 @@ Table~\ref{tab:pilot} is the pilot. Table~\ref{tab:inc0} is the first incumbent 
 D1 & Canonical replication & --- of --- & --- \\
 D2 & Model replication & --- of --- & --- \\
 D3 & Planning time (s) & --- & n/a \\
-B1 & Circle lap (m, m/s) & ---, --- & --- \\
+B1 & Circle lap (m, m/s) & 0.26, 0.011 & --- \\
 B2 & Constants file & --- of 10 & --- \\
 F & Complete records & --- of 10 & --- \\
 \bottomrule
@@ -772,9 +789,9 @@ None is recorded. The method is not yet locked.
 \section{Limitations}
 \label{sec:limits}
 
-The lake bed is a bowl, not a survey. The hoop tube is a collision surface matched to the visible ring, so a pass that meets the tube can contact it. The 0.40\,m acceptance gate sits inside that tube. The bed and the other props are not solid, and the thrusters have no collision. Buoyancy does not depend on the hull's submerged volume beyond the density field. The 0.3\,N trim is a model choice that matches the simulated rest pose; it is not a measured vehicle.
+The lake bed is a bowl, not a survey. The hoop tube is a collision surface matched to the visible ring, so a pass that meets the tube can contact it. The 0.40\,m acceptance gate sits inside that tube. In the tours of Table~\ref{tab:tours} a contact did not fail a pass; it does now (Section~\ref{sec:pilotstatus}). The bed and the other props are not solid, and the thrusters have no collision. Buoyancy does not depend on the hull's submerged volume beyond the density field. The 0.3\,N trim is a model choice that matches the simulated rest pose; it is not a measured vehicle.
 
-The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits. Section~\ref{sec:learning} is a method for that case and has produced no episode: the boat has no circle behaviour yet, the language layer has no circle step, the rendezvous reference has no term for a turning boat, and the constants of Table~\ref{tab:theta} are not yet read from one place that a sampler can set.
+The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits. Section~\ref{sec:learning} is a method for that case. Its parts now exist and ten pilot episodes have been flown with the boat on its circle (Section~\ref{sec:pilotstatus}). The method is not locked and no challenger has been promoted, so there is no rate with the boat underway yet, and nothing has shown that the method improves the system.
 
 Coverage, the rendezvous transit out to the glide, and the search pattern still use timed references. The hold behaviour, which is the force loop at a point, still swings the nose tens of degrees at near-zero force. That is the same heading rule that refuses to yaw on a tiny horizontal force, and it is visible in the trajectory logs.
 

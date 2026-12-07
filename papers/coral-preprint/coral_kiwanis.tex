@@ -117,7 +117,7 @@ with $F_{\max}=144\,\mathrm{N}$. Pitch is limited on cruise behaviours, 45$^\cir
 \section{From a sentence to a behaviour}
 \label{sec:coral}
 
-Fig.~\ref{fig:stack} is the whole path. Three web frontends share one operator: the DeepGIS search page, its WebXR cockpit, and the robot panel already used for the lab's other vehicles. The panel takes a sentence and a callsign. A phrase the recognizer knows becomes typed steps with no language model. Open wording goes to the model, which may emit only those same steps. \CoRAL{} then runs one step. In the aquatic twin a ROS~2 behaviour publishes the offboard setpoint, PX4 flies it, and Gazebo is the Kiwanis world that holds both robots. Video and status return to the pages. No stage emits raw thrust.
+Fig.~\ref{fig:stack} is the whole path. Three web frontends share one operator: the DeepGIS search page, its WebXR cockpit \cite{deepgis2026}, and the robot panel already used for the lab's other vehicles \cite{substrate2026}. The panel takes a sentence and a callsign. A phrase the recognizer knows becomes typed steps with no language model. Open wording goes to the model, which may emit only those same steps. \CoRAL{} then runs one step. In the aquatic twin a ROS~2 behaviour publishes the offboard setpoint, PX4 flies it, and Gazebo is the Kiwanis world that holds both robots. Video and status return to the pages. No stage emits raw thrust.
 
 \begin{figure*}[t]
 \centering
@@ -147,7 +147,7 @@ Fig.~\ref{fig:stack} is the whole path. Three web frontends share one operator: 
 \end{figure*}
 
 \subsection{What the operator says}
-The operator interface is the same one used for the lab's other vehicles: a sentence, a callsign, and a status channel. For this pair the callsigns share one simulator. A sentence may name either vehicle. Fig.~\ref{fig:panel} is that panel during a tour.
+The operator interface is the same one used for the lab's other vehicles: a sentence, a callsign, and a status channel. A bridge presents the pair under the command and status topics that every robot of the lab answers \cite{substrate2026}. For this pair the callsigns share one simulator. A sentence may name either vehicle. Fig.~\ref{fig:panel} is that panel during a tour.
 
 \begin{figure*}[t]
 \centering
@@ -169,7 +169,7 @@ The aquatic behaviours that matter for the joint mission are:
 
 Boat \texttt{goto} and \texttt{survey} run on \otterk{}, in a lane of their own. A boat behaviour and an AUV behaviour can run at the same time, each under its own command. A second command for a vehicle that is already busy is refused. Three behaviours were added after the runs of Section~\ref{sec:results}: a boat \texttt{circle} (Section~\ref{sec:learning}), a boat \texttt{spin}, and an AUV \texttt{spin\_dock} (Section~\ref{sec:spin}).
 
-One file is the catalogue. A registry lists every command the behaviour node executes: five for the boat, eleven for the AUV, and abort and reset for either. An entry holds the command's parameters with their defaults and units, the name the language layer uses for the step, and, for a constant that the sampler of Section~\ref{sec:learning} may change, its interval. The behaviours read their parameters from the registry when they start. A test checks that the language layer's step names and the registry's agree. The lab's agent tools expose the registry through one read-only call, so an agent asked what the pair can do answers from the file the vehicles run on. A mission is a file beside it: a sentence, a lane of steps for each vehicle, and the rules between the lanes.
+One file is the catalogue. A registry lists every command the behaviour node executes: five for the boat, eleven for the AUV, and abort and reset for either. An entry holds the command's parameters with their defaults and units, the name the language layer uses for the step, and, for a constant that the sampler of Section~\ref{sec:learning} may change, its interval. The behaviours read their parameters from the registry when they start. A test checks that the language layer's step names and the registry's agree. The lab's agent tools expose the registry through one read-only call, so an agent asked what the pair can do answers from the file the vehicles run on. Three other worlds of the lab now keep a registry of the same shape \cite{substrate2026}. A mission is a file beside it: a sentence, a lane of steps for each vehicle, and the rules between the lanes.
 
 \subsection{Fixed phrases before the planner}
 Some sentences are missions we have already decided how to fly. Those are recognized before the language model, in a fixed order: a stop, then the joint tour, then search-then-dock, then approach-then-dock, then a lone search or rendezvous, then other direct behaviours, and only then the planner.
@@ -582,7 +582,7 @@ $K_{P} = 0.7$ and $K_{V} = 1.5$ the controller's gains, and $\mathbf{w}$ the acc
 \end{equation}
 A semidefinite program minimises the trace of the position block of $Q$ under (\ref{eq:tubelmi}), with a line search over $\alpha$. The bound $w_{\max}$ is the 95th percentile of the unmodelled acceleration in episodes 4 and 5: 0.67\,m/s$^2$ horizontally and 0.44\,m/s$^2$ vertically. The result is a tube of 0.77\,m horizontally and 0.51\,m vertically around the plan, at $\alpha = 0.55$.
 
-The tube is conservative and conditional. It is wider than the 0.55\,m weld gate, so it does not certify the latch. It holds only while the velocity correction is unsaturated, up to an error of 0.57\,m, and while the reference moves smoothly. It is drawn on the display and scored in each flight's verdict. Scored again from the guide logs at 2\,Hz, episodes 6, 7, and 9 never left the tube once inside it. Episode 8 left it on 12 of 82 samples, each time when a camera fix arrived after seconds of coasting and moved the reference. That is the smooth-reference condition failing, not the controller. Its use so far is as a monitor that says when the plan and the hull have parted, and why.
+The tube is conservative and conditional. It is wider than the 0.55\,m weld gate, so it does not certify the latch. It holds only while the velocity correction is unsaturated, up to an error of 0.57\,m, and while the reference moves smoothly. It is drawn on the display and scored in each flight's verdict. Scored again from the guide logs at 2\,Hz, episodes 6, 7, and 9 never left the tube once inside it. Episode 8 left it on 12 of 82 samples, each time when a camera fix arrived after seconds of coasting and moved the reference. That is the smooth-reference condition failing, not the controller. Its use so far is as a monitor that says when the plan and the hull have parted, and why. The lunar-orbit twin fits the same kind of bound to its chaser, where it is tight enough to set the latch gate \cite{moonfall2026}.
 
 \section{Continual improvement with the boat underway}
 \label{sec:learning}
@@ -919,6 +919,12 @@ The language layer will still fly whatever typed step the planner emits. The fix
 
 \bibitem{twinsrepo}
 ``Digital twins of the {DREAMS} Lab's robots,'' Earth Innovation Hub. [Online]. Available: \url{https://github.com/Earth-Innovation-Hub/digital-twins}
+
+\bibitem{deepgis2026}
+J.~Das, ``{DeepGIS}: A geospatial mission operations system with a spatiotemporal world model,'' Earth Innovation Hub, Tech. Rep., Dec.\ 2026. [Online]. Available: \url{https://github.com/DREAMS-lab/deepgis}
+
+\bibitem{substrate2026}
+J.~Das, ``{DREAMS}: A multi-agent physical {AI} substrate for missions across digital twin worlds,'' Earth Innovation Hub, Tech. Rep., Dec.\ 2026. [Online]. Available: \url{https://github.com/DREAMS-lab/deepgis/tree/master/manuscripts/dreams-substrate-techreport}
 
 \bibitem{moonfall2026}
 J.~Das, ``Moonfall-Dreams: A lunar-orbit digital twin for vision-guided axial docking with a spinning target,'' Earth Innovation Hub, Tech. Rep., Dec.\ 2026. [Online]. Available: \url{https://github.com/Earth-Innovation-Hub/digital-twins/tree/main/papers/moonfall-techreport}

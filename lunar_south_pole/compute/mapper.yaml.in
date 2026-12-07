@@ -1,0 +1,16 @@
+# earth-rover compute/mapping/rover_mapper.py for the lunar rover, GPS-denied. run_compute.sh fills the
+# rover's spawn pose in the site frame from site.json: the map frame is the site frame, so the hopper and
+# the rover share it.
+rover_mapper:
+  ros__parameters:
+    ns: /rover
+    gps: false
+    initial_pose: [@X@, @Y@, @YAW@]
+    publish_z: true
+    initial_z: @Z@
+    prior: ""
+    lidar_xyz: [0.15, 0.0, 1.65]
+    ground: local
+    map_center: [@X@, @Y@]      # the grid round the spawn: the site origin is 61 m off
+    half_extent: 60.0
+    objects_3d: false

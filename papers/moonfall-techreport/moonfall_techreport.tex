@@ -45,20 +45,21 @@ Axial Docking with a Spinning Target\\[0.4em]
 \begin{abstract}
 Moonfall-Dreams is a Gazebo digital twin of two small free-flying spacecraft in a
 100\,km circular lunar orbit. Both craft fly unmodified PX4 autopilots in
-software-in-the-loop. A ROS~2 node commands them in body force and torque, and
+software-in-the-loop (SITL) simulation. A ROS~2 node commands them in body force and torque, and
 PX4 estimates their state and allocates the command over sixteen cold-gas
 nozzles. A custom Gazebo system plugin applies the nozzle forces and the
 Clohessy--Wiltshire relative-orbit forces about a reference orbit at the world
 origin. The task is the axial docking from the film \emph{Interstellar}. The station
 spins about its docking axis, which points radially. The chaser starts 10\,m behind it
-on the V-bar with a position prior good to 1--2\,m, finds the station by a side
+on the V-bar (the line along the orbital velocity) with a position prior good to 1--2\,m, finds the station by a side
 AprilTag that faces it once per spin turn, and moves to a hold point on the axis. There
 it matches the spin rate and phase and closes along the axis until a latch welds the two
 together. The chaser navigates only by its two cameras and its own PX4 attitude and
 velocity; Gazebo's ground truth is used for grading. This report gives the frames, the
 relative-orbit and rigid-body models, the nozzle allocation, the camera and
 pose-from-tags geometry with an error model, the $\alpha$--$\beta$ relative-state filter,
-the guidance stage machine with a windowed settle gate, and the PD wrench controllers. It
+the guidance stage machine with a windowed settle gate, and the proportional--derivative
+(PD) controllers that command force and torque. It
 also describes the threading of the 15\,Hz camera / 50\,Hz control loop, which turned out
 to matter. Thirteen dockings from the hold point all succeeded: ten on vision against
 station spins of $\pm5$, $\pm10$ and $\pm15^\circ$/s, and three on truth. The vision runs'
@@ -66,9 +67,11 @@ median true attach error was 2.6\,cm and 1.4$^\circ$, inside the latch's 10\,cm 
 30$^\circ$ envelope; the worst, 7.7\,cm and 19.8$^\circ$, came from a long blind coast.
 The closed-form models predict the stand-offs at which the tags leave the image and the
 measured split between well-observed spin phase and poorly observed tilt. The runs also
-expose an actuation effect in PX4 itself: its 6-DOF allocator stops any motor commanded
+expose an actuation effect in PX4 itself: its six-degree-of-freedom (6-DOF) control
+allocator stops any motor commanded
 below 2\%, a 20\,mN floor per nozzle pair that sets the twin's centimetre-level tracking
-bands. An offline semidefinite program bounds the tracking tube from flown logs and
+bands. An offline semidefinite program (SDP), a convex optimization over matrices, bounds
+the region the tracking error cannot leave from flown logs, and
 turns the latch gate and blind back-out time into certified values; dithering small
 commands below the floor cuts the vertical disturbance by 62\%, removes a 1.5\,cm axial
 trail and halves the lateral error. With the approach, seven of eight runs from 10\,m (six on vision, two on truth)
@@ -111,8 +114,9 @@ Moonfall-Dreams is the first orbital twin in our \code{digital-twins} repository
 its aerial, ground and aquatic twins. Its design goals are:
 \begin{enumerate}
 \item \textbf{The real flight stack in the loop.} Both craft run stock PX4
-  \cite{meier2015px4} in software-in-the-loop. PX4 does state estimation (EKF2) and
-  control allocation. The experiment code commands body force and torque, as it would
+  \cite{meier2015px4} in software-in-the-loop. PX4 does state estimation (with EKF2, its
+  extended Kalman filter) and control allocation (the map from a desired force and torque
+  to individual actuator commands). The experiment code commands body force and torque, as it would
   on hardware.
 \item \textbf{Orbital relative dynamics, without orbital-scale numerics.} The world is the
   local-vertical/local-horizontal (LVLH) frame of a 100\,km circular lunar orbit. The
@@ -125,7 +129,7 @@ its aerial, ground and aquatic twins. Its design goals are:
 \end{enumerate}
 
 \paragraph{Contributions.} (i) A gz-sim system plugin that turns PX4's eight reversible
-ESC channels into sixteen nozzle forces and adds the CW forces, with gravity
+electronic-speed-controller (ESC) output channels into sixteen nozzle forces and adds the CW forces, with gravity
 offloaded the way an air-bearing table does it (Section~\ref{sec:dyn}). (ii) An airframe definition that lets
 PX4's 6-DOF control allocator fly a thruster-only craft with no PX4 changes
 (Section~\ref{sec:vehicle}). (iii) A tag-based relative-navigation pipeline with
@@ -140,8 +144,9 @@ open-loop perception grading, and the identification of PX4's 2\% motor stop as 
 dominant tracking-error source (Section~\ref{sec:results}). (vii) A V-bar approach on a
 single side tag of the spinning station, with lock, gating and an inter-camera handover,
 and the finding that tilting the chaser corrupts PX4's yaw estimate
-(Section~\ref{sec:approach}). (viii) An offline SDP tube that certifies the latch
-thresholds, and sub-floor dithering, compared with the unoptimized system
+(Section~\ref{sec:approach}). (viii) An offline SDP that bounds the tracking error and
+certifies the latch thresholds, and dithering of commands below PX4's motor floor, both
+compared with the unoptimized system
 (Section~\ref{sec:opt}). (ix) A non-rotating station marker and a language door: a
 skill vocabulary, a deterministic parser and a mission supervisor that put the whole
 mission behind the lab's chat agent (Section~\ref{sec:ops}).
@@ -154,6 +159,41 @@ Section~\ref{sec:results} reports the docking campaign, Section~\ref{sec:approac
 the approach from 10\,m and its runs, Section~\ref{sec:opt} compares the system with and
 without optimization, and Section~\ref{sec:ops} the interfaces through
 which the twin is observed and operated. Limitations and reproduction close the report.
+
+\paragraph{How to read this report.} The report is written to be usable as a worked
+example of a complete perception--action system, not only as a record of results. It
+assumes the background of a first-year graduate course in robotics or aerospace:
+rigid-body kinematics with rotation matrices and quaternions, linear feedback control of
+a second-order system, the pinhole camera model, and basic least squares. Everything else
+is introduced where it is first used, and Table~\ref{tab:acronyms} collects the
+abbreviations. A reader new to orbital mechanics can read Section~\ref{sec:dyn} for the
+physical picture and skip the derivations; a reader interested mainly in visual
+servoing can go from Section~\ref{sec:overview} straight to Sections~\ref{sec:percep}--\ref{sec:ctrl}
+and then Section~\ref{sec:results}. Each method section ends with the numbers it predicts,
+and the experiment sections check those numbers against the logs. That pattern, a
+closed-form estimate first and a measurement second, is the habit the report tries to teach.
+
+\begin{table}[t]
+\centering
+\caption{Abbreviations used in the report.}
+\label{tab:acronyms}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll@{\hspace{1.2em}}ll@{}}
+\toprule
+CW & Clohessy--Wiltshire equations & LMI & linear matrix inequality\\
+DDS & Data Distribution Service (middleware) & LVLH & local-vertical/local-horizontal frame\\
+DOF & degree of freedom & MPC & model predictive control\\
+EKF2 & PX4's extended Kalman filter & NED, FRD & north--east--down, forward--right--down\\
+ENU, FLU & east--north--up, forward--left--up & PD & proportional--derivative (control)\\
+ESC & electronic speed controller & PnP & Perspective-$n$-Point\\
+GUI & graphical user interface & QP & quadratic program\\
+HUD & heads-up display & SDP & semidefinite program\\
+IMU & inertial measurement unit & SITL & software in the loop\\
+IPPE & infinitesimal plane-based pose est. & V-bar & the target's velocity direction\\
+LLM & large language model & wrench & a force and torque pair\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 %=====================================================================
 \section{System overview}
@@ -258,7 +298,7 @@ $\pm$ tangent pair (red, PX4 motors 1--4) and a $\pm z_b$ pair (green, motors 5-
   The docking axis is $+z_s$, and the port faces $-z_s$, toward the Moon.
 \item[$\mathcal C$] OpenCV optical frame of the up camera: $z$ forward, $x$ right, $y$ down.
   The forward camera's frame is defined the same way (Section~\ref{sec:appsee}).
-\item[NED / FRD] PX4's world and body frames.
+\item[NED / FRD] PX4's world (north--east--down) and body (forward--right--down) frames.
 \end{description}
 $R_{ab}\in SO(3)$ maps coordinates in frame $b$ to frame $a$, and $\vec p_a$ is a
 position in $a$. Quaternions are Hamilton, scalar-first, $q=(w,\vec q_v)$, with
@@ -354,13 +394,14 @@ decimetres, small next to the controller's authority but not negligible against 
 \end{figure}
 
 \subsection{Gravity offload}
-The world keeps Earth gravity ($-9.8\,\hat{\vec Z}$), but every link of both craft sets
-\code{<gravity>false</gravity>}. The craft therefore float, while Gazebo's IMU, which
+The world keeps Earth gravity ($-9.8\,\hat{\vec Z}$), but every link of both craft
+switches it off in its model file
+(\code{<gravity>false</gravity>}). The craft therefore float, while Gazebo's IMU, which
 reads specific force against the \emph{world} gravity vector, still reports 1\,$g$
 along body $-z$. To PX4 this looks like a vehicle resting on an air-bearing table: EKF2
 aligns roll and pitch normally, and the land detector of the underwater-vehicle
-defaults never reports ``landed''. That is why the experiment disarms with force
-(MAVLink parameter 21196). The price is that the accelerometer does not see the
+defaults never reports ``landed''. That is why the experiment disarms with force (the
+force-disarm code 21196 of MAVLink, PX4's command protocol). The price is that the accelerometer does not see the
 $\sim$0\,$g$ of real orbit. Section~\ref{sec:limits} returns to this.
 
 \subsection{Docking latch}
@@ -489,15 +530,20 @@ That order was found by projecting truth corners under every ordering
 
 \subsection{Pose from tags}
 Let $\{\vec X_j\}$ be the station-frame corners of all detected tags and
-$\{\vec x_j\}$ their pixels. PnP seeks
+$\{\vec x_j\}$ their pixels. Recovering a camera pose from known 3-D points and their
+images is the Perspective-$n$-Point (PnP) problem; in its least-squares form it seeks
 \begin{equation}
 (R_{cs},\vec t_{cs}) = \arg\min_{R,\vec t}\ \sum_j \left\|\vec x_j - \pi\!\left(K(R\vec X_j + \vec t)\right)\right\|^2,
 \label{eq:pnp}
 \end{equation}
-where $\pi$ is the perspective division.
+where $\pi$ is the perspective division, $\pi(x,y,z)=(x/z,\,y/z)$. The cost is the
+\emph{reprojection error}: the pixel distance between where the corners were detected and
+where the candidate pose says they should appear.
 \begin{itemize}
 \item \textbf{One tag.} Four coplanar points give the classic two-fold
-  ambiguity of planar pose. We solve with IPPE \cite{collins2014}, which returns both
+  ambiguity of planar pose: a small square seen nearly face-on looks almost the same tilted
+  slightly toward or away from the camera. We solve with infinitesimal plane-based pose
+  estimation (IPPE) \cite{collins2014}, which returns both
   solutions in the tag's own frame, shift each to the station frame,
   $\vec t\leftarrow \vec t + R(-x_0,-y_0,-z_{\text{plate}})$, and keep the solution
   with the lower score
@@ -507,7 +553,9 @@ where $\pi$ is the perspective division.
   \end{equation}
   The prior is that the chaser is nearly upright relative to the station, which holds
   throughout the mission.
-\item \textbf{Two or three tags.} All corners go into one SQPnP solve
+\item \textbf{Two or three tags.} The corners are still coplanar, but spread over a much
+  wider part of the plate, which makes the two candidate poses easy to tell apart. All of
+  them go into one SQPnP solve
   \cite{terzakis2020} (globally optimal for \eqref{eq:pnp}), refined by
   Levenberg--Marquardt.
 \end{itemize}
@@ -634,9 +682,11 @@ $H=[1\ 0]$ and $\vec k=[\alpha,\ \beta/T]\T$. Its characteristic polynomial is
 \begin{equation}
 \lambda^2 - (2-\alpha-\beta)\lambda + (1-\alpha) = 0,
 \end{equation}
-which is stable for $0<\alpha<2$, $0<\beta<4-2\alpha$ (Jury). Our gains give a complex pair
+which is stable (both roots inside the unit circle) for $0<\alpha<2$, $0<\beta<4-2\alpha$,
+by the Jury test for discrete-time polynomials. Our gains give a complex pair
 with $|\lambda|=\sqrt{1-\alpha}=0.775$, a time constant of $-T/\ln|\lambda|=0.26$\,s.
-The filter is a type-2 tracker: a constant spin rate is followed without bias. For
+The filter is a type-2 tracker: like a control loop with two integrators, it follows a
+ramp input, here a phase growing at a constant spin rate, with no steady-state bias. For
 white measurement noise of variance $\sigma^2$, the steady-state variance-reduction
 ratios \cite{kalata1984} are
 \begin{equation}
@@ -1094,6 +1144,8 @@ have similar image patterns at long range, only increases the variances, which m
 \bibitem{terzakis2020} G.~Terzakis and M.~Lourakis, ``A consistently fast and globally optimal solution to the perspective-n-point problem,'' in \emph{Proc.\ ECCV}, 2020, pp.~478--494.
 \bibitem{kalata1984} P.~R. Kalata, ``The tracking index: A generalized parameter for $\alpha$--$\beta$ and $\alpha$--$\beta$--$\gamma$ target trackers,'' \emph{IEEE Transactions on Aerospace and Electronic Systems}, vol.~AES-20, no.~2, pp.~174--182, 1984.
 \bibitem{mcp2024} Anthropic, ``Model Context Protocol specification,'' 2024. \url{https://modelcontextprotocol.io}
+\bibitem{boyd1994} S.~Boyd, L.~El~Ghaoui, E.~Feron, and V.~Balakrishnan, \emph{Linear Matrix Inequalities in System and Control Theory}. SIAM, 1994.
+\bibitem{boyd2004} S.~Boyd and L.~Vandenberghe, \emph{Convex Optimization}. Cambridge University Press, 2004.
 \bibitem{lee2010} T.~Lee, M.~Leok, and N.~H. McClamroch, ``Geometric tracking control of a quadrotor UAV on SE(3),'' in \emph{Proc.\ IEEE CDC}, 2010, pp.~5420--5425.
 \end{thebibliography}
 

@@ -4,7 +4,12 @@ Callsign **kestrel**, shares container `digital-twin-locutus` with badger, ROS d
 
 ## What this folder ships
 
-Nothing beyond this note. The vehicle itself is the stock PX4 Gazebo model
+This note, the site template below, and `media/`: a 30 s camera fly-around of
+the Locutus world with kestrel and badger parked
+([`locutus_flyaround.mp4`](media/locutus_flyaround.mp4), GIF at 2x speed), made by
+`media/make_reel/` (`orbit_rec.py` circles the Gazebo GUI camera and grabs display :1,
+`xwin.py` enlarges the Gazebo window first, `compose.py` crops and encodes).
+The vehicle itself is the stock PX4 Gazebo model
 `x500_gimbal` (airframe `4019_gz_x500_gimbal`) from
 [PX4/PX4-gazebo-models](https://github.com/PX4/PX4-gazebo-models).
 

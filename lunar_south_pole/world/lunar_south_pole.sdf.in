@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sdf version="1.9">
+  <!-- Lunar south pole: the summit of the Shackleton - de Gerlache connecting
+       ridge (LOLA Site01, 89.44 S). Template; terrain/make_terrain.py fills the
+       @TOKENS@ and writes lunar_south_pole.sdf.
+
+       Frame "site": origin on the ridge summit, +X/+Y parallel to the polar
+       stereographic grid of the LOLA DEM, +Z up. There is no compass frame and
+       no GPS here: both vehicles navigate in this one local frame.
+
+       Gravity: the world keeps 9.8 m/s^2 so that each IMU reads 1 g at rest and
+       PX4's EKF2 (which assumes Earth gravity) stays consistent. LunarGravity
+       pushes every free link up by m (9.8 - 1.62), so everything moves, falls
+       and loads its wheels as it would under 1.62 m/s^2.
+
+       Light: one directional sun 1.5 degrees above the horizon, no sky, almost
+       no ambient. Shadows inside the 512 m heightmap are cast live; shadows on
+       the far-field mesh are baked into its albedo for this sun azimuth. -->
+  <world name="lunar_south_pole">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>0 0 0</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <scene>
+      <grid>false</grid>
+      <ambient>0.012 0.012 0.014 1</ambient>
+      <background>0 0 0 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-apply-link-wrench-system" name="gz::sim::systems::ApplyLinkWrench"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <plugin filename="lunar-gravity-system" name="lunar::LunarGravity">
+      <gravity>1.62</gravity>
+    </plugin>
+
+    <!-- Landing pad latch: the hopper's base_link welds to the rover's pad when
+         it is within 12 cm and 20 degrees of the nest, and starts latched. -->
+    <plugin filename="gz-sim-link-attacher-system" name="gz::sim::systems::LinkAttacher">
+      <parent_model>lunar_rover_0</parent_model>
+      <parent_link>base_link</parent_link>
+      <child_model>moonfall_hopper_1</child_model>
+      <child_link>base_link</child_link>
+      <command_topic>/lunar/pad/command</command_topic>
+      <attach_topic>/lunar/pad/attach</attach_topic>
+      <detach_topic>/lunar/pad/detach</detach_topic>
+      <state_topic>/lunar/pad/state</state_topic>
+      <nest_pose>@NEST@ 0 0 0</nest_pose>
+      <snap_to_nest>true</snap_to_nest>
+      <max_attach_distance>0.12</max_attach_distance>
+      <max_attach_angle>0.35</max_attach_angle>
+      <auto_attach_on_start>true</auto_attach_on_start>
+      <require_proximity>true</require_proximity>
+      <state_period>0.2</state_period>
+    </plugin>
+
+    <gui fullscreen="0">
+      <!-- Fits the 1240x900 VNC desktop. Add panels (entity tree, image display)
+           from the menu at the top right. -->
+      <window>
+        <width>1236</width>
+        <height>850</height>
+        <position_x>0</position_x>
+        <position_y>0</position_y>
+      </window>
+      <plugin filename="MinimalScene" name="3D View">
+        <gz-gui>
+          <title>3D View</title>
+          <property type="bool" key="showTitleBar">false</property>
+          <property type="string" key="state">docked</property>
+        </gz-gui>
+        <engine>ogre2</engine>
+        <scene>scene</scene>
+        <ambient_light>0.012 0.012 0.014</ambient_light>
+        <background_color>0 0 0</background_color>
+        <camera_pose>@GUI_CAM@</camera_pose>
+        <camera_clip><near>0.1</near><far>30000</far></camera_clip>
+      </plugin>
+      <plugin filename="EntityContextMenuPlugin" name="Entity context menu">
+        <gz-gui>
+          <property key="state" type="string">floating</property>
+          <property key="width" type="double">5</property>
+          <property key="height" type="double">5</property>
+          <property key="showTitleBar" type="bool">false</property>
+        </gz-gui>
+      </plugin>
+      <plugin filename="GzSceneManager" name="Scene Manager">
+        <gz-gui>
+          <property key="resizable" type="bool">false</property>
+          <property key="width" type="double">5</property>
+          <property key="height" type="double">5</property>
+          <property key="state" type="string">floating</property>
+          <property key="showTitleBar" type="bool">false</property>
+        </gz-gui>
+      </plugin>
+      <plugin filename="InteractiveViewControl" name="Interactive view control">
+        <gz-gui>
+          <property key="resizable" type="bool">false</property>
+          <property key="width" type="double">5</property>
+          <property key="height" type="double">5</property>
+          <property key="state" type="string">floating</property>
+          <property key="showTitleBar" type="bool">false</property>
+        </gz-gui>
+      </plugin>
+      <plugin filename="CameraTracking" name="Camera Tracking">
+        <gz-gui>
+          <property key="resizable" type="bool">false</property>
+          <property key="width" type="double">5</property>
+          <property key="height" type="double">5</property>
+          <property key="state" type="string">floating</property>
+          <property key="showTitleBar" type="bool">false</property>
+        </gz-gui>
+      </plugin>
+      <plugin filename="MarkerManager" name="Marker manager">
+        <gz-gui>
+          <property key="resizable" type="bool">false</property>
+          <property key="width" type="double">5</property>
+          <property key="height" type="double">5</property>
+          <property key="state" type="string">floating</property>
+          <property key="showTitleBar" type="bool">false</property>
+        </gz-gui>
+      </plugin>
+      <plugin filename="SelectEntities" name="Select Entities">
+        <gz-gui>
+          <property key="resizable" type="bool">false</property>
+          <property key="width" type="double">5</property>
+          <property key="height" type="double">5</property>
+          <property key="state" type="string">floating</property>
+          <property key="showTitleBar" type="bool">false</property>
+        </gz-gui>
+      </plugin>
+      <plugin filename="WorldControl" name="World control">
+        <gz-gui>
+          <title>World control</title>
+          <property type="bool" key="showTitleBar">false</property>
+          <property type="bool" key="resizable">false</property>
+          <property type="double" key="height">72</property>
+          <property type="double" key="z">1</property>
+          <property type="string" key="state">floating</property>
+          <anchors target="3D View">
+            <line own="left" target="left"/>
+            <line own="bottom" target="bottom"/>
+          </anchors>
+        </gz-gui>
+        <play_pause>true</play_pause>
+        <step>true</step>
+        <start_paused>false</start_paused>
+      </plugin>
+      <plugin filename="WorldStats" name="World stats">
+        <gz-gui>
+          <title>World stats</title>
+          <property type="bool" key="showTitleBar">false</property>
+          <property type="bool" key="resizable">false</property>
+          <property type="double" key="height">110</property>
+          <property type="double" key="width">290</property>
+          <property type="double" key="z">1</property>
+          <property type="string" key="state">floating</property>
+          <anchors target="3D View">
+            <line own="right" target="right"/>
+            <line own="bottom" target="bottom"/>
+          </anchors>
+        </gz-gui>
+        <sim_time>true</sim_time>
+        <real_time>true</real_time>
+        <real_time_factor>true</real_time_factor>
+        <iterations>false</iterations>
+      </plugin>
+    </gui>
+
+    <light name="sun" type="directional">
+      <pose>0 0 200 0 0 0</pose>
+      <cast_shadows>true</cast_shadows>
+      <intensity>@SUN_INTENSITY@</intensity>
+      <direction>@SUN_DIR@</direction>
+      <diffuse>1 0.98 0.95 1</diffuse>
+      <specular>0.02 0.02 0.02 1</specular>
+    </light>
+
+    <!-- The image's darkest pixel is z = @Z_MIN@. Physics places the heightmap
+         by the model pose and ignores <pos>; rendering (Terra) places it by
+         <pos> and ignores the model pose. So the offset is given both ways,
+         once each. tools/probe_terrain.py checks that the two surfaces and
+         height.npy agree. -->
+    <model name="terrain">
+      <static>true</static>
+      <pose>0 0 @Z_MIN@ 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <heightmap>
+              <uri>file://@TERRAIN@/heightmap.png</uri>
+              <size>@SIZE@</size>
+              <pos>0 0 0</pos>
+            </heightmap>
+          </geometry>
+          <surface>
+            <friction><ode><mu>0.9</mu><mu2>0.9</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <heightmap>
+              <use_terrain_paging>false</use_terrain_paging>
+              <texture>
+                <size>@TILE@</size>
+                <diffuse>file://@TERRAIN@/regolith_diffuse.png</diffuse>
+                <normal>file://@TERRAIN@/regolith_normal.png</normal>
+              </texture>
+              <uri>file://@TERRAIN@/heightmap.png</uri>
+              <size>@SIZE@</size>
+              <pos>0 0 @Z_MIN@</pos>
+            </heightmap>
+          </geometry>
+        </visual>
+      </link>
+    </model>
+
+    <model name="far_field">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <cast_shadows>false</cast_shadows>
+          <geometry><mesh><uri>file://@TERRAIN@/far_field.obj</uri></mesh></geometry>
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+            <specular>0 0 0 1</specular>
+            <pbr><metal>
+              <albedo_map>file://@TERRAIN@/far_albedo.png</albedo_map>
+              <roughness>1.0</roughness>
+              <metalness>0.0</metalness>
+            </metal></pbr>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+@ROCKS@
+  </world>
+</sdf>

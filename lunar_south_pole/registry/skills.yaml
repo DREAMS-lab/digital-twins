@@ -1,0 +1,80 @@
+# southpole skill registry: the vocabulary of the lunar south pole twin
+# (digital-twin-lunar-south-pole), callsign southpole = the team of the
+# lunar rover (/rover) and the moonfall hopper riding on it (/dreams).
+#
+# Read by ops/lunar_skills.py (the supervisor's instruction parser: `phrases`
+# are regexes on the lower-cased instruction, skills tried in file order, so
+# the start-anchored abort wins over "abort the moonbase mission" and the
+# mission wins over a reset inside its own sentence; params give defaults and
+# bounds) and, as a copy, by dreams_mcp's operations agent (team brief,
+# team_manifest). A param with `bounds` outside which the skill is refused
+# carries the envelope that has actually been flown.
+
+catalog: southpole
+version: 1
+
+skills:
+  abort:
+    vehicle: southpole
+    title: abort
+    aliases: [stop, cancel, halt, hold]
+    language: [abort]
+    phrases: ['^\W*(please\s+)?(abort|stop|halt|cancel|kill|hold|freeze)\b']
+    note: >-
+      Stops a running mission: the mission run is killed, the hopper holds
+      where it is (hovering if it is flying, latched if it is on the pad) and
+      the rover stops. Send the moonbase mission again or reset to continue.
+    params: {}
+
+  moonbase_mission:
+    vehicle: southpole
+    title: moonbase_mission
+    aliases: [south pole moonbase mission, moonbase mission, moonbase survey, survey the moonbase]
+    language: [moonbase_mission]
+    phrases:
+      - '\bmoon ?base\b'
+      - '\blunar base\b'
+      - '\bsou?th? ?-?pole\b.*\b(mission|survey|base)\b'
+      - '\bsurvey\b.*\bbase\b'
+    note: >-
+      The rover drives from the landing site to the DeepGIS lunar base's apron
+      while the moonfall hopper lifts off its pad, flies a survey ring round the
+      base with its forward camera on it, comes back over the parked rover and
+      lands on its pad. The twin is reset first (rover at the landing site, hopper
+      latched; about 60 s), then about 5 min of flight. Navigation is Gazebo truth
+      into EKF2 (the vision modes are in development).
+    stages: [reset, takeoff, transit, survey, return, land, done]
+    params:
+      alt_m:
+        default: 20.0
+        unit: m
+        bounds: [10.0, 30.0]
+        note: survey height above the base's pad
+      radius_m:
+        default: 65.0
+        unit: m
+        bounds: [60.0, 90.0]
+        note: >-
+          survey ring radius round the base centre (the base's footprint reaches
+          52 m; the ring's chords keep 60 m clear of it)
+      points:
+        default: 12
+        bounds: [8, 24]
+        note: ring points, flown counter-clockwise from the one nearest the landing site
+      reset:
+        default: true
+        choices: [true, false]
+        note: >-
+          true = restart the twin first; false ("from here", "no reset") = fly from
+          where the vehicles are (the hopper must be latched on the rover)
+
+  reset:
+    vehicle: southpole
+    title: reset
+    aliases: [reset the simulation, restart the twin]
+    language: [reset]
+    phrases: ['\b(reset|restart|respawn)\b']
+    note: >-
+      Restarts Gazebo, both PX4s, the Gazebo GUI and the HUD: the rover at the
+      landing site, the hopper latched on its pad. About 60 s.
+    params: {}

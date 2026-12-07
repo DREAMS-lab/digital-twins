@@ -21,6 +21,14 @@ site map. Built on the Locutus image (`digital-twin-locutus:llm`).
 - **Gravity.** The world keeps 9.8 m/s^2 so IMUs read 1 g and PX4's estimator is
   consistent; the `LunarGravity` world system lifts every free link by
   m (9.8 - 1.62), so bodies move under 1.62 m/s^2.
+- **Moonbase.** The DeepGIS moon app's lunar base ("lunar base" by popo57,
+  CC BY 4.0), fetched once from deepgis.org by `moonbase/mk_moonbase.py`:
+  turned Z-up, its ground slab dropped, 50 box colliders from its parts
+  (`MOONBASE_URL` overrides the source). `make_terrain.py` places it 90-150 m from
+  the rover's start on the flattest, sunniest pad with an easy drive to it
+  (currently 92 m away, apron 46 m out on the drive line), levels the ground
+  under it and keeps boulders off the pad and the drive line. `site.json`
+  `moonbase` has its pose, pad radius, apron and footprint.
 
 ## Vehicles
 
@@ -51,12 +59,14 @@ R3LIVE++ or FAST-LIVO2 on the stereo pair and lidar), generate the models with
 
 ```bash
 ./install.sh [ssh-host] [container]   # or: ./install.sh --local, inside the container
-start_lunar.sh                        # in the container; --headless for no GUI
+start_lunar.sh                        # in the container; --headless for no GUI or HUD
 stop_lunar.sh
 ```
 
-`install.sh` generates the models and airframes, builds the terrain (about 15 s),
-compiles the three Gazebo plugins and installs the ROS nodes. Environment:
+`install.sh` generates the models and airframes, fetches and converts the
+moonbase once (pip-installs `trimesh` if missing), builds the terrain (about 15 s),
+compiles the three Gazebo plugins, installs the ROS nodes and (re)starts the
+mission supervisor. Environment:
 `LUNAR_MODEL_ARGS` (passed to `mk_models.py`), `LUNAR_TERRAIN_ARGS` (passed to
 `make_terrain.py`, e.g. `--sun-az 135`), `LUNAR_KEEP_TERRAIN=1` to skip the
 terrain build. Rebuilding `terrain/connecting_ridge.npz` from the DEM needs
@@ -86,6 +96,45 @@ python3 /root/lunar_south_pole/tools/cmd.py dreams "takeoff 10" 30
 python3 /root/lunar_south_pole/tools/cmd.py rover "goto -52 -45" 60
 python3 /root/lunar_south_pole/tools/cmd.py dreams "land" 90
 ```
+
+## Moonbase mission, HUD and the language door
+
+`ros/moonbase_mission.py LOG.jsonl [--alt 20] [--radius 65] [--points 12]` flies
+the demo: the hopper lifts off the rover's pad, the rover drives to the base's
+apron, the hopper flies a survey ring round the base with its forward camera on
+it, comes back over the parked rover and lands on its pad. It publishes the plan
+(latched) on `/lunar/mission/plan` and its progress on `/lunar/mission/state`, and
+ends with `RESULT completed|failed|stopped {json}`. Navigation is Gazebo truth
+for now; the vision modes are in development.
+
+With the GUI, `start_lunar.sh` also lays out the VNC desktop (`desktop_layout.sh`:
+Gazebo on the left, a full-height column on the right) and opens
+`rqt_image_view` on `/lunar/hud/image`, the AR HUD from `ros/lunar_hud.py`
+(640x1200 at 5 Hz, `LUNAR_HUD=0` to turn it off): the rover's front camera and the
+hopper's forward camera, each overlaid with the base's footprint box and range,
+the apron, the survey ring and next waypoint, the other vehicle, the rover's
+path to its goal, a horizon line and a heading tape; under them a site map with
+both tracks and a panel with the mission stage, each vehicle's nav source, mode,
+speed, position and distance to goal, and the sun.
+
+`ops/lunar_supervisor.py` (respawn loop `lunar_supervisor.sh`, started by
+`install_inner.sh` and `start_lunar.sh`, outside `ros/` so resets leave it up)
+speaks the dreams_llm_ros2 mission-supervisor contract for callsign
+**southpole**:
+
+| Topic | |
+|---|---|
+| `/southpole/mission_supervisor/operator_command` | in: JSON `{type: instruction\|abort\|reset, id, text, dry_run}` |
+| `/southpole/mission_supervisor/status` | out: phase, mission stage, `last_operator_command` (result, message, plan, steps) |
+| `/southpole/drone_context/summary` | out: one paragraph on both vehicles and the base, 1 Hz |
+
+Instructions are parsed by `ops/lunar_skills.py` against `registry/skills.yaml`
+(deterministic, `python3 -m pytest lunar_south_pole/ops/test_lunar_skills.py`):
+`moonbase_mission` ("execute south pole moonbase mission", "moonbase survey at 25 m,
+80 m radius", "... from here" to skip the reset; altitude 10-30 m, radius 60-90 m,
+8-24 points), `abort` (the hopper holds, the rover stops) and `reset`. A mission
+runs `ops/run_mission.sh` (reset with the GUI and HUD, wait for both executors,
+fly), about 6 min in all; runs are logged to `/root/lunar_south_pole/runs/`.
 
 ## Tools
 

@@ -12,7 +12,7 @@ Output  OUT/
     far_field.obj      the rest of the 16 km DEM tile as a mesh with a hole
     far_albedo.png     its albedo with the cast shadows baked in
     rocks/rocks_N.obj  boulders, one mesh per tone, in site coordinates
-    site.json          frame, sun, heightmap scaling, spawn poses
+    site.json          frame, sun, heightmap scaling, spawn poses, moonbase pad
     lunar_south_pole.sdf   the world, from world/lunar_south_pole.sdf.in
 
 What is real and what is synthetic: the LOLA DEM resolves the ridge and
@@ -25,6 +25,7 @@ one of the azimuths for which extract_dem.py baked the far-field shadows.
 
 usage: make_terrain.py [--data connecting_ridge.npz] [--out DIR] [--sun-az 45]
                        [--sun-intensity 12] [--seed 598] [--world-in FILE]
+                       [--moonbase DIR]
 """
 import argparse
 import json
@@ -50,6 +51,13 @@ G_MOON = 1.62
 SUN_INTENSITY = 12.0     # exposure: sunlit regolith facing the sun sits just under white
 # Hopper body origin in the rover frame while it sits latched on the landing pad.
 NEST = (-1.05, 0.0, 0.992)
+# The moonbase (moonbase/mk_moonbase.py) stands on a graded pad: level out to
+# MOONBASE_PAD (its footprint reaches 52 m at the corners), blended back over
+# MOONBASE_FEATHER, MOONBASE_RANGE from the rover's spawn, with the apron where the
+# rover parks MOONBASE_APRON out along the base's +X, 12 m clear of the buildings.
+MOONBASE_PAD, MOONBASE_FEATHER = 52.0, 14.0
+MOONBASE_RANGE = (90.0, 150.0)
+MOONBASE_APRON = 46.0
 
 
 def smoothstep(x):
@@ -293,6 +301,57 @@ def sample(z, x, y):
     return float(ndimage.map_coordinates(z, [[(y + half) / CELL], [(x + half) / CELL]], order=1)[0])
 
 
+def moonbase_site(z, lit, spawn):
+    """Where the base goes: a sunlit spot MOONBASE_RANGE from the spawn whose ground is closest to level
+    over the pad, with a drivable straight line from the spawn to the apron in front of it.
+    -> (x, y, yaw, apron xy): yaw turns the base's +X toward the spawn, the apron is on that axis."""
+    half = (N - 1) * CELL / 2
+    z1, lit1 = z[::4, ::4], lit[::4, ::4]                     # 1 m
+    xs = np.arange(z1.shape[1]) - half
+    k = 2 * int(MOONBASE_PAD) + 1
+    mean = ndimage.uniform_filter(z1, k)
+    std = np.sqrt(np.maximum(ndimage.uniform_filter(z1 * z1, k) - mean * mean, 0))
+    sun = ndimage.uniform_filter(lit1.astype(np.float32), k)
+    gy, gx = np.meshgrid(xs, xs, indexing="ij")
+    d = np.hypot(gx - spawn[0], gy - spawn[1])
+    inside = (np.abs(gx) < half - MOONBASE_PAD - MOONBASE_FEATHER) & (np.abs(gy) < half - MOONBASE_PAD - MOONBASE_FEATHER)
+    ok = inside & (d >= MOONBASE_RANGE[0]) & (d <= MOONBASE_RANGE[1])
+    cost = np.where(ok, std + 3.0 * (1 - sun), np.inf)
+    smooth = ndimage.gaussian_filter(z1, 2.0)
+    sy, sx = np.gradient(smooth)
+    slope = np.degrees(np.arctan(np.hypot(sx, sy)))
+    relief = ndimage.maximum_filter(z1, 3) - ndimage.minimum_filter(z1, 3)
+    best = None
+    for flat in np.argsort(cost, axis=None)[:400:4]:
+        j, i = np.unravel_index(flat, cost.shape)
+        if not np.isfinite(cost[j, i]):
+            break
+        x, y = float(gx[j, i]), float(gy[j, i])
+        yaw = math.atan2(spawn[1] - y, spawn[0] - x)
+        apron = (x + MOONBASE_APRON * math.cos(yaw), y + MOONBASE_APRON * math.sin(yaw))
+        n = int(math.dist(spawn, apron))
+        t = np.linspace(0, 1, n)
+        px, py = spawn[0] + t * (apron[0] - spawn[0]), spawn[1] + t * (apron[1] - spawn[1])
+        rc = [py + half, px + half]
+        line = (np.percentile(ndimage.map_coordinates(slope, rc, order=1), 98)
+                + 10 * ndimage.map_coordinates(relief, rc, order=1).max())
+        total = cost[j, i] + 0.5 * line
+        if best is None or total < best[0]:
+            best = (total, x, y, yaw, apron)
+    _, x, y, yaw, apron = best
+    return x, y, yaw, apron
+
+
+def grade(z, x, y):
+    """The pad levelled at its mean height, blended back into the ground over MOONBASE_FEATHER."""
+    half = (N - 1) * CELL / 2
+    gy, gx = np.meshgrid(np.arange(N) * CELL - half, np.arange(N) * CELL - half, indexing="ij")
+    r = np.hypot(gx - x, gy - y)
+    level = float(z[r <= MOONBASE_PAD].mean())
+    w = smoothstep((r - MOONBASE_PAD) / MOONBASE_FEATHER).astype(np.float32)
+    return (level + (z - level) * w).astype(np.float32), level
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser()
@@ -302,6 +361,8 @@ def main():
     ap.add_argument("--sun-intensity", type=float, default=SUN_INTENSITY)
     ap.add_argument("--seed", type=int, default=598)
     ap.add_argument("--world-in", default=os.path.join(here, "..", "world", "lunar_south_pole.sdf.in"))
+    ap.add_argument("--moonbase", default="/root/lunar_south_pole/moonbase",
+                    help="model directory from moonbase/mk_moonbase.py (no base if it has no footprint.json)")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
@@ -327,6 +388,31 @@ def main():
     craters, fresh = crater_layer(rng, weight)
     rough = (0.035 * fractal((N, N), CELL, 0.5, 30.0, 1.8, rng)).astype(np.float32) * weight
     z = base + craters + rough
+    gy, gx = np.meshgrid(np.arange(N) * CELL - half, np.arange(N) * CELL - half, indexing="ij")
+
+    # 3. Spawn: the flattest sunlit spot within 70 m of the origin.
+    lit = shadow_mask(z, CELL, a.sun_az, el)
+    sy, sx = np.gradient(ndimage.gaussian_filter(z, 2.0 / CELL), CELL)
+    slope = np.degrees(np.arctan(np.hypot(sx, sy)))
+    rough_local = ndimage.maximum_filter(z, 13) - ndimage.minimum_filter(z, 13)     # relief over 3 m
+    cost = slope + 25.0 * ndimage.uniform_filter(rough_local, 25) + 40.0 * (1 - ndimage.uniform_filter(lit, 41))
+    cost[np.hypot(gx, gy) > 70.0] = 1e9
+    j, i = np.unravel_index(np.argmin(cost), cost.shape)
+    spawn = [float(gx[j, i]), float(gy[j, i])]
+    spawn_slope = float(slope[j, i])
+    spawn_yaw = math.radians(a.sun_az + 120.0)        # sun behind the right shoulder, off the lenses
+    spawn_yaw = (spawn_yaw + math.pi) % (2 * math.pi) - math.pi
+
+    # 4. Moonbase on a graded pad, if mk_moonbase.py has built the model.
+    moonbase = None
+    if os.path.exists(os.path.join(a.moonbase, "footprint.json")):
+        bx, by, byaw, apron = moonbase_site(z, lit, spawn)
+        z, level = grade(z, bx, by)
+        moonbase = {"x": round(bx, 2), "y": round(by, 2), "z": round(level, 3), "yaw": round(byaw, 4),
+                    "pad_radius_m": MOONBASE_PAD, "feather_m": MOONBASE_FEATHER,
+                    "apron": {"x": round(apron[0], 2), "y": round(apron[1], 2), "z": round(level, 3)},
+                    "model": a.moonbase,
+                    "footprint": json.load(open(os.path.join(a.moonbase, "footprint.json")))}
 
     # Gazebo scales the image so that its brightest pixel is the full <size> height
     # (physics and rendering both), so the image must span exactly 0..65535.
@@ -336,31 +422,29 @@ def main():
     Image.fromarray(png).save(os.path.join(out, "heightmap.png"))
     np.save(os.path.join(out, "height.npy"), z)
 
-    # 3. Sunlight map: shadows inside the patch, times the DEM-wide shadows.
+    # 5. Sunlight map: shadows inside the patch, times the DEM-wide shadows.
     lit = shadow_mask(z, CELL, a.sun_az, el)
     # Shadows thrown into the patch by terrain outside it (from the DEM-wide
     # mask). Gazebo cannot draw these, so lit.png leaves them out and matches
     # what the cameras see; site.json reports how much ground that is.
     x0, y0, lcell = float(data["lit_x0"]), float(data["lit_y0"]), float(data["lit_cell"])
     wide = data["lit"][azimuths.index(a.sun_az)][::-1].astype(np.float32) / 255.0   # row 0 = -Y
-    gy, gx = np.meshgrid(np.arange(N) * CELL - half, np.arange(N) * CELL - half, indexing="ij")
     wide_here = ndimage.map_coordinates(wide, [(gy - y0) / lcell - 0.5, (gx - x0) / lcell - 0.5], order=1)
     outside = float(((wide_here < 0.3) & (lit > 0.5)).mean())
     lit1m = lit[:N - 1, :N - 1].reshape(512, 4, 512, 4).mean(axis=(1, 3))
     Image.fromarray(np.clip(lit1m[::-1] * 255, 0, 255).astype(np.uint8)).save(os.path.join(out, "lit.png"))
 
-    # 4. Spawn: the flattest sunlit spot within 70 m of the origin.
-    sy, sx = np.gradient(ndimage.gaussian_filter(z, 2.0 / CELL), CELL)
-    slope = np.degrees(np.arctan(np.hypot(sx, sy)))
-    rough_local = ndimage.maximum_filter(z, 13) - ndimage.minimum_filter(z, 13)     # relief over 3 m
-    cost = slope + 25.0 * ndimage.uniform_filter(rough_local, 25) + 40.0 * (1 - ndimage.uniform_filter(lit, 41))
-    cost[np.hypot(gx, gy) > 70.0] = 1e9
-    j, i = np.unravel_index(np.argmin(cost), cost.shape)
-    spawn = [float(gx[j, i]), float(gy[j, i])]
-    spawn_yaw = math.radians(a.sun_az + 120.0)        # sun behind the right shoulder, off the lenses
-    spawn_yaw = (spawn_yaw + math.pi) % (2 * math.pi) - math.pi
+    # 6. Boulders: ejecta around the youngest craters over 5 m, and a sparse field;
+    # none on the moonbase pad or within 4 m of the rover's line to its apron.
+    def clear(x, y):
+        if moonbase is None:
+            return True
+        if math.hypot(x - moonbase["x"], y - moonbase["y"]) < MOONBASE_PAD + MOONBASE_FEATHER:
+            return False
+        ax, ay = moonbase["apron"]["x"] - spawn[0], moonbase["apron"]["y"] - spawn[1]
+        t = min(max(((x - spawn[0]) * ax + (y - spawn[1]) * ay) / (ax * ax + ay * ay), 0.0), 1.0)
+        return math.hypot(x - spawn[0] - t * ax, y - spawn[1] - t * ay) >= 4.0
 
-    # 5. Boulders: ejecta around the youngest craters over 5 m, and a sparse field.
     shapes, faces = rock_shapes(rng)
     rocks = []
     for cx, cy, diam in fresh:
@@ -376,7 +460,8 @@ def main():
     rock_list = []
     for x, y, s in rocks:
         s = min(s, 0.9)
-        if abs(x) > half - 15 or abs(y) > half - 15 or math.hypot(x - spawn[0], y - spawn[1]) < 6.0:
+        if (abs(x) > half - 15 or abs(y) > half - 15 or math.hypot(x - spawn[0], y - spawn[1]) < 6.0
+                or not clear(x, y)):
             continue
         zz = sample(z, x, y) + 0.25 * s * 0.6
         rot = rpy_matrix(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(0, 6.28))
@@ -424,7 +509,8 @@ def main():
                     "dem_shadow_not_drawn_fraction": outside},
         "horizon_deg": [float(v) for v in data["horizon"]],
         "spawn": {"x": spawn[0], "y": spawn[1], "z": spawn_z, "yaw": spawn_yaw,
-                  "slope_deg": float(slope[j, i])},
+                  "slope_deg": spawn_slope},
+        "moonbase": moonbase,
         "pad_nest": {"parent": "lunar_rover_0", "child": "moonfall_hopper_1", "xyz": list(NEST)},
         "rocks": {"count": len(rock_list), "half_size_m": "last column", "xyzs": rock_list},
         "seed": a.seed,
@@ -432,7 +518,11 @@ def main():
     with open(os.path.join(out, "site.json"), "w") as fh:
         json.dump(site, fh, indent=1)
 
-    cam = (spawn[0] - 9 * math.cos(spawn_yaw - 0.6), spawn[1] - 9 * math.sin(spawn_yaw - 0.6), spawn_z + 3.5)
+    if moonbase is None:
+        cam_yaw, back, up, pitch = spawn_yaw - 0.6, 9.0, 3.5, 0.25
+    else:   # behind the rover, looking over it at the base
+        cam_yaw, back, up, pitch = math.atan2(moonbase["y"] - spawn[1], moonbase["x"] - spawn[0]), 22.0, 10.0, 0.18
+    cam = (spawn[0] - back * math.cos(cam_yaw), spawn[1] - back * math.sin(cam_yaw), spawn_z + up)
     world = open(a.world_in).read()
     for key, val in {
         "@TERRAIN@": out,
@@ -443,14 +533,20 @@ def main():
         "@NEST@": " ".join(f"{v:.3f}" for v in NEST),
         "@SUN_DIR@": " ".join(f"{-v:.5f}" for v in to_sun),
         "@ROCKS@": "\n".join(rock_xml),
-        "@GUI_CAM@": f"{cam[0]:.2f} {cam[1]:.2f} {cam[2]:.2f} 0 0.25 {spawn_yaw - 0.6:.3f}",
+        "@MOONBASE@": "" if moonbase is None else (
+            f'    <include><uri>file://{a.moonbase}</uri><name>moonbase</name>'
+            f'<pose>{moonbase["x"]:.2f} {moonbase["y"]:.2f} {moonbase["z"]:.3f} 0 0 {moonbase["yaw"]:.4f}</pose></include>'),
+        "@GUI_CAM@": f"{cam[0]:.2f} {cam[1]:.2f} {cam[2]:.2f} 0 {pitch:.2f} {cam_yaw:.3f}",
     }.items():
         world = world.replace(key, val)
     with open(os.path.join(out, "lunar_south_pole.sdf"), "w") as fh:
         fh.write(world)
+    base = "" if moonbase is None else (
+        f", moonbase ({moonbase['x']:.1f}, {moonbase['y']:.1f}, {moonbase['z']:.1f}) "
+        f"{math.dist(spawn, (moonbase['x'], moonbase['y'])):.0f} m from the spawn")
     print(f"terrain: z {z.min():.1f}..{z.max():.1f} m, {lit.mean() * 100:.0f}% of the patch in sun, "
           f"{len(rock_list)} rocks, spawn ({spawn[0]:.1f}, {spawn[1]:.1f}, {spawn_z:.2f}) "
-          f"slope {slope[j, i]:.1f} deg yaw {math.degrees(spawn_yaw):.0f} deg -> {out}")
+          f"slope {spawn_slope:.1f} deg yaw {math.degrees(spawn_yaw):.0f} deg{base} -> {out}")
 
 
 if __name__ == "__main__":

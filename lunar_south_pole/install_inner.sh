@@ -30,7 +30,13 @@ done
 
 mkdir -p "$HOME_DIR/ros"
 cp "$GEN/sensors.json" "$HOME_DIR/"
-if [ "${LUNAR_KEEP_TERRAIN:-0}" != 1 ] || [ ! -f "$HOME_DIR/terrain/site.json" ]; then
+# The DeepGIS moon app's lunar base (fetched once from its public model store, kept in source.glb).
+python3 -c "import trimesh" 2>/dev/null || pip3 install -q "trimesh==4.11.5"
+if [ ! -f "$HOME_DIR/moonbase/footprint.json" ]; then
+  python3 "$PACK/moonbase/mk_moonbase.py" "$HOME_DIR/moonbase"
+fi
+if [ "${LUNAR_KEEP_TERRAIN:-0}" != 1 ] || [ ! -f "$HOME_DIR/terrain/site.json" ] ||
+   ! grep -q '"moonbase": {' "$HOME_DIR/terrain/site.json"; then
   # shellcheck disable=SC2086
   python3 "$PACK/terrain/make_terrain.py" --out "$HOME_DIR/terrain" ${LUNAR_TERRAIN_ARGS:-}
 fi
@@ -49,8 +55,15 @@ g++ -O2 -std=c++17 -shared -fPIC -o "$LIB/libgz-sim-link-attacher-system.so" \
 
 install -m 755 "$PACK/start_lunar.sh" /usr/local/bin/start_lunar.sh
 install -m 755 "$PACK/stop_lunar.sh" /usr/local/bin/stop_lunar.sh
+install -m 755 "$PACK/desktop_layout.sh" /usr/local/bin/desktop_layout.sh
 cp "$PACK"/ros/*.py "$HOME_DIR/ros/"
 mkdir -p "$HOME_DIR/tools" && cp "$PACK"/tools/* "$HOME_DIR/tools/"
+# The LLM stack's door: the southpole mission supervisor and its skill registry.
+rm -rf "$HOME_DIR/ops" "$HOME_DIR/registry"
+cp -r "$PACK/ops" "$PACK/registry" "$HOME_DIR/"
+install -m 755 "$PACK/ops/lunar_supervisor.sh" /usr/local/bin/lunar_supervisor.sh
+install -m 755 "$PACK/ops/supervisor_loop.sh" /usr/local/bin/lunar_supervisor_loop.sh
+lunar_supervisor.sh --restart
 rm -rf "$GEN"
 # The image's cv2 was built for NumPy 1 and does not import under its pip NumPy 2.
 python3 -c "import cv2; cv2.aruco.ArucoDetector" 2>/dev/null ||

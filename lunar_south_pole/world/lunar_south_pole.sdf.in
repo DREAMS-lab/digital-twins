@@ -248,5 +248,8 @@
     </model>
 
 @ROCKS@
+
+    <!-- The DeepGIS moon app's lunar base on its graded pad (moonbase/mk_moonbase.py). -->
+@MOONBASE@
   </world>
 </sdf>

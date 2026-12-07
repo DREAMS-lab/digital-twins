@@ -31,6 +31,15 @@ matches its spin and docks using only its cameras.
 [MP4](moonfall/media/moonfall_reel.mp4) · [`moonfall/`](moonfall/) ·
 [tech report](papers/moonfall-techreport/moonfall_techreport.pdf)
 
+The same mission in real time (2 min 54 s), as an operator sees it: asked for in the
+DeepGIS chat panel, flown in Gazebo, with the camera HUD in rqt. Captions mark each stage
+(approach, handover, hold, match, close, docked).
+
+[![moonfall real-time run: chat panel, Gazebo and camera HUD](moonfall/media/moonfall_realtime_poster.jpg)](moonfall/media/moonfall_realtime.mp4)
+
+[Real-time MP4](moonfall/media/moonfall_realtime.mp4) (no audio; annotated by
+`moonfall/media/make_reel/annotate_realtime.py`)
+
 ### Kiwanis Lake: CoRAL boat + AUV
 
 ![CoRAL full loop at Kiwanis Lake](papers/coral-preprint/full_loop_synced.gif)

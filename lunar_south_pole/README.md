@@ -5,6 +5,11 @@ connecting ridge (LOLA Site01), with an Earth Rover carrying a Moonfall hopper o
 its landing pad. Both vehicles run PX4 in a GPS-denied local frame and share one
 site map. Built on the Locutus image (`digital-twin-locutus:llm`).
 
+![Moonbase mission: Gazebo beside the AR HUD](media/moonbase_reel.gif)
+
+One run of the moonbase mission at 3-12x speed, started from the chat with
+"execute south pole moonbase mission" ([MP4](media/moonbase_reel.mp4)).
+
 ## What is in the world
 
 - **Terrain.** NASA PGDA product 78 (LOLA 5 m, Site01) resampled to 0.25 m posts,
@@ -142,6 +147,11 @@ fly), about 6 min in all; runs are logged to `/root/lunar_south_pole/runs/`.
 - `tools/probe_terrain.py`: check that physics and rendering both match
   `height.npy` (run with the twin stopped).
 - `tools/sensor_cost.py`: real-time factor and render CPU per set of subscribed sensors.
+- `media/make_reel/`: the reel above. `reel_run.sh` (in the twin, desktop up) starts
+  the mission and `reel_rec.py`, which steers the GUI camera per stage with `cam.sh`
+  and grabs the Gazebo window and `/lunar/hud/image` every 0.4 s;
+  `compose.py FRAMES OUT "RESULT"` lays them side by side, speeds each stage up and
+  writes the MP4, GIF and poster.
 
 ## Performance notes
 

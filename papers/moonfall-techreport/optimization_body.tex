@@ -15,11 +15,12 @@ control} (MPC) solves such a QP at every control tick over a short horizon of pr
 states and applies only the first command. Both earn their cost when constraints bind:
 when thrust saturates, when the nominal path would cross a keep-out zone or leave an
 approach cone, or when the target moves so that the chaser has to predict and intercept it.
-The lab's Kiwanis twin needed one for these reasons. Its underwater drone thrusts only
+The lab's Kiwanis twin needed one for these reasons~\cite{coral2026}. Its underwater drone thrusts only
 along its hull, so it cannot sit on the spin axis of the boat it docks with. It has to fly a
 circle once per turn of the boat, under limits on climb rate, a ceiling under the hull, and
 keeping the boat in its camera's view. An MPC trades these off over a 4\,s horizon at every
-tick, and an offline SDP of the kind built below sets its margins.
+tick. An offline SDP of the kind built below bounds its tracking error; that bound is wider
+than its latch gate, so there it serves as a monitor.
 
 None of these binds in moonfall. Guidance is posed in the station's rotating frame,
 where the port is stationary (Section~\ref{sec:guid}), so the spin enters only as a

@@ -13,7 +13,7 @@ in the loop, and can be driven from the DeepGIS chat panel on its port.
 
 ### Lunar south pole: rover + moonfall hopper at the DeepGIS moonbase
 
-![Lunar south pole moonbase mission](lunar_south_pole/media/moonbase_reel.gif)
+<img src="lunar_south_pole/media/moonbase_reel.gif" width="100%" alt="Lunar south pole moonbase mission">
 
 An Earth Rover carries the moonfall hopper across the Shackleton - de Gerlache ridge
 (LOLA terrain, 1.62 m/s², sun 1.5° above the horizon) to the DeepGIS lunar base; the
@@ -24,7 +24,7 @@ AR HUD. [MP4](lunar_south_pole/media/moonbase_reel.mp4) ·
 
 ### Cis-lunar orbit: Interstellar-themed docking
 
-![moonfall docking with a spinning station](moonfall/media/moonfall_reel.gif)
+<img src="moonfall/media/moonfall_reel.gif" width="100%" alt="moonfall docking with a spinning station">
 
 A small spacecraft in 100 km lunar orbit finds a station spinning at up to 15 deg/s,
 matches its spin and docks using only its cameras.
@@ -35,14 +35,14 @@ The same mission in real time (2 min 54 s), as an operator sees it: asked for in
 DeepGIS chat panel, flown in Gazebo, with the camera HUD in rqt. Captions mark each stage
 (approach, handover, hold, match, close, docked).
 
-[![moonfall real-time run: chat panel, Gazebo and camera HUD](moonfall/media/moonfall_realtime_poster.jpg)](moonfall/media/moonfall_realtime.mp4)
+<a href="moonfall/media/moonfall_realtime.mp4"><img src="moonfall/media/moonfall_realtime_poster.jpg" width="100%" alt="moonfall real-time run: chat panel, Gazebo and camera HUD"></a>
 
 [Real-time MP4](moonfall/media/moonfall_realtime.mp4) (no audio; annotated by
 `moonfall/media/make_reel/annotate_realtime.py`)
 
 ### Kiwanis Lake: CoRAL boat + AUV
 
-![CoRAL full loop at Kiwanis Lake](papers/coral-preprint/full_loop_synced.gif)
+<img src="papers/coral-preprint/full_loop_synced.gif" width="100%" alt="CoRAL full loop at Kiwanis Lake">
 
 The Heron boat **otter_k** carries the **xudrone** AUV docked under its hull; the AUV
 undocks to search, then rendezvous with the boat and re-docks (one full-loop run: top-down
@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/46dff431-1314-43bf-a0ac-9f17cd3ea11b
 
 ### Bishop fault scarp (Locutus): kestrel drone + badger rover
 
-![Locutus world fly-around](kestrel/media/locutus_flyaround.gif)
+<img src="kestrel/media/locutus_flyaround.gif" width="100%" alt="Locutus world fly-around">
 
 The Bishop fault-scarp terrain with the **kestrel** x500 gimbal drone and the **badger**
 Earth Rover parked on it (camera fly-around, GIF at 2x speed).
@@ -62,14 +62,12 @@ Earth Rover parked on it (camera fly-around, GIF at 2x speed).
 
 ### On-demand worlds: twin builder
 
-| Gazebo world built at a picked site | AI Pilot confirmation |
-|---|---|
-| ![twin builder world with OSM buildings](twin_builder/docs/img/gazebo_buildings.png) | ![AI Pilot create-twin confirmation](twin_builder/docs/img/pilot_confirm.png) |
+<img src="twin_builder/docs/img/gazebo_buildings.png" width="100%" alt="twin builder world with OSM buildings">
 
 A superuser confirm in the DeepGIS AI Pilot builds a session twin at a Cesium look-at
 point: a north-up satellite ground patch with OpenStreetMap building footprints as
 boxes, and one x500_gimbal session drone.
-[`twin_builder/`](twin_builder/)
+[AI Pilot confirmation](twin_builder/docs/img/pilot_confirm.png) · [`twin_builder/`](twin_builder/)
 
 ## Packs
 

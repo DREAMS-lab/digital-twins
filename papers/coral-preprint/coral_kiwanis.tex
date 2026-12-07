@@ -42,6 +42,8 @@ jdas@earthinnovationhub.org}
 Coral reefs are still monitored by diver surveys and by airborne imaging from one to two kilometres. \CoRAL{} (Collaborative Robotic Aquatic Laboratory) is a robot team for the scales between them, with ecologists in the loop. We describe its surface--underwater half: a spoken joint mission compiled into typed behaviours for a surface vehicle and an underactuated autonomous underwater vehicle (AUV) in a Gazebo twin of Kiwanis Lake, Tempe, and a method that closes a dream--build--fly--learn loop on that twin. The pair is \otterk{}, a digital twin of a catamaran autonomous surface vehicle (ASV) designed by the DREAMS Lab, and \xudrone{}, a digital twin of an AUV designed by the same lab, whose four thrusters push only along the hull. The AUV can pitch and yaw, and it cannot roll or sway. The demonstration mission is one sentence: undock, fly through a hoop, and rendezvous with the boat. A phrase recognizer, backed by a language model for open wording, compiles that sentence into detach, hoop, and rendezvous. A behaviour node runs one step at a time and keeps the AUV armed between steps.
 
 Straight legs use line-of-sight (LOS) guidance with no clock: the hull turns in place onto the line, a surge loop ramps and brakes, and pitch and heading close the depth and cross-track errors. In the twin, an 8\,m leg that began 173$^\circ$ off the line finished in 8.4\,s with thrust at most 0.24 of full scale and depth error at most 0.16\,m. The joint mission then passed the hoop 0.10\,m from the opening centre and latched under the boat. Ten restarts of a longer chain---detach, approach the bed tag, hoop, and rendezvous---from the same latched nest finished latched on nine trials. Those nine crossings lay 0.04--0.40\,m from the opening centre. The tenth search did not return.
+
+Two further missions move the nest. With the boat driving a 20\,m circle, nine of ten pilot episodes passed the hoop and latched; a sampler and a paired promotion test are in place to improve that mission and have promoted nothing yet. With the boat spinning in place at 10$^\circ$/s, the AUV, which cannot hover, matches the spin on a circle under the nest and rises into it. Guided by its upward camera, which tracks the pontoon outline and the tags, and by a model-predictive plan that keeps the boat in view, it latched on the first request in six of six flights of the final code, five of them inside the true weld gate.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -68,14 +70,15 @@ That path is one leg of a closed loop for physical AI. The loop is dream, build,
 
 The control contribution is narrower than the system. \xudrone{} is steered like a quadrotor lying on its side: the force the guidance wants is turned into a hull direction, and the thrust is the part of that force along the nose. That construction is a good fit for a curve whose acceleration is known, and a poor fit for a straight leg whose reference is a function of time. A carrot that moves on a clock pulls a lagging hull off the line, toward the carrot, and a carrot that brakes faster than the hull can stop pitches the nose. We replace the timed carrot on straight swims with LOS guidance \cite{fossen2011,lekkas2014}. Heading and pitch steer onto the line. Speed is a separate command. There is no time parameter for the lag to accumulate in.
 
-The paper makes three claims, each limited to the digital twin.
+The paper makes four claims, each limited to the digital twin.
 \begin{enumerate}
 \item A joint ASV--AUV mission can be compiled from one sentence into a fixed behaviour chain whose order does not depend on the spoken order, while open wording still goes to a planner.
 \item For this hull, waypoint legs should be path followers, not time-parameterized trajectory trackers. LOS swim is the first behaviour moved across that line.
 \item The hoop-and-dock chain is executable end to end: the AUV releases, crosses an authored opening, and latches under the boat on a centreline glide that does not orbit the nest.
+\item An AUV that cannot hover can dock under a boat that spins in place, by flying a circle about the nest at the boat's turn rate, with the boat's pose taken from one upward camera.
 \end{enumerate}
 
-Section~\ref{sec:related} places the work. Section~\ref{sec:world} describes the aquatic world and the robot team. Section~\ref{sec:coral} is the language and behaviour machine. Section~\ref{sec:control} is the hull law and the LOS swim. Section~\ref{sec:mission} is the hoop and the rendezvous. Section~\ref{sec:results} reports the runs. Section~\ref{sec:learning} sets out a method, not yet run, for improving the mission once the boat is underway. That method is to be locked before it is tested, and Section~\ref{sec:eval} holds the measures, the criteria, and the empty tables its tests will fill. Section~\ref{sec:conclusion} states what is not yet shown.
+Section~\ref{sec:related} places the work. Section~\ref{sec:world} describes the aquatic world and the robot team. Section~\ref{sec:coral} is the language and behaviour machine. Section~\ref{sec:control} is the hull law and the LOS swim. Section~\ref{sec:mission} is the hoop and the rendezvous. Section~\ref{sec:results} reports the runs. Section~\ref{sec:spin} is the dock under a spinning boat. Section~\ref{sec:learning} sets out a method, now in its pilot, for improving the mission once the boat is underway. That method is to be locked before it is tested, and Section~\ref{sec:eval} holds the measures, the criteria, and the tables its tests will fill. Section~\ref{sec:conclusion} states what is not yet shown.
 
 \section{Related work}
 \label{sec:related}
@@ -86,21 +89,23 @@ Guidance for vehicles that cannot sway is classical LOS path following \cite{fos
 
 Language-conditioned robot stacks usually stop at a plan: a model emits waypoints or code, and a separate controller tracks them. That split is right when the controller's assumptions match the vehicle. It fails when the plan is a clocked curve and the vehicle can only push along its nose. \CoRAL{} keeps the split, but the plan is a list of behaviours that already contain the vehicle's constraints. Fixed phrases cover the missions we are willing to fly without review. A language model covers the rest, and its output is still the same typed steps.
 
+Docking with a target that rotates is a familiar problem for spacecraft, where the chaser can hold a point and turn about it. The lab's lunar-orbit twin flies that case \cite{moonfall2026}. The case in Section~\ref{sec:spin} differs in the chaser: a hull that must keep moving to hold its depth. Its plan is a small quadratic program \cite{stellato2020} that starts from its own nominal trajectory, as in tube model-predictive control \cite{mayne2005}, and its error bound is an invariant ellipsoid from a linear matrix inequality \cite{boyd1994}.
+
 \section{Aquatic world and robot team}
 \label{sec:world}
 
 \subsection{The lake}
 The Gazebo world replaces an oversized rectangular lake with a shoreline taken from Kiwanis Lake in Tempe, Arizona. The published lake is about 13 acres, with a maximum depth of about 8\,ft. The model origin is the shoreline polygon's centroid. The bed is a visual bowl, 1\,m at the shore and 10\,m at the deepest point. There is no bathymetric survey in the mesh. The hoop tube is solid. The tag cube, rocks, buoys, and pier are not. Buoyancy is a density field below the plane $z=0$, not a free-surface mesh. Both vehicles spawn at the origin: the AUV a metre down, the boat on the surface. The twin is a sandbox. A separate twin of the same boat on Tempe Town Lake is left untouched.
 
-The world is large enough for the behaviours we care about and small enough that a missed depth command hits the bowl. A vertical loop is clamped above that floor. The hoop sits at the midpoint of a 9.25\,m water column. The bed tag cube sits on the bottom. These are authored landmarks, not detections of the real lake.
+The world is large enough for the behaviours we care about and small enough that a missed depth command hits the bowl. A vertical loop is clamped above that floor. The hoop sits at the midpoint of a 9.25\,m water column. The bed tag cube sits on the bottom. These are authored landmarks, not detections of the real lake. Thirty-six coral heads sit on the bed east of the hoop, in three forms (mound, branch, and plate), 0.30--0.75\,m across, placed from a file that records the position and form of each. They have no collision and no behaviour in this paper uses them. They are there for a mapping task, and they appear in the camera insets of Fig.~\ref{fig:spinhud}.
 
 \subsection{The surface vehicle}
-\otterk{} is a digital twin of a catamaran ASV designed by the DREAMS Lab. The boat is about the size of a Heron and runs PX4 in the same simulator as the AUV. Each pontoon is 1.20\,m long and 0.24\,m in diameter, and the pontoon centres are 0.76\,m apart, so the boat is 1.20\,m long and 1.00\,m across. The hull mass is 28\,kg. It is the dock, the moving frame for rendezvous, and a vehicle with its own behaviours: a surface goto and a survey. It has no camera in this world. The AUV is the only eye. Three AprilTags face the AUV. Tag 10, 0.40\,m, is centred on the underside of the deck and is the nest marker for station-keeping and docking. Tags 11 and 12, 0.24\,m, sit on the pontoon sterns and face aft, so the AUV's front camera can see them on the approach. A latch weld accepts the AUV near the boat origin, on the midline between the pontoons, within 0.6\,m and about 30$^\circ$ of attitude error.
+\otterk{} is a digital twin of a catamaran ASV designed by the DREAMS Lab. The boat is about the size of a Heron and runs PX4 in the same simulator as the AUV. Each pontoon is 1.20\,m long and 0.24\,m in diameter, and the pontoon centres are 0.76\,m apart, so the boat is 1.20\,m long and 1.00\,m across. The hull mass is 28\,kg. It is the dock, the moving frame for rendezvous, and a vehicle with its own behaviours: a surface goto and a survey. It has no camera in this world. The AUV is the only eye. Three AprilTags face the AUV. Tag 10, 0.40\,m, is centred on the underside of the deck and is the nest marker for station-keeping and docking. Tags 11 and 12, 0.14\,m, sit inside the 0.24\,m stern face of each pontoon and face aft, so the AUV's front camera can see them on the approach. A latch weld accepts the AUV near the boat origin, on the midline between the pontoons, within 0.6\,m and about 30$^\circ$ of attitude error.
 
 \subsection{The underwater vehicle}
 \xudrone{} is a digital twin of an AUV designed by the DREAMS Lab. The pressure hull is a tube 0.30\,m long and 0.22\,m in diameter. Four thrusters sit in a square at the stern so that every rotor pushes along the hull axis. That stern arrangement is related to the HippoCampus micro-AUV \cite{hackbarth2015}, and this hull was designed independently. Each thruster is limited to 36\,N, so full forward thrust is 144\,N. Pitch and yaw are differential thrust on a 0.14\,m arm. Roll commands produce no motor output; ballast keeps the hull upright. The hull and its sensor and rotor links mass 13.666\,kg and displace 13.70\,kg, so the vehicle is about 0.3\,N light and rests awash rather than sinking. Body-frame drag is modelled as $1.2v + 3v^{2}$ newtons along the nose and a much larger quadratic term laterally and vertically. That drag is why a sideways force is the wrong thing to ask for: the hull will not crab, and the force has to be turned into a heading.
 
-Three cameras look along the mission. The front camera serves the hoop, the stern tags, and the operator's video. The nadir camera sees the bed tag once the hull is over it. The upward camera, on the crown and pitched down, sees deck tag 10 during the dock. A downward range and a barometer feed the estimator. The control pose is that estimate, with Gazebo as a check: a tick whose estimate is stale or far from the simulator flies the simulator pose and records the miss.
+Three cameras look along the mission. The front camera serves the hoop, the stern tags, and the operator's video. The nadir camera sees the bed tag once the hull is over it. The upward camera, on the crown and pitched down, sees deck tag 10 during the dock. Its field of view was widened from 1.2 to 2.0\,rad for the mission of Section~\ref{sec:spin}; the runs of Section~\ref{sec:results} used the narrower lens. A downward range and a barometer feed the estimator. The control pose is that estimate, with Gazebo as a check: a tick whose estimate is stale or far from the simulator flies the simulator pose and records the miss.
 
 The actuation constraint is the one that organises the rest of the paper. Any commanded force $\mathbf{f}$ is realised by pointing the hull axis $\mathbf{x}_{b}$ along a feasible direction $\mathbf{d}$ and commanding the thrust
 \begin{equation}
@@ -162,7 +167,9 @@ The aquatic behaviours that matter for the joint mission are:
 \item \textbf{approach\_tag}, \textbf{coverage}, \textbf{shape}, \textbf{helix}: search, survey, geometric curves, and the original helix.
 \end{itemize}
 
-Boat \texttt{goto} and \texttt{survey} run on \otterk{}, in a lane of their own. A boat behaviour and an AUV behaviour can run at the same time, each under its own command. A second command for a vehicle that is already busy is refused.
+Boat \texttt{goto} and \texttt{survey} run on \otterk{}, in a lane of their own. A boat behaviour and an AUV behaviour can run at the same time, each under its own command. A second command for a vehicle that is already busy is refused. Three behaviours were added after the runs of Section~\ref{sec:results}: a boat \texttt{circle} (Section~\ref{sec:learning}), a boat \texttt{spin}, and an AUV \texttt{spin\_dock} (Section~\ref{sec:spin}).
+
+One file is the catalogue. A registry lists every command the behaviour node executes: five for the boat, eleven for the AUV, and abort and reset for either. An entry holds the command's parameters with their defaults and units, the name the language layer uses for the step, and, for a constant that the sampler of Section~\ref{sec:learning} may change, its interval. The behaviours read their parameters from the registry when they start. A test checks that the language layer's step names and the registry's agree. The lab's agent tools expose the registry through one read-only call, so an agent asked what the pair can do answers from the file the vehicles run on. A mission is a file beside it: a sentence, a lane of steps for each vehicle, and the rules between the lanes.
 
 \subsection{Fixed phrases before the planner}
 Some sentences are missions we have already decided how to fly. Those are recognized before the language model, in a fixed order: a stop, then the joint tour, then search-then-dock, then approach-then-dock, then a lone search or rendezvous, then other direct behaviours, and only then the planner.
@@ -295,7 +302,7 @@ LOS is the wrong tool for holding a point, for the last metre of a dock, and for
 \label{sec:mission}
 
 \subsection{Release}
-The mission starts with the AUV welded under the boat. Detach is a latch command, not a swim. The behaviour node reports the latch state and will not start a free-swim behaviour that the latch would fight. After detach, the baton rules of Section~\ref{sec:coral} apply: the hoop starts armed.
+The mission starts with the AUV welded under the boat. Detach is a latch command, not a swim. It is sent again at an interval until the latch reports the state that was asked for, and the step fails if that has not happened by a deadline. The behaviour node reports the latch state and will not start a free-swim behaviour that the latch would fight. After detach, the baton rules of Section~\ref{sec:coral} apply: the hoop starts armed.
 
 \subsection{The hoop}
 The hoop is a 1\,m vertical ring, authored at a fixed pose, with its opening along east--west. The rim is not tagged. The AUV searches a grid centred on the dock until orange pixels form a ring whose centre lies within 1.25\,m horizontally and 0.85\,m in depth of the authored hoop. A closed ring that fails that test does not start an approach. Range during search comes from the ellipse of the orange blob and the ring's known outer diameter. Fig.~\ref{fig:hoopview} is one pass at three moments. The latch is detached, and the HUD stays on the approach step even while the hull is in the opening.
@@ -476,6 +483,106 @@ Before the centreline glide, six rendezvous runs on the older point-pursuit term
 
 \subsection{Logs}
 Every behaviour on the shared controller writes a directory per run: a trajectory table in world coordinates, an event log, and a summary (error, saturation, nose limits, speed, distance, verdict). LOS rows add cross-track error, depth off the line, and the speed command. Runs are not overwritten. The summaries above were read back from those records. A single overwritten log had been the previous practice, and it is what made the pace failures harder to compare.
+
+\section{Docking under a spinning boat}
+\label{sec:spin}
+
+A second mission asks more of the same pair. \otterk{} turns in place at 10$^\circ$/s. \xudrone{} undocks, swims 7\,m ahead and down to 1.8\,m, comes back under the boat, matches the turn, and docks while it rises. The mission is named after the docking in the film \emph{Interstellar}, and the lab's lunar-orbit twin flies the same idea with a spacecraft and a spinning station \cite{moonfall2026}. Here the spin axis is vertical, the target is a boat, and the chaser cannot hover. The flights below are from 5~December 2026. They are demonstrations in the twin, not a rate.
+
+\subsection{The mission and the boat's spin}
+The mission is one of the files of Section~\ref{sec:coral}. The boat's lane is one step, \texttt{spin}. It starts when the AUV's first two steps are done, so that the hull is clear of the pontoons before the boat turns, and it is held 8\,s after the latch. The AUV's lane is detach, the swim, and \texttt{spin\_dock}. The planner was given the two new steps, on a branch of the language layer that is not yet merged, and the mission's sentence compiles to that plan. One flight was started from the sentence through the language interface, on the simulator's poses, and it latched.
+
+The boat's autopilot steers by differential thrust and has no yaw-rate setpoint. The spin step therefore commands a velocity of 1\,mm/s whose bearing advances at the rate asked for. The boat turned at 9.8--9.9$^\circ$/s for 10 asked, and its position drifted 2--33\,mm over 1.3--1.8 turns.
+
+\subsection{Matching a spin without hovering}
+\xudrone{} cannot stop under the nest and turn with it. Stopped, it rises, and it changes depth only by pitching while it moves. Matching the spin is therefore a circle. The hull flies a circle of radius $r = 1.2$\,m about the nest, 1.0\,m below it, at the boat's turn rate $\omega$, with its nose locked to the boat's heading. Its speed is $v = \omega r$, which is 0.21\,m/s at 10$^\circ$/s. Seen from the boat, the hull then sits still abeam of the nest and points the way the boat points (Fig.~\ref{fig:spin}a).
+
+The close slides the centre of that circle by one radius over 0.6 of a boat turn, so that the circle comes to pass through the nest, while the depth below the nest goes from 1.0 to 0.30\,m. In the boat's frame the hull comes in from abeam and passes under the nest. The latch is requested when the weld gate has held for 0.25\,s: a range of at most 0.55\,m, and yaw and tilt of at most 28$^\circ$. That gate sits inside the simulator's latch, which accepts 0.6\,m. A pass that does not latch is flown again, shifted, up to five times. Three things send the hull around to start again: an error of more than 1.8\,m from the reference, a boat that stops turning for 6\,s, and, on the camera, a lost track.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{spin_dock.pdf}
+\caption{The six camera-guided spin docks of the final code, from the simulator's poses at 10\,Hz, over the 70\,s before each latch. (a) \xudrone{} in the boat's frame, from above. The rectangles are the pontoons, the cross is the nest, the solid circle is the 0.55\,m weld gate, and the dashed circle is the 1.2\,m matching radius. With the boat turning counter-clockwise the hull holds to starboard, and clockwise to port. (b) Horizontal distance from the nest. The hull holds outside the commanded 1.2\,m (dashed), between about 1.2 and 1.6\,m, and comes in over the last ten seconds. (c) Depth below the nest, with the 1.0\,m matching depth and the 0.30\,m pass depth dashed. Episodes 5 and 8 took longer to match and are cut at 70\,s.}
+\label{fig:spin}
+\end{figure*}
+
+\subsection{First flights, on the simulator's poses}
+The first eight episodes guided on the simulator's poses of both vehicles. Seven latched, each on the first request and with no missed pass, in both directions of spin. One was stopped by hand: a depth trim gain of 0.35\,s$^{-1}$ cycled the depth by about 0.5\,m, and the hull never matched. The gain is now 0.08\,s$^{-1}$. In the four episodes flown with that gain the step took 43--58 simulated seconds. The hull was 0.89--1.16\,m below the nest in the 8\,s before the close and 0.24--0.39\,m below it in the last 2\,s.
+
+These flights also measured the flight controller's own estimate against the simulator. Its vertical velocity was wrong by up to 0.39\,m/s and its position by up to 0.47\,m, mostly in depth. The spin dock therefore trims its commanded depth on the measured depth below the nest. The other AUV behaviours still fly the raw estimate.
+
+\subsection{Seeing the boat from below}
+On the matching circle the nest is about 50$^\circ$ off the axis of the upward camera. The 1.2\,rad lens never saw it there. With 2.0\,rad the nest was in the image for 52--100\% of the last 15\,s before the close. The deck tag is still rarely decoded from the circle, because the near pontoon covers its edge. What the camera does see is the pontoons, two olive cylinders against a plain surface.
+
+The tracker uses both. It projects the pontoon pixels back onto the horizontal plane through the pontoon axes, at the measured depth below the boat, and fits to them the two 1.2\,m segments, 0.76\,m apart. The fit gives position and heading, the heading only up to a half turn. When no pontoon end is in view, the position along the pontoons is not observed, and the fit reports it as missing instead of as a number. No fit is made with the pontoon plane closer than 0.75\,m above the camera. When tag 10, 11, or 12 decodes, its corners give a full pose. Of the candidate solutions of two pose solvers \cite{collins2014,terzakis2020}, the one that reprojects best is kept, with a preference for a level boat; one solver alone had read the deck tag a half turn off. A Kalman filter on the boat's position, heading, and yaw rate, with a constant-rate model, fuses the two measurements. Three tag fixes that agree with each other, and that the track had rejected, start it again.
+
+The boat's estimate is made in the frame of the hull's own estimator, so an offset of that estimator cancels between the two. Three quantities still come from the simulator, each standing in for a sensor: the hull's depth, for a pressure sensor; the height of the boat's waterline, read once; and the boat's reported pose, for its telemetry. The reported pose is used only to get under the boat and to choose the half turn when a track starts. It is never fused once the camera has a track, and the matched stages do not run without one. Everything else the simulator supplies is for grading: the camera's error against the true boat, and the true weld gate at each latch request.
+
+\subsection{A plan that keeps the boat in view}
+During the match and the close the reference is planned again at every tick by a quadratic program \cite{stellato2020} of 16 steps of $\Delta t = 0.25$\,s. The model is a point with a first-order lag $\tau$ between the commanded velocity $\mathbf{u}$ and the velocity $\mathbf{v}$:
+\begin{equation}
+\mathbf{p}_{k+1} = \mathbf{p}_{k} + \Delta t\,\mathbf{v}_{k}, \qquad
+\mathbf{v}_{k+1} = \mathbf{v}_{k} + \frac{\Delta t}{\tau}\left(\mathbf{u}_{k} - \mathbf{v}_{k}\right).
+\label{eq:qpmodel}
+\end{equation}
+The cost is the error from the guide's reference in position and velocity, the command's distance from the reference velocity, and its change from step to step. The horizontal command stays within 0.25\,m/s of the reference velocity and the vertical command within 0.12\,m/s, which is about as fast as this hull climbs at this speed. A soft ceiling keeps the plan below the boat.
+
+The last constraint is what the camera needs. Because the nose is locked to the boat's heading, the camera's axes are known over the whole horizon, and keeping the boat's centre $\mathbf{p}_{b}$ in view is linear in the hull's position. With $\mathbf{a}_{i}$ the two image axes in the world, $h_{k}$ the height of the pontoon plane above the camera, $t_{i}$ the tangent of the half angle of view on axis $i$, and a slack $s_{k} \ge 0$ that the cost penalises,
+\begin{equation}
+\left|\mathbf{a}_{i}\cdot(\mathbf{p}_{b,k} - \mathbf{p}_{k})\right| \le 0.75\,t_{i}\,h_{k} + s_{k}, \qquad i = 1, 2.
+\label{eq:view}
+\end{equation}
+The view term fades out over the end of the close, where the hull has to go under the nest.
+
+Each plan starts from the previous plan and not from the measured hull, as in tube model-predictive control \cite{mayne2005}. The controller's own position loop and depth trim then take out the buoyancy and the drag that (\ref{eq:qpmodel}) leaves out. The first version started each plan from the measured hull, so those steady pulls never reached the position loop, and they carried the hull 1--2\,m off the circle. The plan is reset to the hull when the two are more than 0.4\,m apart. A solve took at most 21\,ms, and none failed in the six flights of Table~\ref{tab:spin}.
+
+\subsection{Flights on the camera}
+Four episodes came before the code of Table~\ref{tab:spin}. The first latched after one go-around and five requests. The second did not latch: the deck tag was read a half turn off, which turned the track around, and the plan drifted as described above. The next two could not start, because the failure had left the hull unlatched. The changes of the last two subsections followed.
+
+\begin{table}[t]
+\caption{Spin docks guided by the upward camera, final code. Time is the \texttt{spin\_dock} step in simulated seconds. Camera error is against the simulator's boat during the match and the close: median, with the 90th percentile in brackets, and the median heading error. True range is the simulator's range from the hull to the nest at the latch request; the skill's gate is 0.55\,m.}
+\label{tab:spin}
+\centering
+\begin{tabular}{clcccc}
+\toprule
+Ep. & Spin & Time & Position & Heading & True range \\
+ & & (s) & (cm) & (deg) & (m) \\
+\midrule
+4 & ccw & 69 & 3.5 (10.5) & 2.0 & 0.53 \\
+5 & cw & 134 & 6.4 (24) & 1.4 & 0.48 \\
+6 & ccw & 44 & 5.2 (9.2) & 1.5 & 0.42 \\
+7 & cw & 43 & 4.1 (9.1) & 1.7 & 0.48 \\
+8 & cw & 159 & 21 (82) & 2.6 & 0.39 \\
+9 & ccw & 43 & 6.7 (9.9) & 2.8 & 0.61 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All six episodes of Table~\ref{tab:spin} latched on the first request, and five flew no go-around. Episode 4 decoded no tag at all and docked on the pontoon outline alone. Episode 5 took about 66\,s to settle on the circle. Episode 8 is the poor one: the track coasted for seconds at a time and was started again four times, each new fix moved the reference, and the dock took one go-around and 159\,s. Episode 9 shows what the camera's error can cost. The camera's gate passed at 0.52\,m when the true range was 0.61\,m, so the latch was requested about 6\,cm early, outside the skill's own gate. The simulator's latch, which is looser, closed all the same. Five of the six requests were inside the true gate. Fig.~\ref{fig:spin} shows the six from the simulator's poses, and Fig.~\ref{fig:spinhud} is the AUV's display during one of them. The logs of both campaigns, and the script that draws Fig.~\ref{fig:spin} from them, are in the twins' repository \cite{twinsrepo}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{spin_dock_hud.png}
+\caption{The AUV's display during the match of episode 9. The background is the upward camera, with the tracked pontoon outline at the left. The strip at the top is the plan's horizon: how much of the allowed view each of its 16 steps uses. The panel lists the camera track and its error against the simulator, which is shown for grading only; the solver; the tube of Section~\ref{sec:tube}; and the weld gate. The insets are the front and down cameras, with coral heads on the bed, and a map.}
+\label{fig:spinhud}
+\end{figure}
+
+\subsection{A bound on the tracking error}
+\label{sec:tube}
+The flights give a bound on how far the hull strays from its plan. The controller's tracking error on each axis is modelled as $\dot{\mathbf{x}} = A\mathbf{x} + B\mathbf{w}$, with $\mathbf{x}$ the error and its rate,
+\begin{equation}
+A = \begin{bmatrix} 0 & 1 \\ -K_{V}K_{P} & -K_{V} \end{bmatrix}, \qquad
+B = \begin{bmatrix} 0 \\ 1 \end{bmatrix},
+\label{eq:tubemodel}
+\end{equation}
+$K_{P} = 0.7$ and $K_{V} = 1.5$ the controller's gains, and $\mathbf{w}$ the acceleration the model leaves out. For $|\mathbf{w}| \le w_{\max}$, the ellipsoid $\mathbf{x}^{\top}Q^{-1}\mathbf{x} \le 1$ is invariant if, for some $\alpha > 0$ \cite{boyd1994},
+\begin{equation}
+\begin{bmatrix} AQ + QA^{\top} + \alpha Q & B \\ B^{\top} & -(\alpha / w_{\max}^{2})\,I \end{bmatrix} \preceq 0 .
+\label{eq:tubelmi}
+\end{equation}
+A semidefinite program minimises the trace of the position block of $Q$ under (\ref{eq:tubelmi}), with a line search over $\alpha$. The bound $w_{\max}$ is the 95th percentile of the unmodelled acceleration in episodes 4 and 5: 0.67\,m/s$^2$ horizontally and 0.44\,m/s$^2$ vertically. The result is a tube of 0.77\,m horizontally and 0.51\,m vertically around the plan, at $\alpha = 0.55$.
+
+The tube is conservative and conditional. It is wider than the 0.55\,m weld gate, so it does not certify the latch. It holds only while the velocity correction is unsaturated, up to an error of 0.57\,m, and while the reference moves smoothly. It is drawn on the display and scored in each flight's verdict. Scored again from the guide logs at 2\,Hz, episodes 6, 7, and 9 never left the tube once inside it. Episode 8 left it on 12 of 82 samples, each time when a camera fix arrived after seconds of coasting and moved the reference. That is the smooth-reference condition failing, not the controller. Its use so far is as a monitor that says when the plan and the hull have parted, and why.
 
 \section{Continual improvement with the boat underway}
 \label{sec:learning}
@@ -793,6 +900,8 @@ The lake bed is a bowl, not a survey. The hoop tube is a collision surface match
 
 The swim comparison is three legs. The repeated tour is ten restarts from one nest pose: nine chains latched, and one hoop search was still open at 360\,s. That is a rate for this pose, this lighting, and a boat that stayed at the nest. It is not a rate over initial headings, boat speed, or water clarity. Docking against a fast boat remains the open case from the kinematic study that chose the rendezvous speed limits. Section~\ref{sec:learning} is a method for that case. Its parts now exist and ten pilot episodes have been flown with the boat on its circle (Section~\ref{sec:pilotstatus}). The method is not locked and no challenger has been promoted, so there is no rate with the boat underway yet, and nothing has shown that the method improves the system.
 
+The spin dock is six flights of one version of the code, at one spin rate, under a boat that turns about a fixed point. The hull's depth, the height of the waterline, and the boat's reported pose still come from the simulator. One of the six requests fell outside the true weld gate, and the error bound of Section~\ref{sec:tube} is wider than that gate. The solver for the plan was installed by hand into the running simulator and is not in its image; without it the guide flies the unplanned reference. The two language steps are on an unmerged branch.
+
 Coverage, the rendezvous transit out to the glide, and the search pattern still use timed references. The hold behaviour, which is the force loop at a point, still swings the nose tens of degrees at near-zero force. That is the same heading rule that refuses to yaw on a tiny horizontal force, and it is visible in the trajectory logs.
 
 The language layer will still fly whatever typed step the planner emits. The fixed tour is protected by the recognizer. A novel sentence is protected only by the behaviour's own checks: geofence and acceptance tests where they exist, and a busy lock. There is no separate auditor that rejects a plan after the model writes it. The model also does not yet return a plan of five steps whole, and it turned a boat circle into a survey without asking (Section~\ref{sec:dbf}).
@@ -800,13 +909,34 @@ The language layer will still fly whatever typed step the planner emits. The fix
 \section{Conclusion}
 \label{sec:conclusion}
 
-\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. Nine of ten restarts from the nest passed the hoop and latched, with the in-opening sample 0.04--0.40\,m from the centre. The next measurements that would change the claim are the same tour with the boat underway, run as dream, build, fly, learn (Section~\ref{sec:learning}), and the same LOS law on the lawnmower and on the rendezvous transit. The field is the outer loop; the twin is where that rehearsal loop is closed first.
+\CoRAL{} treats a joint lake mission as a sentence over a small set of behaviours, not as a trajectory the language model is free to invent. In the Kiwanis twin the sentence ``undock, fly through the hoop, and rendezvous with the boat'' is detach, then the hoop, then a centreline dock under \otterk{}. The AUV that flies those steps cannot sway. Straight legs therefore use LOS guidance and a surge speed loop, and the timed carrot that used to pull the hull off the line is kept only for curves, holds, and the dock's last metre. Nine of ten restarts from the nest passed the hoop and latched, with the in-opening sample 0.04--0.40\,m from the centre. With the boat spinning in place, the same hull matched the spin on a circle and latched on its upward camera in six flights of the final code, one of them outside the true weld gate. The next measurements that would change the claim are the tour with the boat underway, run as dream, build, fly, learn past its pilot (Section~\ref{sec:learning}); the spin dock repeated often enough to give a rate; and the same LOS law on the lawnmower and on the rendezvous transit. The field is the outer loop; the twin is where that rehearsal loop is closed first.
 
 \balance
 \begin{thebibliography}{99}
 
 \bibitem{coralrepo}
 ``{CoRAL}: Collaborative Robotic Aquatic Laboratory,'' Earth Innovation Hub. [Online]. Available: \url{https://github.com/Earth-Innovation-Hub/coral}
+
+\bibitem{twinsrepo}
+``Digital twins of the {DREAMS} Lab's robots,'' Earth Innovation Hub. [Online]. Available: \url{https://github.com/Earth-Innovation-Hub/digital-twins}
+
+\bibitem{moonfall2026}
+J.~Das, ``Moonfall-Dreams: A lunar-orbit digital twin for vision-guided axial docking with a spinning target,'' Earth Innovation Hub, Tech. Rep., Dec.\ 2026. [Online]. Available: \url{https://github.com/Earth-Innovation-Hub/digital-twins/tree/main/papers/moonfall-techreport}
+
+\bibitem{stellato2020}
+B.~Stellato, G.~Banjac, P.~Goulart, A.~Bemporad, and S.~Boyd, ``{OSQP}: An operator splitting solver for quadratic programs,'' \emph{Math.\ Program.\ Comput.}, vol.~12, no.~4, pp.~637--672, 2020.
+
+\bibitem{mayne2005}
+D.~Q. Mayne, M.~M. Seron, and S.~V. Rakovi\'{c}, ``Robust model predictive control of constrained linear systems with bounded disturbances,'' \emph{Automatica}, vol.~41, no.~2, pp.~219--224, 2005.
+
+\bibitem{boyd1994}
+S.~Boyd, L.~El~Ghaoui, E.~Feron, and V.~Balakrishnan, \emph{Linear Matrix Inequalities in System and Control Theory}. Philadelphia, PA, USA: SIAM, 1994.
+
+\bibitem{collins2014}
+T.~Collins and A.~Bartoli, ``Infinitesimal plane-based pose estimation,'' \emph{Int.\ J.\ Comput.\ Vis.}, vol.~109, no.~3, pp.~252--286, 2014.
+
+\bibitem{terzakis2020}
+G.~Terzakis and M.~Lourakis, ``A consistently fast and globally optimal solution to the perspective-n-point problem,'' in \emph{Proc.\ Eur.\ Conf.\ Comput.\ Vis.\ (ECCV)}, 2020, pp.~478--494.
 
 \bibitem{anand2020}
 H.~Anand, ``Coordinated navigation and localization of an autonomous underwater vehicle using an autonomous surface vehicle in the {OpenUAV} simulation framework,'' M.S.\ thesis, Arizona State Univ., Tempe, AZ, USA, Aug.\ 2020. [Online]. Available: \url{https://keep.lib.asu.edu/_flysystem/fedora/c7/233928/Anand_asu_0010N_20290.pdf}

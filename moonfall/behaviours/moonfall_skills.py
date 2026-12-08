@@ -3,7 +3,7 @@
 The vocabulary is ../registry/skills.yaml (MOONFALL_REGISTRY overrides the
 directory). parse() is deterministic and needs no model: the operations agent
 upstream turns free text into these phrases, and this module only accepts what
-the registry names, with its defaults and flown bounds. No ROS, no Gazebo.
+the registry names, with its defaults and bounds. No ROS, no Gazebo.
 """
 import os
 import re
@@ -63,10 +63,10 @@ def _mission_args(text, spec):
         guidance = "truth"
     elif VISION.search(text):
         guidance = "vision"
-    lo, hi = rate_spec.get("bounds", [-15.0, 15.0])
+    lo, hi = rate_spec.get("bounds", [-360.0, 360.0])
     min_abs = float(rate_spec.get("min_abs", 0.0))
     if not lo <= spin <= hi or abs(spin) < min_abs:
-        return None, (f"a station spin of {spin:+g} deg/s is outside the flown envelope "
+        return None, (f"a station spin of {spin:+g} deg/s is outside the mission limits "
                       f"({min_abs:g} to {hi:g} deg/s either way)")
     return {"spin_dps": spin, "guidance": guidance, "approach": approach}, None
 

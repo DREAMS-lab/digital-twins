@@ -56,11 +56,19 @@ def test_mission_approach(text, approach):
     assert len(plan["steps"]) == (8 if approach else 6)
 
 
-@pytest.mark.parametrize("text", ["interstellar mission at 20 deg/s", "interstellar mission at 2 deg/s",
-                                  "interstellar mission at -16 deg/s"])
-def test_outside_envelope(text):
+@pytest.mark.parametrize("text", ["interstellar mission at 361 deg/s", "interstellar mission at 2 deg/s",
+                                  "interstellar mission at -400 deg/s"])
+def test_outside_limits(text):
     plan, why = parse(text, SKILLS)
-    assert plan is None and "envelope" in why
+    assert plan is None and "limits" in why
+
+
+@pytest.mark.parametrize("text,spin", [("interstellar mission at 360 deg/s", 360.0),
+                                       ("interstellar mission clockwise at 360 deg/s", -360.0),
+                                       ("interstellar mission at 20 deg/s", 20.0)])
+def test_spin_up_to_360(text, spin):
+    plan, why = parse(text, SKILLS)
+    assert why is None and plan["args"]["spin_dps"] == spin
 
 
 @pytest.mark.parametrize("text,skill", [("abort", "abort"), ("stop the interstellar mission", "abort"),

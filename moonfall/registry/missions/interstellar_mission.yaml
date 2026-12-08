@@ -26,4 +26,4 @@ variants:
   from_hold: {moonfall: [interstellar_mission]}
 
 constraints:
-  - spin_within_flown_envelope
+  - spin_within_limits   # 5 to 360 deg/s either way (skills.yaml spin_dps bounds)

@@ -6,8 +6,8 @@
 # order, so the start-anchored abort wins over "abort the interstellar mission"
 # and the mission wins over a reset inside its own sentence; params give
 # defaults and bounds) and, as a copy, by dreams_mcp's operations
-# agent (team brief, team_manifest). A param with `bounds` outside which the
-# skill is refused carries the envelope that has actually been flown.
+# agent (team brief, team_manifest). A param's `bounds` are the mission
+# specification's limits (refused outside them); `flown` is what has been flown.
 
 catalog: moonfall
 version: 1
@@ -50,10 +50,11 @@ skills:
       spin_dps:
         default: 10.0
         unit: deg/s
-        bounds: [-15.0, 15.0]
+        bounds: [-360.0, 360.0]
+        flown: [5.0, 15.0]
         min_abs: 5.0
         note: >-
-          station spin, 5 to 15 deg/s either way (the flown envelope; refused outside it);
+          station spin, 5 to 360 deg/s either way (refused outside it; flown 5 to 15 so far);
           + = counter-clockwise about world +Z (radial), - = clockwise
       guidance:
         default: vision

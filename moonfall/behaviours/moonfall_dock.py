@@ -67,7 +67,13 @@ GATE_POS = 0.04
 GATE_ANG = np.radians(5.0)
 SETTLE_S = 5.0
 # Spin-rate match gate, deg/s; on vision the station's rate is a filtered camera derivative.
+# At high spin the rate and yaw gates are a share of the spin instead: both errors scale
+# with it (at 200 deg/s on vision, rate error median 1.8-2.5 deg/s and yaw p90 4 deg, so the
+# fixed 2 deg/s and 3 deg never passed 90% of a 5 s window and the run timed out in match).
 RATE_GATE = {False: 1.0, True: 2.0}
+RATE_GATE_FRAC = 0.02
+YAW_GATE = 3.0
+YAW_GATE_FRAC = 0.025
 # Share of the last SETTLE_S that must pass the gates (camera noise trips single ticks).
 SETTLE_SHARE = {False: 1.0, True: 0.9}
 SPINUP_S = 15.0
@@ -243,6 +249,8 @@ class Mission(Node):
             self.own = Px4State(self, CRAFT["dreams"]["ns"])
             self.filt = StationFilter()
         self.omega = np.radians(spin_deg)
+        self.rate_gate = max(RATE_GATE[vision], RATE_GATE_FRAC * abs(spin_deg))
+        self.yaw_gate = max(YAW_GATE, YAW_GATE_FRAC * abs(spin_deg))
         self.stage = "wait"
         self.t_stage = self.t0 = self.t_prev = None
         self.window = collections.deque()
@@ -385,7 +393,7 @@ class Mission(Node):
         self.e = (e_pos, e_yaw, e_ang, rate_err)
 
         if self.stage in ("hold", "match"):
-            ok = e_pos < 0.05 and (self.stage == "hold" or (abs(e_yaw) < 3.0 and rate_err < RATE_GATE[self.vision]))
+            ok = e_pos < 0.05 and (self.stage == "hold" or (abs(e_yaw) < self.yaw_gate and rate_err < self.rate_gate))
             ok = ok and (self.stage == "hold" or t - self.t_stage > SPINUP_S)
             self.window.append((t, ok))
             while self.window and t - self.window[0][0] > SETTLE_S:

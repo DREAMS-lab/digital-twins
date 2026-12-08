@@ -22,7 +22,7 @@ Do not run this pack's `install.sh` against that sandbox.
 On the twin host, with the boat **disarmed**:
 
 ```bash
-git clone https://github.com/Earth-Innovation-Hub/digital-twins.git
+git clone https://github.com/DREAMS-lab/digital-twins.git
 cd digital-twins/otter
 bash install.sh          # C=digital-twin-water-tempe-lake by default
 ```

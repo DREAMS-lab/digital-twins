@@ -73,7 +73,7 @@ On dreamslab, with the aquatic simulator **stopped** (or every vehicle disarmed 
 `install.sh` will stop it for you):
 
 ```bash
-git clone https://github.com/Earth-Innovation-Hub/digital-twins.git   # or pull
+git clone https://github.com/DREAMS-lab/digital-twins.git   # or pull
 cd digital-twins/udrone
 C=digital-twin-aquatic bash install.sh
 ```

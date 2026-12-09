@@ -229,6 +229,7 @@ class Mission(Node):
         self.dock = Dock(self.truth.node)
         self.post_delta = None if post_dock is None else np.array([post_dock[0], 0., post_dock[1]])
         self.post_log = {}
+        self.tag_station = collections.deque()
         self.nozzles = {}
         if self.post_delta is not None:
             for role, craft in CRAFT.items():
@@ -276,6 +277,7 @@ class Mission(Node):
         self.quiet = False
         self.verdict = None
         self.attach_truth = None
+        self.pending_attach = None
         self.stamps = {}
         self.log = open(log_path, "w") if log_path else None
         self.done = threading.Event()
@@ -372,6 +374,15 @@ class Mission(Node):
                 return
             q_own, w_own_body, R_ws, r, rdot, psi_hat, psidot = est
             q_ws = matq(R_ws)
+            if self.post_delta is not None and self.stage in ("hold", "match", "close", "latch"):
+                own = self.own.s
+                if self.tag_station and own["reset"] != self.tag_station[-1][1]:
+                    self.tag_station.clear()
+                while self.tag_station and t - self.tag_station[0][0] > 15.:
+                    self.tag_station.popleft()
+                if (own["ned"] and np.isfinite(own["p"]).all() and self.filt.locked and
+                    self.filt.age(t) < .15 and self.every("tag_station", t, .12)):
+                    self.tag_station.append((t, own["reset"], own["p"] + r))
         else:
             q_own, w_own_body = cs["q"], qrot(qconj(cs["q"]), cs["w"])
             q_ws = ss["q"]
@@ -443,13 +454,15 @@ class Mission(Node):
                 self.d = LATCH_BACKOFF_D
                 self.backoffs = getattr(self, "backoffs", 0) + 1
                 self.go("close", t)
-            elif e_pos < self.gate_pos and e_ang < GATE_ANG and self.every("attach", t, 0.2):
-                if self.attach_truth is None:
-                    self.attach_truth = (round(e_truth, 4), round(float(np.degrees(ang_truth)), 2))
+            elif (self.dock.state != "attached" and e_pos < self.gate_pos and e_ang < GATE_ANG
+                  and self.every("attach", t, 0.2)):
+                if self.pending_attach is None:
                     self.get_logger().info(f"ATTACH request: estimate {e_pos:.3f} m {np.degrees(e_ang):.1f} deg, "
                                            f"truth {e_truth:.3f} m {np.degrees(ang_truth):.1f} deg")
+                self.pending_attach = (round(e_truth, 4), round(float(np.degrees(ang_truth)), 2))
                 self.dock.attach()
             if self.dock.state == "attached":
+                self.attach_truth = self.pending_attach
                 if self.post_delta is None:
                     self.quiet = True
                     self.go("docked", t)
@@ -458,7 +471,14 @@ class Mission(Node):
                     self.ch.wrench(np.zeros(3), np.zeros(3))
                     self.ch.dither = SigmaDelta(FLOOR)
                     self.post_t0 = t
-                    self.post_p0 = self.post_reset = self.ok_since = None
+                    self.post_p0 = self.ok_since = None
+                    self.capture_nav = None
+                    if self.vision and len(self.tag_station) >= 8 and t - self.tag_station[-1][0] < 4.:
+                        # The station held position before contact. Multiple fused tag/PX4
+                        # sightings locate it in the chaser's local frame without relying
+                        # on an instantaneous GPS sample during the snap into the nest.
+                        station_p = np.median([s[2] for s in self.tag_station], axis=0)
+                        self.capture_nav = station_p + self.own.s["R"] @ (stack.ARM - stack.OFFSETS[1])
                     self.post_truth0 = self.true_center(ss, cs)[0]
                     self.go("despin", t)
             elif t - self.t_stage > 30.0:
@@ -523,7 +543,7 @@ class Mission(Node):
             w = R.T @ cs["w"]
             p, v = stack.center(cs["p"], cs["v"], R, w)
         if self.post_p0 is None:
-            self.post_p0 = p.copy()
+            self.post_p0 = self.capture_nav.copy() if self.capture_nav is not None else p.copy()
         offset = p - self.post_p0
         err = float(np.linalg.norm(self.post_delta - offset))
         speed, rate = float(np.linalg.norm(v)), float(np.degrees(np.linalg.norm(w)))
@@ -538,6 +558,7 @@ class Mission(Node):
                          "station_nozzles_N": measured.get("station"), "chaser_nozzles_N": measured.get("dreams")}
         if self.vision:
             self.post_log["post_ekf_reset"] = own["reset"]
+            self.post_log["post_anchor_samples"] = len(self.tag_station) if self.capture_nav is not None else 0
         if self.stage == "despin":
             # Rate damping only; no yaw target to unwind and no position step during capture.
             f, tau = stack.wrench(R, w, zero, zero)

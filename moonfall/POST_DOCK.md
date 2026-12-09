@@ -44,3 +44,19 @@ The truth-guided cross-check `llm_20261209_005054_171430947` physically reached
 printing the terminal result. The supervisor correctly marked that run failed.
 The controller now stops the camera workers and the executor before publishing
 its final result; a nonzero process exit is still a failure.
+
+On `llm_20261209_005656_848149305` the clean exit worked, but vision/PX4
+odometry underestimated the final error (2.4 cm estimated, 16.6 cm measured).
+The physical gate correctly timed out. Where recent tag fixes are available,
+the controller now estimates the capture origin from several pre-contact
+station sightings in the chaser's local frame; a reset counter change without
+a position jump no longer introduces a permanent origin correction.
+
+On the revised build a full-approach trial timed out before latching. To
+isolate the new ending, `llm_20261209_011217_987255661` then flew **from the
+hold** on vision at +100 deg/s. Capture used 86 recent station fixes, and
+translation started 3.78 s after attachment. The terminal five-second window
+passed: sampled maxima 9.58 cm, 1.96 cm/s and 0.853 deg/s, with zero measured
+station nozzle output. Final displacement (+10.063, −0.072, +0.997) m.
+Supervisor: `completed`, terminal `translated`, clean process exit.
+This is a demonstrated maneuver, not a claim that every full approach latches.

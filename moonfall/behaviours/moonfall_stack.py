@@ -37,12 +37,19 @@ class StackOdometry:
     def __init__(self, p, v, reset):
         self.p, self.v = p.copy(), v.copy()
         self.shift, self.reset = np.zeros(3), reset
+        self.last_raw = p.copy()
 
     def update(self, dt, p, v, reset, acceleration):
         self.p += self.v * dt + .5 * acceleration * dt**2
         self.v += acceleration * dt
         if self.reset != reset:
-            self.shift, self.reset = self.p - p, reset
+            # The counter also changes for velocity/heading resets. Do not
+            # turn ordinary filter lag into a permanent position-origin shift.
+            jump = p - self.last_raw - v * dt
+            if np.linalg.norm(jump) > .03:
+                self.shift -= jump
+            self.reset = reset
+        self.last_raw = p.copy()
         self.p += (1. - np.exp(-dt/3.)) * (p + self.shift - self.p)
         self.v += (1. - np.exp(-dt/1.5)) * (v - self.v)
         return self.p.copy(), self.v.copy()

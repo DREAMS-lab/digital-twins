@@ -61,3 +61,11 @@ def test_nozzle_force_pure_yaw_and_axial_push():
     np.testing.assert_allclose(stack.nozzle_force(forces), [0., 0., 0.])
     forces[9::2] = .25
     np.testing.assert_allclose(stack.nozzle_force(forces), [0., 0., -1.])
+
+
+def test_velocity_reset_not_converted_to_false_origin_shift():
+    zero = np.zeros(3)
+    odom = stack.StackOdometry(zero, zero, 0)
+    odom.p[0] = .15  # ordinary observer lag; raw positions remain continuous
+    odom.update(.02, zero, zero, 1, zero)
+    np.testing.assert_allclose(odom.shift, zero)

@@ -24,6 +24,12 @@ variants:
   clockwise: {moonfall: [interstellar_mission]}
   truth: {moonfall: [interstellar_mission]}
   from_hold: {moonfall: [interstellar_mission]}
+  post_dock_transfer:
+    moonfall:
+      - skill: interstellar_mission
+        args: {post_dock: [10.0, 1.0]}
+        terminal: translated
+        timeout_s: 1040.0
 
 constraints:
   - spin_within_limits   # 5 to 360 deg/s either way (skills.yaml spin_dps bounds)

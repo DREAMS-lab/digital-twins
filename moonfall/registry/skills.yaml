@@ -37,6 +37,7 @@ skills:
       - '\bdock(ing)?\b.*\b(station|spin)'
       - '\bspin\b.*\bdock'
       - '^(please )?(execute |run |do |start |fly )?(a |the )?dock(ing)?\b'
+      - '\b(de[- ]?spin|post[- ]dock|after (docking|capture)|once docked)\b'
     note: >-
       The chaser docks to the spinning station's belly port: the twin is reset
       with the chaser 10 m behind the station on the V-bar; the station spins up
@@ -44,8 +45,12 @@ skills:
       sightings of side tag 13 (once per spin turn), hands over to the up camera
       under the station, holds 1.5 m below the port, matches the spin, closes
       along the axis, and latches inside 10 cm / 30 deg. About 3 min after the
-      40 s reset (about 100 s from the hold, approach false).
+      40 s reset (about 100 s from the hold, approach false). Normally the mission
+      ends docked. On an explicit post-dock transfer request only, de-spin the
+      latched pair, move its centre of mass to one capture-relative LVLH waypoint
+      and settle there. Example: "dock, then despin and move 10 m forward and 1 m up".
     stages: [reset, arm, seek, approach, handover, transfer, hold, match, close, latch, docked]
+    post_dock_stages: [despin, translate, settle]
     params:
       spin_dps:
         default: 10.0
@@ -54,7 +59,7 @@ skills:
         flown: [5.0, 15.0]
         min_abs: 5.0
         note: >-
-          station spin, 5 to 360 deg/s either way (refused outside it; flown 5 to 15 so far);
+          station spin, 5 to 360 deg/s either way (docking flown at 5 to 15, +100 and +200 deg/s);
           + = counter-clockwise about world +Z (radial), - = clockwise
       guidance:
         default: vision
@@ -68,6 +73,16 @@ skills:
         note: >-
           true = start 10 m out on the V-bar and fly in; false ("from the hold",
           "skip the approach") = start on the docking axis 1.5 m below the port
+      post_dock:
+        default: null
+        transfer_default: [10.0, 1.0]
+        unit: m
+        note: >-
+          Omit for dock-only. "Post-dock transfer" requests 10 m forward and 1 m up;
+          otherwise specify both offsets, finite and nonnegative. Forward = +X
+          along-track, up = +Z radially outward in LVLH, measured from the combined
+          centre of mass at capture. The pair stays attached; terminal is translated.
+          The 10 m forward, 1 m up transfer was flown at +100 deg/s.
 
   reset:
     vehicle: moonfall

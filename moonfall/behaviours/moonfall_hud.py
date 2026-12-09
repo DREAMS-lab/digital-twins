@@ -123,9 +123,16 @@ def render(gray, dets, est, truth_rel, status, spec=UP):
         line(f"t {status.get('t', 0):6.1f} s   range {status['range']:.2f} m")
     else:
         line(f"t {status.get('t', 0):6.1f} s   stand-off {status.get('d', 0):.2f} m")
-    line(f"spin cmd {status.get('spin', 0):+.1f} deg/s", step=26)
+    post = status.get("post")
+    line(f"stack rate {post['post_rate_dps']:.2f} deg/s" if post else
+         f"spin cmd {status.get('spin', 0):+.1f} deg/s", step=26)
     e, et = status.get("e_pos"), status.get("e_truth")
-    if status.get("range") is not None:
+    if post:
+        line("stack displacement  LVLH (m)", GREY, 0.42)
+        line("   " + "  ".join(f"{n:+.2f}" for n in post["post_displacement"]))
+        line(f"waypoint error {post['post_truth_err']:.3f} m")
+        line(f"stack speed {post['post_truth_speed']:.3f} m/s", step=26)
+    elif status.get("range") is not None:
         line("approach", GREY, 0.42)
         line(f"   carrot error {100 * (e or 0):5.1f} cm", RED if (e or 0) > 0.3 else WHITE)
         line(f"   to hold (truth) {et or 0:5.2f} m", step=45)

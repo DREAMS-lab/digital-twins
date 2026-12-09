@@ -173,9 +173,18 @@ class TagCamera:
         self.z_hint = np.array([0.0, 0.0, 1.0])
         self.pending = None
         self.wake = threading.Event()
+        self.closed = threading.Event()
         self.node = GzNode()
-        self.node.subscribe(Image, cam.topic(model), self._cb)
-        threading.Thread(target=self._work, daemon=True).start()
+        self.topic = cam.topic(model)
+        self.node.subscribe(Image, self.topic, self._cb)
+        self.worker = threading.Thread(target=self._work, daemon=True)
+        self.worker.start()
+
+    def close(self):
+        self.closed.set()
+        self.wake.set()
+        self.node.unsubscribe(self.topic)
+        self.worker.join()
 
     def _cb(self, msg):
         self.pending = msg
@@ -185,6 +194,8 @@ class TagCamera:
         while True:
             self.wake.wait()
             self.wake.clear()
+            if self.closed.is_set():
+                return
             msg, self.pending = self.pending, None
             if msg is None:
                 continue

@@ -7,6 +7,7 @@ into those units (measured by calibrate.py on the 2 kg craft, 1 N nozzles).
 """
 import os
 import threading
+import time
 
 import numpy as np
 
@@ -122,10 +123,12 @@ class Dock:
         self.attach_pub = gz_node.advertise("/moonfall/dock/attach", Empty)
         self.detach_pub = gz_node.advertise("/moonfall/dock/detach", Empty)
         self.state = ""
+        self.received = 0.
         gz_node.subscribe(StringMsg, "/moonfall/dock/state", self._cb)
 
     def _cb(self, msg):
         self.state = msg.data
+        self.received = time.monotonic()
 
     def attach(self):
         self.attach_pub.publish(Empty())

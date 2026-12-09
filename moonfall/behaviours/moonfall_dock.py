@@ -53,11 +53,14 @@ import numpy as np
 import rclpy
 from rclpy.signals import SignalHandlerOptions
 from rclpy.node import Node
+from rclpy.executors import SingleThreadedExecutor
 from px4_msgs.msg import VehicleOdometry
 from sensor_msgs.msg import Image as RosImage
 
 from moonfall_common import (CRAFT, INERTIA, MASS, QOS_OUT, Dock, Px4Offboard, Truth, att_error, cw_force,
-                             qconj, qrot, qyaw, wrap, yaw_of)
+                             SigmaDelta, FLOOR, qconj, qrot, qyaw, wrap, yaw_of)
+import moonfall_stack as stack
+from gz.msgs10.actuators_pb2 import Actuators
 
 RATE = 50.0
 HOLD_D = 1.5
@@ -155,7 +158,10 @@ class Px4State:
     def _cb(self, m):
         R = A_ENU_NED @ qmat(np.array(m.q, dtype=float)) @ B_FLU_FRD
         self.s = {"q": matq(R), "R": R, "v": A_ENU_NED @ np.array(m.velocity, dtype=float),
-                  "w": B_FLU_FRD @ np.array(m.angular_velocity, dtype=float)}
+                  "w": B_FLU_FRD @ np.array(m.angular_velocity, dtype=float),
+                  "p": A_ENU_NED @ np.array(m.position, dtype=float), "reset": m.reset_counter,
+                  "ned": m.pose_frame == m.POSE_FRAME_NED and m.velocity_frame == m.VELOCITY_FRAME_NED,
+                  "received": time.monotonic()}
 
 
 class StationFilter:
@@ -217,10 +223,20 @@ class StationFilter:
 
 class Mission(Node):
     def __init__(self, spin_deg, vision, log_path, hud_only=False, approach=True, seed=None,
-                 dither=False, gate_pos=GATE_POS, latch_blind=LATCH_BLIND_S):
+                 dither=False, gate_pos=GATE_POS, latch_blind=LATCH_BLIND_S, post_dock=None):
         super().__init__("moonfall_dock")
         self.truth = Truth([CRAFT[k]["model"] for k in CRAFT])
         self.dock = Dock(self.truth.node)
+        self.post_delta = None if post_dock is None else np.array([post_dock[0], 0., post_dock[1]])
+        self.post_log = {}
+        self.tag_station = collections.deque()
+        self.nozzles = {}
+        if self.post_delta is not None:
+            for role, craft in CRAFT.items():
+                def sample(msg, role=role):
+                    if len(msg.velocity) == 16:
+                        self.nozzles[role] = (time.monotonic(), np.array(msg.velocity))
+                self.truth.node.subscribe(Actuators, f"/model/{craft['model']}/thrusters", sample)
         self.st = Px4Offboard(self, CRAFT["station"]["ns"], CRAFT["station"]["sysid"])
         self.ch = Px4Offboard(self, CRAFT["dreams"]["ns"], CRAFT["dreams"]["sysid"], dither=dither)
         self.vision = vision
@@ -261,6 +277,7 @@ class Mission(Node):
         self.quiet = False
         self.verdict = None
         self.attach_truth = None
+        self.pending_attach = None
         self.stamps = {}
         self.log = open(log_path, "w") if log_path else None
         self.done = threading.Event()
@@ -287,11 +304,14 @@ class Mission(Node):
         return target, np.array([0.0, 0.0, spin])
 
     def tick(self):
+        if self.done.is_set():
+            return
         ss, cs = self.truth.get("moonfall_station_0"), self.truth.get("moonfall_dreams_1")
         if ss is None or cs is None or self.st.status is None or self.ch.status is None or \
                 (self.vision and self.own.s is None):
-            for c in (self.st, self.ch):
-                c.raw((0, 0, 0), (0, 0, 0))
+            if not self.hud_only:
+                for c in (self.st, self.ch):
+                    c.raw((0, 0, 0), (0, 0, 0))
             return
         t = ss["t"]
         if self.hud_only:
@@ -318,6 +338,10 @@ class Mission(Node):
             self.go("arm", t)
         dt = 0.0 if self.t_prev is None else max(0.0, t - self.t_prev)
         self.t_prev = t
+
+        if self.stage in ("despin", "translate", "settle"):
+            self.post_tick(t, ss, cs)
+            return
 
         # Station (truth): hold the origin, docking axis radial, spinning at omega.
         spin = 0.0 if self.stage == "arm" else self.omega
@@ -350,6 +374,15 @@ class Mission(Node):
                 return
             q_own, w_own_body, R_ws, r, rdot, psi_hat, psidot = est
             q_ws = matq(R_ws)
+            if self.post_delta is not None and self.stage in ("hold", "match", "close", "latch"):
+                own = self.own.s
+                if self.tag_station and own["reset"] != self.tag_station[-1][1]:
+                    self.tag_station.clear()
+                while self.tag_station and t - self.tag_station[0][0] > 15.:
+                    self.tag_station.popleft()
+                if (own["ned"] and np.isfinite(own["p"]).all() and self.filt.locked and
+                    self.filt.age(t) < .15 and self.every("tag_station", t, .12)):
+                    self.tag_station.append((t, own["reset"], own["p"] + r))
         else:
             q_own, w_own_body = cs["q"], qrot(qconj(cs["q"]), cs["w"])
             q_ws = ss["q"]
@@ -421,26 +454,139 @@ class Mission(Node):
                 self.d = LATCH_BACKOFF_D
                 self.backoffs = getattr(self, "backoffs", 0) + 1
                 self.go("close", t)
-            elif e_pos < self.gate_pos and e_ang < GATE_ANG and self.every("attach", t, 0.2):
-                if self.attach_truth is None:
-                    self.attach_truth = (round(e_truth, 4), round(float(np.degrees(ang_truth)), 2))
+            elif (self.dock.state != "attached" and e_pos < self.gate_pos and e_ang < GATE_ANG
+                  and self.every("attach", t, 0.2)):
+                if self.pending_attach is None:
                     self.get_logger().info(f"ATTACH request: estimate {e_pos:.3f} m {np.degrees(e_ang):.1f} deg, "
                                            f"truth {e_truth:.3f} m {np.degrees(ang_truth):.1f} deg")
+                self.pending_attach = (round(e_truth, 4), round(float(np.degrees(ang_truth)), 2))
                 self.dock.attach()
             if self.dock.state == "attached":
-                self.quiet = True
-                self.go("docked", t)
+                self.attach_truth = self.pending_attach
+                if self.post_delta is None:
+                    self.quiet = True
+                    self.go("docked", t)
+                else:
+                    self.st.wrench(np.zeros(3), np.zeros(3))
+                    self.ch.wrench(np.zeros(3), np.zeros(3))
+                    self.ch.dither = SigmaDelta(FLOOR)
+                    self.post_t0 = t
+                    self.post_p0 = self.ok_since = None
+                    self.capture_nav = None
+                    if self.vision and len(self.tag_station) >= 8 and t - self.tag_station[-1][0] < 4.:
+                        # The station held position before contact. Multiple fused tag/PX4
+                        # sightings locate it in the chaser's local frame without relying
+                        # on an instantaneous GPS sample during the snap into the nest.
+                        station_p = np.median([s[2] for s in self.tag_station], axis=0)
+                        self.capture_nav = station_p + self.own.s["R"] @ (stack.ARM - stack.OFFSETS[1])
+                    self.post_truth0 = self.true_center(ss, cs)[0]
+                    self.go("despin", t)
             elif t - self.t_stage > 30.0:
                 self.finish(t, "no_latch")
         elif self.stage == "docked" and t - self.t_stage > 20.0:
             self.finish(t, "docked")
-        if self.stage != "docked" and t - self.t_dock0 > TIMEOUT_S:
+        if self.stage not in ("docked", "despin") and t - self.t_dock0 > TIMEOUT_S:
             self.finish(t, "timeout")
         self.hud.update({"t": t - self.t0, "stage": self.stage, "d": self.d, "e_pos": e_pos, "e_truth": e_truth,
                          "range": None,
                          "e_yaw": e_yaw, "rate_err": rate_err, "force": self.ch.last[0], "torque": self.ch.last[1],
                          "dock": self.dock.state, "fix_age": self.filt.age(t) if self.vision else None})
         self.write_log(t, ss, cs, e_truth, ang_truth, self.e)
+
+    @staticmethod
+    def true_center(ss, cs):
+        # Use both base links + the two small camera masses. Independent of chaser navigation.
+        R = qmat(cs["q"])
+        camera_offset = R @ (stack.MASSES[2:] @ stack.OFFSETS[2:])
+        return ((2.*ss["p"] + 2.02*cs["p"] + camera_offset) / stack.MASS,
+                (2.*ss["v"] + 2.02*cs["v"] + np.cross(cs["w"], camera_offset)) / stack.MASS)
+
+    def post_tick(self, t, ss, cs):
+        zero = np.zeros(3)
+        self.st.wrench(zero, zero)
+
+        def stop(why):
+            self.ch.raw(zero, zero)
+            self.finish(t, why)
+
+        now = time.monotonic()
+        if self.dock.state != "attached" or now - self.dock.received > 1.5:
+            return stop("latch_lost")
+        if not (self.ch.armed and self.ch.offboard):
+            return stop("chaser_offboard_lost")
+        if t - self.post_t0 > 180.:
+            return stop("post_timeout")
+        packets = self.nozzles.copy()
+        measured = {role: (float(np.abs(f).sum()) if now - stamp < 1. else None)
+                    for role, (stamp, f) in packets.items()}
+        if t - self.post_t0 > 1. and (measured.get("station") is None or measured.get("dreams") is None):
+            return stop("no_thruster_telemetry")
+        if t - self.post_t0 > 1. and measured["station"] > 1e-6:
+            return stop("station_not_passive")
+        if self.vision:
+            own = self.own.s
+            q, R, w = own["q"], own["R"], own["w"]
+            if now - own["received"] > .8:
+                return stop("stack_nav_stale")
+            if not own["ned"] or not all(np.isfinite(own[k]).all() for k in ("p", "v", "q", "w")):
+                return stop("stack_nav_invalid")
+            p, v = stack.center(own["p"], own["v"], R, w)
+            if self.post_p0 is None:
+                self.stack_odom = stack.StackOdometry(p, v, own["reset"])
+                self.odom_t = t
+            body_force = stack.nozzle_force(packets["dreams"][1]) if measured.get("dreams") is not None else zero
+            p, v = self.stack_odom.update(t - self.odom_t, p, v, own["reset"], R @ body_force / stack.MASS)
+            self.odom_t = t
+        else:
+            q = cs["q"]
+            R = qmat(q)
+            w = R.T @ cs["w"]
+            p, v = stack.center(cs["p"], cs["v"], R, w)
+        if self.post_p0 is None:
+            self.post_p0 = self.capture_nav.copy() if self.capture_nav is not None else p.copy()
+        offset = p - self.post_p0
+        err = float(np.linalg.norm(self.post_delta - offset))
+        speed, rate = float(np.linalg.norm(v)), float(np.degrees(np.linalg.norm(w)))
+        truth_p, truth_v = self.true_center(ss, cs)
+        disp = truth_p - self.post_truth0
+        terr = float(np.linalg.norm(self.post_delta - disp))
+        tspeed = float(np.linalg.norm(truth_v))
+        trate = float(np.degrees(max(np.linalg.norm(ss["w"]), np.linalg.norm(cs["w"]))))
+        self.post_log = {"post_pos_err": err, "post_speed": speed, "post_rate_dps": rate,
+                         "post_truth_err": terr, "post_truth_speed": tspeed, "post_truth_rate_dps": trate,
+                         "post_displacement": disp.round(5).tolist(), "post_nav_displacement": offset.round(5).tolist(),
+                         "station_nozzles_N": measured.get("station"), "chaser_nozzles_N": measured.get("dreams")}
+        if self.vision:
+            self.post_log["post_ekf_reset"] = own["reset"]
+            self.post_log["post_anchor_samples"] = len(self.tag_station) if self.capture_nav is not None else 0
+        if self.stage == "despin":
+            # Rate damping only; no yaw target to unwind and no position step during capture.
+            f, tau = stack.wrench(R, w, zero, zero)
+            self.ok_since = (t if self.ok_since is None else self.ok_since) if rate < 1. else None
+            if self.ok_since is not None and t - self.ok_since >= 1.:
+                self.post_q = q.copy()
+                self.post_from = offset.copy()
+                self.post_move_t = t
+                self.ok_since = None
+                self.go("translate", t)
+        else:
+            pref, vref, aref, arrived = stack.reference(self.post_delta - self.post_from, t - self.post_move_t)
+            force = stack.MASS * (aref + .8*(self.post_from + pref - offset) + 1.7*(vref - v))
+            f, tau = stack.wrench(R, w, att_error(q, self.post_q), force)
+            if arrived and self.stage == "translate":
+                self.go("settle", t)
+            if self.stage == "settle":
+                # Truth independently grades physical arrival; it is never used to steer vision mode.
+                ok = stack.within_gate(terr, tspeed, trate) and stack.within_gate(err, speed, rate)
+                self.ok_since = (t if self.ok_since is None else self.ok_since) if ok else None
+                if self.ok_since is not None and t - self.ok_since >= stack.DWELL:
+                    self.finish(t, "translated")
+        self.ch.wrench(f, tau)
+        self.hud.update({"t": t - self.t0, "stage": self.stage, "d": NEST_D, "e_pos": err,
+                         "e_truth": terr, "post": self.post_log, "force": self.ch.last[0],
+                         "torque": self.ch.last[1], "dock": self.dock.state})
+        self.write_log(t, ss, cs, float(np.linalg.norm(cs["p"] - ss["p"] + qmat(ss["q"])[:, 2]*NEST_D)),
+                       np.linalg.norm(att_error(cs["q"], ss["q"])), None)
 
     def approach_step(self, t, dt, r, axis_off):
         """Error to the carrot on the approach line; sets the carrot speed, and moves
@@ -604,6 +750,7 @@ class Mission(Node):
                "station_wz": round(float(ss["w"][2]), 4), "chaser_wz": round(float(cs["w"][2]), 4),
                "f_chaser": np.round(self.ch.last[0], 3).tolist(), "t_chaser": np.round(self.ch.last[1], 4).tolist(),
                "dock": self.dock.state[:20]}
+        row.update(self.post_log)
         if e is not None:
             row.update({"e_pos": round(e[0], 4), "e_yaw": round(e[1], 2), "e_ang": round(e[2], 4),
                         "rate_err": round(e[3], 2)})
@@ -651,6 +798,8 @@ def main():
     ap.add_argument("--vision", action="store_true", help="chaser guides on the up camera's tags")
     ap.add_argument("--no-approach", action="store_true", help="start at the hold point (chaser spawned there)")
     ap.add_argument("--seed", type=int, default=None, help="seed for the prior's error")
+    ap.add_argument("--post-dock", type=float, nargs=2, metavar=("FORWARD_M", "UP_M"),
+                    help="after latch, de-spin then translate the stack by these LVLH offsets")
     ap.add_argument("--hud-only", action="store_true", help="publish the HUD image, fly nothing")
     ap.add_argument("--log", default="")
     ap.add_argument("--dither", action="store_true", help="sigma-delta small commands under PX4's motor floor")
@@ -658,11 +807,14 @@ def main():
     ap.add_argument("--latch-blind", type=float, default=LATCH_BLIND_S,
                     help="back out of the latch after this long without a fix, s")
     args = ap.parse_args()
+    if args.post_dock and not all(np.isfinite(x) and x >= 0. for x in args.post_dock):
+        ap.error("post-dock distances must be finite and nonnegative")
     # rclpy's own SIGTERM handler shuts the context down and leaves this thread waiting
     # forever, so a killed run (abort, timeout) kept its process; stop through done instead.
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     m = Mission(args.spin, args.vision, args.log, hud_only=args.hud_only, approach=not args.no_approach,
-                seed=args.seed, dither=args.dither, gate_pos=args.gate_pos, latch_blind=args.latch_blind)
+                seed=args.seed, dither=args.dither, gate_pos=args.gate_pos, latch_blind=args.latch_blind,
+                post_dock=args.post_dock)
 
     def stop(signum, _frame):
         if not m.done.is_set():
@@ -671,16 +823,27 @@ def main():
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    threading.Thread(target=rclpy.spin, args=(m,), daemon=True).start()
-    while not m.done.wait(0.5):
-        pass
-    for c in (m.st, m.ch):
-        c.disarm()
-    time.sleep(0.5)
-    if m.log:
-        m.log.close()
+    executor = SingleThreadedExecutor()
+    executor.add_node(m)
+    try:
+        while not m.done.is_set():
+            executor.spin_once(timeout_sec=.2)
+    finally:
+        if not m.hud_only:
+            for c in (m.st, m.ch):
+                c.raw((0, 0, 0), (0, 0, 0))
+                c.disarm()
+            time.sleep(.5)
+        executor.shutdown()
+        for camera in (m.cam, m.fwd):
+            camera.close()
+        for topic in m.truth.node.subscribed_topics():
+            m.truth.node.unsubscribe(topic)
+        if m.log:
+            m.log.close()
+        m.destroy_node()
+        rclpy.shutdown()
     print("RESULT", m.verdict, m.attach_truth, flush=True)
-    rclpy.shutdown()
 
 
 if __name__ == "__main__":

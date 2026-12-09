@@ -53,6 +53,7 @@ import numpy as np
 import rclpy
 from rclpy.signals import SignalHandlerOptions
 from rclpy.node import Node
+from rclpy.executors import SingleThreadedExecutor
 from px4_msgs.msg import VehicleOdometry
 from sensor_msgs.msg import Image as RosImage
 
@@ -306,8 +307,9 @@ class Mission(Node):
         ss, cs = self.truth.get("moonfall_station_0"), self.truth.get("moonfall_dreams_1")
         if ss is None or cs is None or self.st.status is None or self.ch.status is None or \
                 (self.vision and self.own.s is None):
-            for c in (self.st, self.ch):
-                c.raw((0, 0, 0), (0, 0, 0))
+            if not self.hud_only:
+                for c in (self.st, self.ch):
+                    c.raw((0, 0, 0), (0, 0, 0))
             return
         t = ss["t"]
         if self.hud_only:
@@ -800,16 +802,27 @@ def main():
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    threading.Thread(target=rclpy.spin, args=(m,), daemon=True).start()
-    while not m.done.wait(0.5):
-        pass
-    for c in (m.st, m.ch):
-        c.disarm()
-    time.sleep(0.5)
-    if m.log:
-        m.log.close()
+    executor = SingleThreadedExecutor()
+    executor.add_node(m)
+    try:
+        while not m.done.is_set():
+            executor.spin_once(timeout_sec=.2)
+    finally:
+        if not m.hud_only:
+            for c in (m.st, m.ch):
+                c.raw((0, 0, 0), (0, 0, 0))
+                c.disarm()
+            time.sleep(.5)
+        executor.shutdown()
+        for camera in (m.cam, m.fwd):
+            camera.close()
+        for topic in m.truth.node.subscribed_topics():
+            m.truth.node.unsubscribe(topic)
+        if m.log:
+            m.log.close()
+        m.destroy_node()
+        rclpy.shutdown()
     print("RESULT", m.verdict, m.attach_truth, flush=True)
-    rclpy.shutdown()
 
 
 if __name__ == "__main__":

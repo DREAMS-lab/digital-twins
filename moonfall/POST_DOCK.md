@@ -38,3 +38,9 @@ nozzle output stayed zero after the one-second handoff allowance. The local
 estimator reset counter changed in flight; measured-thrust propagation across
 that reset kept the target in its capture frame. These are results for this
 run, not a qualification of the whole allowed spin range.
+
+The truth-guided cross-check `llm_20261209_005054_171430947` physically reached
+(+9.999, −0.0005, +1.009) m, but its process aborted during teardown after
+printing the terminal result. The supervisor correctly marked that run failed.
+The controller now stops the camera workers and the executor before publishing
+its final result; a nonzero process exit is still a failure.

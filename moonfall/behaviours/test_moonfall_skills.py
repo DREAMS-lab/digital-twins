@@ -252,3 +252,18 @@ script=$1; shift; builtin source "$script" "$@"
                            "--log", "/root/moonfall/runs/try.jsonl"])
     else:
         assert out.returncode == 2 and "RESET" not in out.stderr
+
+
+def test_result_before_abnormal_exit_is_not_completion(supervisor, tmp_path):
+    module, node = supervisor
+    log, out = tmp_path / "run.jsonl", tmp_path / "controller.out"
+    log.write_text('{"stage":"settle","dock":"attached"}\n')
+    out.write_text("RESULT translated (0.02, 0.3)\n")
+    node.last = {"id": "test"}
+    mission = dict(ack={"id": "test"}, skill="interstellar_mission", tag="test", t0=time.time(),
+                   log=str(log), out=str(out), args={"post_dock": [10, 1]})
+    proc = Mock(returncode=134)
+    proc.poll.return_value = 134
+    node._follow(proc, mission)
+    assert node.done["result"] == "failed"
+    assert "exit 134" in node.done["message"]

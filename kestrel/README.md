@@ -22,6 +22,11 @@ Lab-specific pieces live elsewhere:
 | Callsign / topic roots (`PX4_UXRCE_DDS_NS=kestrel`) | [`DREAMS-lab/dreams_llm_ros2`](https://github.com/DREAMS-lab/dreams_llm_ros2) |
 | Surface / mission executor | `dreams_robot_agent` in that repo |
 
+`v2e_hud/` runs the [v2e](https://github.com/SensorsINI/v2e) DVS emulator on the
+gimbal camera. It publishes a debug HUD (intensity | integrated events | drone and
+gimbal attitude) on `/kestrel/hud/event_debug_image`. It does not change the model
+or restart Gazebo.
+
 If a future change makes the airframe or model diverge from upstream, put the
 delta here the same way `../badger/` holds `earth_rover`.
 

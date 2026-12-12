@@ -4,7 +4,10 @@ Callsign **kestrel**, shares container `digital-twin-locutus` with badger and ha
 
 ## What this folder ships
 
-This note, the site template below, and `media/`: a 30 s camera fly-around of
+The [optional EVK4-style gimbal profile](evk4/) provides the original color images
+and decoded, simulation-stamped event arrays from a separate high-rate render.
+The stock camera remains the default. Also included: the site template below and
+`media/`, a 30 s camera fly-around of
 the Locutus world with kestrel and badger parked
 ([`locutus_flyaround.mp4`](media/locutus_flyaround.mp4), GIF at 2x speed), made by
 `media/make_reel/` (`orbit_rec.py` circles the Gazebo GUI camera and grabs display :1,

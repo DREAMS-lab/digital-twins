@@ -1,0 +1,320 @@
+<?xml version="1.0"?>
+<!-- High-altitude balloon payload, Locutus third vehicle (callsign hab).
+     Envelope 0.10 x 0.10 x 0.40 m, origin at the geometric centre, +Z up.
+     The poster this follows (Clemens, Mata, Padgett, Correa; EEE 489) is a
+     2U CubeSat frame with two counter-rotating flywheels on the yaw axis and
+     a Pixracer Pro. This one is taller (40 cm) and otherwise the same idea.
+     Both wheel joints are +Z. A positive speed on both stores momentum the
+     same way, so the body yaws the other way. Opposite bias speeds are a
+     controller choice, not a flipped axis.
+     The balloon is a free helium sphere. HabLift adds its buoyancy. The
+     payload hangs under it and yaws on tether_yaw. HabWheels turns PX4's
+     motor command into wheel torque. The camera pitches on camera_pitch;
+     PX4's gazebo gimbal drives that joint. -->
+<sdf version="1.9">
+  <model name="hab_payload">
+    <self_collide>false</self_collide>
+    <static>false</static>
+
+    <link name="base_link">
+      <pose>0 0 0 0 0 0</pose>
+      <inertial>
+        <mass>0.70</mass>
+        <inertia>
+          <ixx>0.00992</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.00992</iyy><iyz>0</iyz>
+          <izz>0.00117</izz>
+        </inertia>
+      </inertial>
+      <collision name="body">
+        <geometry><box><size>0.10 0.10 0.40</size></box></geometry>
+        <surface><friction><ode><mu>0.4</mu><mu2>0.4</mu2></ode></friction></surface>
+      </collision>
+
+      <!-- Four 8.5 mm corner rails, outer face on the 10 cm envelope. -->
+      <visual name="rail_pp">
+        <pose>0.04575 0.04575 0 0 0 0</pose>
+        <geometry><box><size>0.0085 0.0085 0.40</size></box></geometry>
+        <material><ambient>0.12 0.12 0.13 1</ambient><diffuse>0.22 0.22 0.24 1</diffuse></material>
+      </visual>
+      <visual name="rail_pn">
+        <pose>0.04575 -0.04575 0 0 0 0</pose>
+        <geometry><box><size>0.0085 0.0085 0.40</size></box></geometry>
+        <material><ambient>0.12 0.12 0.13 1</ambient><diffuse>0.22 0.22 0.24 1</diffuse></material>
+      </visual>
+      <visual name="rail_np">
+        <pose>-0.04575 0.04575 0 0 0 0</pose>
+        <geometry><box><size>0.0085 0.0085 0.40</size></box></geometry>
+        <material><ambient>0.12 0.12 0.13 1</ambient><diffuse>0.22 0.22 0.24 1</diffuse></material>
+      </visual>
+      <visual name="rail_nn">
+        <pose>-0.04575 -0.04575 0 0 0 0</pose>
+        <geometry><box><size>0.0085 0.0085 0.40</size></box></geometry>
+        <material><ambient>0.12 0.12 0.13 1</ambient><diffuse>0.22 0.22 0.24 1</diffuse></material>
+      </visual>
+      <visual name="plate_top">
+        <pose>0 0 0.198 0 0 0</pose>
+        <geometry><box><size>0.10 0.10 0.004</size></box></geometry>
+        <material><ambient>0.18 0.18 0.20 1</ambient><diffuse>0.30 0.30 0.32 1</diffuse></material>
+      </visual>
+      <visual name="plate_bottom">
+        <pose>0 0 -0.198 0 0 0</pose>
+        <geometry><box><size>0.10 0.10 0.004</size></box></geometry>
+        <material><ambient>0.18 0.18 0.20 1</ambient><diffuse>0.30 0.30 0.32 1</diffuse></material>
+      </visual>
+
+      <!-- Pixracer Pro: 36 mm board, mid-body, visible through the open sides. -->
+      <visual name="pixracer_board">
+        <pose>0.0 0 0.02 0 0 0</pose>
+        <geometry><box><size>0.036 0.036 0.0016</size></box></geometry>
+        <material><ambient>0.02 0.16 0.05 1</ambient><diffuse>0.05 0.32 0.10 1</diffuse></material>
+      </visual>
+      <visual name="pixracer_mcu">
+        <pose>0.0 0 0.023 0 0 0</pose>
+        <geometry><box><size>0.014 0.014 0.003</size></box></geometry>
+        <material><ambient>0.02 0.02 0.02 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse></material>
+      </visual>
+      <visual name="pixracer_usb">
+        <pose>0.020 0 0.022 0 0 0</pose>
+        <geometry><box><size>0.008 0.010 0.004</size></box></geometry>
+        <material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.75 0.75 0.78 1</diffuse></material>
+      </visual>
+
+      <sensor name="imu_sensor" type="imu">
+        <always_on>1</always_on>
+        <update_rate>250</update_rate>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.0008726646</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.0008726646</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.0008726646</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.00637</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.00637</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.00686</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+      <sensor name="air_pressure_sensor" type="air_pressure">
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <air_pressure>
+          <pressure><noise type="gaussian"><mean>0</mean><stddev>3</stddev></noise></pressure>
+        </air_pressure>
+      </sensor>
+      <sensor name="magnetometer_sensor" type="magnetometer">
+        <always_on>1</always_on>
+        <update_rate>100</update_rate>
+        <magnetometer>
+          <x><noise type="gaussian"><stddev>0.0001</stddev></noise></x>
+          <y><noise type="gaussian"><stddev>0.0001</stddev></noise></y>
+          <z><noise type="gaussian"><stddev>0.0001</stddev></noise></z>
+        </magnetometer>
+      </sensor>
+      <sensor name="navsat_sensor" type="navsat">
+        <always_on>1</always_on>
+        <update_rate>30</update_rate>
+      </sensor>
+    </link>
+
+    <!-- Upper reaction wheel. Disk about +Z, 7.6 cm across, 1.2 cm thick. -->
+    <link name="wheel_top">
+      <pose>0 0 0.10 0 0 0</pose>
+      <inertial>
+        <mass>0.20</mass>
+        <inertia>
+          <ixx>7.4e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>7.4e-5</iyy><iyz>0</iyz>
+          <izz>1.44e-4</izz>
+        </inertia>
+      </inertial>
+      <visual name="disk">
+        <geometry><cylinder><radius>0.038</radius><length>0.012</length></cylinder></geometry>
+        <material><ambient>0.45 0.32 0.08 1</ambient><diffuse>0.72 0.52 0.12 1</diffuse></material>
+      </visual>
+      <visual name="tick">
+        <pose>0.028 0 0.007 0 0 0</pose>
+        <geometry><box><size>0.012 0.006 0.002</size></box></geometry>
+        <material><ambient>0.6 0.05 0.05 1</ambient><diffuse>0.85 0.08 0.08 1</diffuse></material>
+      </visual>
+    </link>
+    <joint name="wheel_top_spin" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_top</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-1e16</lower>
+          <upper>1e16</upper>
+          <velocity>250</velocity>
+          <effort>0.5</effort>
+        </limit>
+      </axis>
+    </joint>
+
+    <link name="wheel_bottom">
+      <pose>0 0 -0.10 0 0 0</pose>
+      <inertial>
+        <mass>0.20</mass>
+        <inertia>
+          <ixx>7.4e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>7.4e-5</iyy><iyz>0</iyz>
+          <izz>1.44e-4</izz>
+        </inertia>
+      </inertial>
+      <visual name="disk">
+        <geometry><cylinder><radius>0.038</radius><length>0.012</length></cylinder></geometry>
+        <material><ambient>0.45 0.32 0.08 1</ambient><diffuse>0.72 0.52 0.12 1</diffuse></material>
+      </visual>
+      <visual name="tick">
+        <pose>0.028 0 0.007 0 0 0</pose>
+        <geometry><box><size>0.012 0.006 0.002</size></box></geometry>
+        <material><ambient>0.05 0.15 0.55 1</ambient><diffuse>0.08 0.25 0.80 1</diffuse></material>
+      </visual>
+    </link>
+    <joint name="wheel_bottom_spin" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_bottom</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-1e16</lower>
+          <upper>1e16</upper>
+          <velocity>250</velocity>
+          <effort>0.5</effort>
+        </limit>
+      </axis>
+    </joint>
+
+    <!-- Bottom plate, dead center, as on the dreams pod (level 1 is the imager).
+         Looks along +X. The axis is -Y: a positive angle is nose up, matching
+         PX4 pitch. +Y would tip the lens up when the command is negative.
+         0 is horizontal, -90 is straight down. Nose-up stops at +45 because
+         this gimbal driver clips there. The lens hangs below the 40 cm body
+         so the housing clears the plate through that whole swing. -->
+    <link name="camera_link">
+      <pose>0 0 -0.24 0 0 0</pose>
+      <inertial>
+        <mass>0.02</mass>
+        <inertia>
+          <ixx>1e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>1e-5</iyy><iyz>0</iyz>
+          <izz>1e-5</izz>
+        </inertia>
+      </inertial>
+      <visual name="housing">
+        <geometry><box><size>0.012 0.018 0.014</size></box></geometry>
+        <material><ambient>0.02 0.02 0.02 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse></material>
+      </visual>
+      <sensor name="camera_imu" type="imu">
+        <always_on>1</always_on>
+        <update_rate>200</update_rate>
+      </sensor>
+      <sensor name="camera" type="camera">
+        <camera>
+          <horizontal_fov>1.0</horizontal_fov>
+          <image><width>640</width><height>480</height></image>
+          <clip><near>0.05</near><far>200</far></clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>5</update_rate>
+        <visualize>false</visualize>
+      </sensor>
+    </link>
+    <joint name="camera_pitch" type="revolute">
+      <parent>base_link</parent>
+      <child>camera_link</child>
+      <axis>
+        <xyz>0 -1 0</xyz>
+        <limit>
+          <lower>-1.5708</lower>
+          <upper>0.785</upper>
+          <effort>0.02</effort>
+          <velocity>2</velocity>
+        </limit>
+        <dynamics>
+          <damping>0.0004</damping>
+          <friction>0</friction>
+        </dynamics>
+      </axis>
+    </joint>
+
+    <!-- Helium sphere, radius 0.65 m. Buoyancy is HabLift, not this collision. -->
+    <link name="balloon">
+      <pose>0 0 2.05 0 0 0</pose>
+      <inertial>
+        <mass>0.20</mass>
+        <inertia>
+          <ixx>0.056</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.056</iyy><iyz>0</iyz>
+          <izz>0.056</izz>
+        </inertia>
+      </inertial>
+      <collision name="envelope_collision">
+        <geometry><sphere><radius>0.65</radius></sphere></geometry>
+        <surface><friction><ode><mu>0.1</mu><mu2>0.1</mu2></ode></friction></surface>
+      </collision>
+      <visual name="envelope">
+        <geometry><sphere><radius>0.65</radius></sphere></geometry>
+        <material>
+          <ambient>0.92 0.93 0.95 0.85</ambient>
+          <diffuse>0.95 0.96 0.98 0.85</diffuse>
+        </material>
+      </visual>
+      <visual name="tether">
+        <pose>0 0 -1.25 0 0 0</pose>
+        <geometry><cylinder><radius>0.002</radius><length>1.20</length></cylinder></geometry>
+        <material><ambient>0.05 0.05 0.05 1</ambient><diffuse>0.08 0.08 0.08 1</diffuse></material>
+      </visual>
+    </link>
+    <joint name="tether_yaw" type="revolute">
+      <parent>balloon</parent>
+      <child>base_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-1e16</lower>
+          <upper>1e16</upper>
+        </limit>
+        <dynamics>
+          <damping>0.004</damping>
+          <friction>0</friction>
+        </dynamics>
+      </axis>
+    </joint>
+    <plugin filename="HabLiftHold" name="hab::LiftHold">
+      <link_name>balloon</link_name>
+      <!-- rho_air * (4/3 pi 0.65^3) * g. Climb force, after the hold. -->
+      <lift_n>13.81</lift_n>
+      <drag>0.6</drag>
+      <!-- Vehicle mass. While held, lift cancels this weight. -->
+      <mass>1.32</mass>
+      <!-- Hover at the spawn height until /model/<name>/lift_enable. -->
+      <hold_until_enabled>true</hold_until_enabled>
+    </plugin>
+
+    <!-- PX4 gz gimbal publishes radians on command/gimbal_pitch. -->
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>camera_pitch</joint_name>
+      <sub_topic>command/gimbal_pitch</sub_topic>
+      <p_gain>0.4</p_gain>
+      <i_gain>0.01</i_gain>
+      <d_gain>0.01</d_gain>
+      <i_max>0.002</i_max>
+      <i_min>-0.002</i_min>
+      <cmd_max>0.008</cmd_max>
+      <cmd_min>-0.008</cmd_min>
+    </plugin>
+    <!-- Actuator 0 is the upper wheel, actuator 1 the lower. -->
+    <plugin filename="HabWheels" name="hab::Wheels">
+      <torque_per_count>0.00002</torque_per_count>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <joint_name>wheel_top_spin</joint_name>
+      <joint_name>wheel_bottom_spin</joint_name>
+      <joint_name>tether_yaw</joint_name>
+      <joint_name>camera_pitch</joint_name>
+    </plugin>
+  </model>
+</sdf>

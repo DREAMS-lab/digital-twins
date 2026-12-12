@@ -1,0 +1,105 @@
+#!/bin/sh
+#
+# @name Gazebo HAB payload
+#
+# @type Balloon
+# @class Balloon
+#
+# 10 cm x 10 cm x 40 cm payload under a buoyant helium balloon. Two reaction
+# wheels on the body z axis (Pixracer Pro, EEE 489 AHABP). The climb is the
+# balloon. Yaw is PX4 offboard attitude: the multicopter attitude and rate
+# controllers, allocated to the two wheels. Camera pitch is the gimbal module.
+#
+
+. ${R}etc/init.d/rc.balloon_defaults
+
+# Balloon defaults select fixed-wing apps. The multicopter apps are the attitude
+# controller that an offboard attitude setpoint actually reaches. MAV_TYPE stays balloon.
+set VEHICLE_TYPE mc
+param set-default MAV_TYPE 8
+
+PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:=default}
+PX4_SIM_MODEL=${PX4_SIM_MODEL:=gz_hab_payload}
+
+param set-default SIM_GZ_EN 1
+# Simulator time is not wall time. Keep the PX4 timestamps.
+param set-default UXRCE_DDS_SYNCT 0
+
+# The other Locutus vehicles use EKF2. Balloon defaults turn it off.
+param set-default EKF2_EN 1
+param set-default LPE_EN 0
+param set-default ATT_EN 0
+
+# Gazebo GPS has no transport delay. A hanging payload does not move, so skip
+# the "GPS drift while standing still" arming checks (bits 5 and 7).
+param set-default EKF2_GPS_DELAY 10
+param set-default EKF2_GPS_CHECK 863
+
+param set-default COM_ARM_CHK_ESCS 0
+param set-default FD_ESCS_EN 0
+param set-default CBRK_SUPPLY_CHK 894281
+param set-default COM_DISARM_PRFLT -1
+param set-default COM_DISARM_LAND -1
+param set-default COM_LOW_BAT_ACT 0
+param set-default NAV_DLL_ACT 0
+param set-default COM_ACT_FAIL_ACT 0
+param set-default FD_FAIL_P 0
+param set-default FD_FAIL_R 0
+
+# Two reversible motors, equal yaw moment, opposite force, so a yaw torque
+# spins both wheels the same way and the net force stays zero.
+param set-default CA_AIRFRAME 0
+param set-default CA_METHOD 0
+param set-default CA_ROTOR_COUNT 2
+param set-default CA_R_REV 3
+
+param set-default CA_ROTOR0_PX 0
+param set-default CA_ROTOR0_PY 0
+param set-default CA_ROTOR0_PZ 0
+param set-default CA_ROTOR0_CT 1.0
+param set-default CA_ROTOR0_AX 0
+param set-default CA_ROTOR0_AY 0
+param set-default CA_ROTOR0_AZ 1
+param set-default CA_ROTOR0_KM -1.0
+
+param set-default CA_ROTOR1_PX 0
+param set-default CA_ROTOR1_PY 0
+param set-default CA_ROTOR1_PZ 0
+param set-default CA_ROTOR1_CT 1.0
+param set-default CA_ROTOR1_AX 0
+param set-default CA_ROTOR1_AY 0
+param set-default CA_ROTOR1_AZ -1
+param set-default CA_ROTOR1_KM 1.0
+
+# (output - 100) rad/s-counts. Disarmed 100 is zero torque.
+param set-default SIM_GZ_WH_FUNC1 101
+param set-default SIM_GZ_WH_MIN1 0
+param set-default SIM_GZ_WH_MAX1 200
+param set-default SIM_GZ_WH_DIS1 100
+param set-default SIM_GZ_WH_FUNC2 102
+param set-default SIM_GZ_WH_MIN2 0
+param set-default SIM_GZ_WH_MAX2 200
+param set-default SIM_GZ_WH_DIS2 100
+
+# Yaw is the axis we have. Keep roll and pitch from saturating the mix.
+param set-default MC_YAW_P 1.5
+param set-default MC_YAW_WEIGHT 1.0
+param set-default MC_YAWRATE_MAX 90
+param set-default MC_YAWRATE_P 0.8
+param set-default MC_YAWRATE_I 0.05
+param set-default MC_YAWRATE_D 0.02
+param set-default MC_ROLL_P 1.0
+param set-default MC_PITCH_P 1.0
+param set-default MC_ROLLRATE_I 0
+param set-default MC_PITCHRATE_I 0
+
+# Gazebo gimbal, MAVLink gimbal protocol v2.
+# The output is clamped to ± MNT_RANGE_PITCH/2. 180 gives -90..+90, so the
+# bottom camera can look straight down. The driver still clips nose-up at +45.
+# param set, not set-default: a saved value of 90 would keep the ±45 clamp.
+param set-default MNT_MODE_IN 4
+param set-default MNT_MODE_OUT 2
+param set MNT_RANGE_PITCH 180
+param set-default MNT_RANGE_ROLL 1
+param set-default MNT_RANGE_YAW 1

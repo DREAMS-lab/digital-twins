@@ -60,6 +60,13 @@ The Bishop fault-scarp terrain with the **kestrel** x500 gimbal drone and the **
 Earth Rover parked on it (camera fly-around, GIF at 2x speed).
 [MP4](kestrel/media/locutus_flyaround.mp4) · [`kestrel/`](kestrel/) · [`badger/`](badger/)
 
+<img src="hab/media/tracking_hud.png" width="100%" alt="hab balloon payload camera and debug HUD">
+
+**hab** is the third Locutus vehicle: a 10×10×40 cm payload with two reaction
+wheels and a Pixracer Pro, hung under a buoyant balloon. It yaws onto the rover
+and pitches a bottom camera from horizontal to straight down.
+[`hab/`](hab/) · [rqt](hab/media/rqt_hud.png)
+
 ### On-demand worlds: twin builder
 
 <img src="twin_builder/docs/img/gazebo_buildings.png" width="100%" alt="twin builder world with OSM buildings">
@@ -78,6 +85,7 @@ boxes, and one x500_gimbal session drone.
 | [`udrone/`](udrone/) | **otter_k** + **xudrone** | Heron ASV + uDrone AUV (CoRAL pair) | `digital-twin-aquatic` | :40077 | domain 84 / `GZ_PARTITION=aquatic` | Kiwanis Lake |
 | [`kestrel/`](kestrel/) | **kestrel** | PX4 `x500_gimbal` (stock) | `digital-twin-locutus` | :40088 | domain 53 | Bishop scarp |
 | [`badger/`](badger/) | **badger** | Earth Rover trike | `digital-twin-locutus` | (with kestrel) | domain 53 | Bishop scarp |
+| [`hab/`](hab/) | **hab** | 10×10×40 cm balloon payload, two reaction wheels, Pixracer Pro | `digital-twin-locutus` | (with kestrel) | domain 53 | Bishop scarp |
 | [`twin_builder/`](twin_builder/) | `ktwin-*` (on demand) | x500_gimbal session | `digital-twin-session-*` | (ephemeral) | (per session) | Cesium look-at patch |
 | [`otter/`](otter/) | **otter** | Clearpath Heron ASV | `digital-twin-water-tempe-lake` (stopped) | (none) | domain 27 | Tempe Town Lake |
 
@@ -93,8 +101,8 @@ rover_differential guidance patch under `otter/px4/` applies to that tree.
   `:40077` (boat callsign **otter_k**, AUV callsign **xudrone**) and never
   touches the otter pack. The Heron model/physics come from the same
   lineage as `otter/`; the AUV, Kiwanis world, latch plugin, and tests live here.
-- **kestrel** + **badger** share Locutus (same two-robot PX4-instance pattern the
-  aquatic pack copies).
+- **kestrel** + **badger** + **hab** share Locutus (kestrel instance 0, badger
+  instance 1, hab instance 2). The aquatic pack copies the two-robot pattern.
 - **twin_builder** is the AI Pilot on-demand twin worker; it never replaces
   Locutus, otter, or aquatic.
 

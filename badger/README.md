@@ -1,7 +1,7 @@
 # badger — Earth Rover in the Locutus world
 
 Callsign **badger**, shares container `digital-twin-locutus` with kestrel
-(PX4 instance 1; kestrel is instance 0), ROS domain 53.
+(PX4 instance 1; kestrel is instance 0, hab is instance 2), ROS domain 53.
 
 The vehicle in the world is the [Earth Rover](https://github.com/Earth-Innovation-Hub/earth-rover):
 a 26 inch trike, 65 kg, with the sensor mast at 1.2 m. That repository is the

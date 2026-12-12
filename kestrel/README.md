@@ -1,6 +1,6 @@
 # kestrel — x500 with gimbal on the Bishop scarp
 
-Callsign **kestrel**, shares container `digital-twin-locutus` with badger, ROS domain 53, panel port 40088.
+Callsign **kestrel**, shares container `digital-twin-locutus` with badger and hab, ROS domain 53, panel port 40088.
 
 ## What this folder ships
 
